@@ -6,7 +6,7 @@
 import { sb } from '../sb.js';
 import { today, addDays, isoDow } from '../date.js';
 import { settleStale } from './student.js';
-import { satAlert, nowBlock, outInfo, isClosedNow } from './att-rules.js';
+import { satAlert, nowBlock, outInfo, isClosedNow, attDay } from './att-rules.js';
 import { loadVacations, isVacation, termOk, todayWithOverrides } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data || []; };
@@ -26,10 +26,10 @@ export async function loadOverview() {
     sb.from('study_sessions').select('id,student_id,subject,started_at,ended_at,paused_at,pause_seconds,net_seconds,checked_net,study_date').gte('study_date', from).then(check),
     sb.from('attendance').select('*').eq('on_date', t).order('at').then(check).catch(() => []),
   ]);
-  const vac = isoDow(t) === 6 ? await loadVacations() : [];
+  const vac = attDay(t) ? await loadVacations() : [];
   const school = new Map(students.map((s) => [s.id, s.school]));
-  const sched = isoDow(t) === 6 ? await sb.from('schedules').select('id,student_id,category,title,weekday,start_time,end_time,valid_from,valid_to,term')
-    .eq('weekday', 6).then(check).then((r) => todayWithOverrides(r, t)).then((r) => r.filter((x) => x.valid_from <= t && (!x.valid_to || x.valid_to >= t) && termOk(x, isVacation(school.get(x.student_id), t, vac) ? '방학' : '학기'))).catch(() => []) : [];
+  const sched = attDay(t) ? await sb.from('schedules').select('id,student_id,category,title,weekday,start_time,end_time,valid_from,valid_to,term')
+    .eq('weekday', isoDow(t)).then(check).then((r) => todayWithOverrides(r, t)).then((r) => r.filter((x) => x.valid_from <= t && (!x.valid_to || x.valid_to >= t) && termOk(x, isVacation(school.get(x.student_id), t, vac) ? '방학' : '학기'))).catch(() => []) : [];
   const sessions2 = await settleStale(sessions);   // 2시간 무응답 세션 정리
   sessions.splice(0, sessions.length, ...sessions2);
   const items = plans.length ? check(await sb.from('plan_items').select('id,plan_id,academy').in('plan_id', plans.map((p) => p.id))) : [];
@@ -44,7 +44,7 @@ const elapsed = (s, at) => {
 
 // 몰입 중 판정: 평일은 스톱워치 진행 중 / 토요일은 등원(복귀 포함) 상태면 몰입 중
 export const satIn = (att) => !!att && (att.kind === '등원' || att.kind === '복귀');
-export const isImmersed = (date, active, att) => (isoDow(date) === 6 ? satIn(att) : !!active && !active.paused_at);
+export const isImmersed = (date, active, att) => (attDay(date) ? satIn(att) : !!active && !active.paused_at);
 
 // 학생별 상태: { color, reasons[], todaySec, active, att, on }
 export function judge(d, at = Date.now()) {
@@ -61,30 +61,21 @@ export function judge(d, at = Date.now()) {
     const att = rows.length ? rows[rows.length - 1] : null;
     const n = new Date(new Date(at).toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
     const nowMin = n.getHours() * 60 + n.getMinutes();
-    const alert = isoDow(d.t) === 6 ? satAlert(s, rows, d.sched, nowMin) : null;
+    const alert = attDay(d.t) ? satAlert(s, rows, d.sched, nowMin, isoDow(d.t)) : null;
     // 토요일: 지금 학원·학교·기타 일정 중(끝 + 이동 시간 포함)이면 출결 칸에 '외출 · 학원명' (외출을 안 눌렀어도)
-    const blk = isoDow(d.t) === 6 ? nowBlock(s, d.sched, nowMin) : null;
+    const blk = attDay(d.t) ? nowBlock(s, d.sched, nowMin) : null;
 
     const reasons = [];
     let color = 'green';
     if (!plan) reasons.push('계획 없음');
     else if (plan.due_date && plan.due_date < d.t) reasons.push('계획 기간 지남');
     if (!winSes.length && !active) reasons.push(`스톱워치 ${d.win.length}일 미사용`);
-    if (plan) {
-      // 진행률은 계획 시작 이후 날짜만 따짐
-      // 학원 숙제 항목은 학원 가는 날만 체크하므로 제외 (학원 숙제만 있는 계획은 판정 안 함)
-      const days = d.win.filter((x) => x >= plan.start_date);
-      const normal = new Set(d.items.filter((i) => i.plan_id === plan.id && !i.academy).map((i) => i.id));
-      if (days.length && normal.size) {
-        const has = d.prog.some((p) => normal.has(p.item_id) && days.includes(p.on_date));
-        if (!has) reasons.push(`진행률 ${days.length}일 미입력`);
-      }
-    }
+    // (시트 버전) 매일 진행률 입력이 없어져서 '진행률 미입력'은 안 따짐
     if (reasons.length) color = 'red';
     else if (plan && winSec < ORANGE_SEC) { color = 'orange'; reasons.push('최근 2일 순공 2시간 미만'); }
     // 학생 입력 우선: 등원·외출·복귀·하원 기록이 하나라도 있으면 그대로, 기록이 없을 때만 일정으로 '외출'
     const autoOut = !!blk && !att;   // 토요일은 등원을 찍어야 몰입 중 (학원에서 스톱워치 켜도 외출)
-    const out = isoDow(d.t) === 6 && (autoOut || att?.kind === '외출') ? outInfo(s, autoOut ? null : att, d.sched, nowMin) : null;
+    const out = attDay(d.t) && (autoOut || att?.kind === '외출') ? outInfo(s, autoOut ? null : att, d.sched, nowMin) : null;
     return { ...s, color, reasons, winSec, todaySec, active, att, attRows: rows, alert, plan, blk, autoOut, out, closed: isClosedNow(isoDow(d.t), nowMin), on: autoOut || isClosedNow(isoDow(d.t), nowMin) ? false : isImmersed(d.t, active, att) };
   });
 }

@@ -81,10 +81,10 @@ export async function openLive() {
     const todaySec = ses.filter((x) => x.ended_at).reduce((a, x) => a + (x.net_seconds || 0), 0) + (active ? elapsed(active, at) : 0);
     const rows = data.att.filter((a) => a.student_id === s.id);
     const att = rows[rows.length - 1];
-    const sat = isoDow(data.t) === 6;
+    const sat = true;   // 매일 출결 기준 (등원 코드)
     const nb = sat ? nowBlock(s, data.sched, nowMin) : null;   // 토: 일정 끝 + 이동 시간까지
     const nb2 = sat ? null : nowBlock(s, data.sched, nowMin);   // 주중도 같은 기준
-    const al = sat ? satAlert(s, rows, data.sched, nowMin) : null;
+    const al = sat ? satAlert(s, rows, data.sched, nowMin, isoDow(data.t)) : null;
     let k, label, sub = '';
     // 운영 시간 밖(주중 23시 이후 ~ 다음 날 6시): 하원 (스톱워치 기록은 그대로)
     if (s.status !== '휴원' && isClosedNow(isoDow(data.t), nowMin)) return { k: 'off', label: '하원', sub: '', todaySec };

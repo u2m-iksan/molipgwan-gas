@@ -34,7 +34,8 @@ export async function loadAttendance(studentId) {
   return rows;
 }
 export const attState = (rows) => (rows.length ? rows[rows.length - 1].kind : null);
-export const isSaturday = () => isoDow(today()) === 6;
+// 등원 코드로 출결 찍는 날 (시트 버전: 매일)
+export const isSaturday = () => true;
 export const AUTO_OUT_HOUR = 20;   // 토요일 20:00 자동 하원
 
 export async function checkIn(studentId, code) {

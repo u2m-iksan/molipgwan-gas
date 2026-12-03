@@ -40,7 +40,7 @@ export async function renderParentHome({ students, onLogout }) {
     } catch { st.live = new Map(); }
     // 토요일은 등원(복귀) 상태 = 몰입 중
     st.att = new Map();
-    if (isoDow(today()) === 6) {
+    if (true) {   // 출결: 매일
       try {
         const { data } = await sb.from('attendance').select('student_id,kind,at,reason,expect_back').in('student_id', students.map((s) => s.id)).eq('on_date', today()).order('at');
         (data || []).forEach((r) => st.att.set(r.student_id, r));
@@ -65,7 +65,7 @@ export async function renderParentHome({ students, onLogout }) {
   /* ---------- 메인 ---------- */
   const statusHtml = (s) => {
     const a = st.live.get(s.id);
-    const sat = isoDow(today()) === 6, at = st.att?.get(s.id);
+    const sat = true, at = st.att?.get(s.id);   // 매일 출결 기준
     // 지금 일정 중(끝 + 이동 시간 포함)이면 '외출 · 학원명' — 선생님 현황판과 같은 기준
     //  학생 입력 우선: 토요일은 출결 기록, 주중은 스톱워치를 켜 두었으면 그걸 따름
     const t0 = today(), n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })), nowMin = n.getHours() * 60 + n.getMinutes();

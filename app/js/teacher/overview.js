@@ -18,7 +18,7 @@ const clock = () => new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seo
 
 export async function renderOverview(body, { me } = {}) {
   const st = { filter: '전체', level: '전체', data: null, list: [], timer: null };
-  const sat = isoDow(today()) === 6;
+  const sat = true;   // 매일 출결 기준 (전엔 토요일만)
 
   body.innerHTML = `
     <div class="t-head"><h2>전체 현황 <span class="count" id="ov-at"></span></h2></div>
@@ -26,7 +26,7 @@ export async function renderOverview(body, { me } = {}) {
       <div class="seg" id="ov-f"></div>
       <div class="seg" id="ov-l">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
       <div class="spacer"></div>
-      <span class="ov-rule">빨강: 계획 없음 · 스톱워치/진행률 2일 공백 &nbsp;·&nbsp; 주황: 최근 2일 순공 2시간 미만</span>
+      <span class="ov-rule">빨강: 계획 없음 · 스톱워치 2일 공백 &nbsp;·&nbsp; 주황: 최근 2일 순공 2시간 미만</span>
     </div>
     <div id="ov-req"></div>
     <div id="ov-ret"></div>
@@ -144,11 +144,14 @@ export async function renderOverview(body, { me } = {}) {
     $$('button', lv).forEach((b) => b.classList.toggle('on', b.dataset.v === st.level));
     const list = lvl.filter((s) => st.filter === '전체' || s.color === st.filter);
     if (!list.length) { grid.innerHTML = `<div class="card empty">${st.list.length ? '해당 학생이 없습니다.' : '재원 학생이 없습니다.'}</div>`; return; }
-    // 몰입 중 / 그 외로 나누고, 각각 빨강 → 주황 → 초록 → 자리순
+    // 오늘 등원한 학생 / 아직 안 온 학생으로 나눔
+    //  등원: 몰입 중 → 외출 → 하원 · 미등원: 늦은 학생 → 일정 중(학교·학원) → 등원 예정 · 각각 빨강 → 주황 → 초록 → 자리순
     const RANK = { red: 0, orange: 1, green: 2 };
-    const sort = (a) => a.sort((x, y) => (RANK[x.color] - RANK[y.color]) || bySeat(x, y));
-    const isOn = (s) => s.on;
-    const groups = [['몰입 중', sort(list.filter(isOn)), 'on'], ['몰입 중 아님', sort(list.filter((s) => !isOn(s))), 'off']];
+    const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
+    const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
+    const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
+    const came = (s) => (s.attRows || []).length > 0;
+    const groups = [['등원', list.filter(came).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
         <div class="ov-cards">${a.map(card).join('')}</div></section>`).join('');

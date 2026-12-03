@@ -6,6 +6,10 @@
 import { toMin, toTime, hm } from '../date.js';
 
 export const SAT_BASE = '08:00';
+// 출결(등원 코드 · 외출 · 복귀 · 하원)로 몰입 상태를 보는 날 — 시트 버전은 매일 (전엔 토요일만)
+export const attDay = () => true;
+// 등원 기준 시각: 토요일은 학생별(없으면 08:00) · 그 외는 10:00 (학교 가는 날은 하교 + 60분으로 밀림)
+export const baseArrive = (student, isoDay) => (isoDay === 6 ? (student.sat_arrive ? hm(student.sat_arrive) : SAT_BASE) : '10:00');
 export const MOVE_MIN = 20;
 
 export const SCHOOL_MOVE_MIN = 60;
@@ -15,8 +19,8 @@ const blocksOf = (student, todaySched) => todaySched.filter((r) => r.student_id 
   .map((r) => ({ r, s: toMin(r.start_time), e: toMin(r.end_time), g: graceOf(r) })).sort((a, b) => a.s - b.s);
 export const blockName = (r) => (r.category === '학교' ? '학교' : r.title || r.category);
 
-export function expectedArrival(student, todaySched) {
-  let t = toMin(student.sat_arrive ? hm(student.sat_arrive) : SAT_BASE);
+export function expectedArrival(student, todaySched, isoDay = 6) {
+  let t = toMin(baseArrive(student, isoDay));
   for (const b of blocksOf(student, todaySched)) if (b.s <= t && b.e + b.g > t) t = Math.max(t, b.e + b.g);
   return t;
 }
@@ -32,8 +36,8 @@ const firstAt = (rows, kind) => rows.find((r) => r.kind === kind);
 const minOf = (iso) => { const d = new Date(new Date(iso).toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return d.getHours() * 60 + d.getMinutes(); };
 
 // rows: 그 학생의 오늘 출결 (시간순) → { kind: 'late'|'expect'|'lateIn'|null, text }
-export function satAlert(student, rows, todaySched, nowMin) {
-  const exp = expectedArrival(student, todaySched);
+export function satAlert(student, rows, todaySched, nowMin, isoDay = 6) {
+  const exp = expectedArrival(student, todaySched, isoDay);
   const last = rows[rows.length - 1];
   if (!rows.length) {
     const nb = nowBlock(student, todaySched, nowMin);

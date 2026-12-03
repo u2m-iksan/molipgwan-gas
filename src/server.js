@@ -453,38 +453,52 @@ function rpc_(me, name, a) {
     } finally { lock.releaseLock(); }
     return Object.assign({ data: { moved: moved, graduated: grad } }, snapshot_(me, ['students', 'app_settings']));
   }
-  if (name === 'housekeeping') return { data: null };
+  if (name === 'housekeeping') {
+    var lk = LockService.getScriptLock(); lk.waitLock(25000);
+    var tt;
+    try { _tables = {}; tt = autoCheckout_(); if (tt.length) { SpreadsheetApp.flush(); bump_(tt); } } finally { lk.releaseLock(); }
+    return Object.assign({ data: null }, tt.length ? snapshot_(me, tt) : {});
+  }
   throw new Error('지원하지 않는 기능: ' + name);
 }
 
 /* ============ 매일 자동 실행 ============ */
-// 밤 11시: 아직 하원 안 한 학생 자동 하원 · 지난 상담 편집 표시 정리
+// 자동 하원: 토요일 20:00 · 그 외 23:00 지나면 아직 하원 안 한 학생을 그 시각으로 하원 · 지난 상담 편집 표시 정리
+function autoCheckout_() {
+  var d = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
+  var dow = Number(Utilities.formatDate(new Date(), TZ, 'u'));   // 1=월 … 7=일
+  var cut = dow === 6 ? '20:00' : '23:00';
+  if (now < cut) return [];
+  var A = load_('attendance'), last = {};
+  A.rows.filter(function (r) { return r.on_date === d; }).sort(function (x, y) { return x.at < y.at ? -1 : 1; })
+    .forEach(function (r) { last[r.student_id] = r; });
+  var at = new Date(d + 'T' + cut + ':00+09:00').toISOString(), add = 0;
+  for (var sid in last) if (last[sid].kind !== '하원' && last[sid].at < at) {
+    A.rows.push({ id: Utilities.getUuid(), student_id: sid, on_date: d, kind: '하원', auto: true, at: at, created_at: new Date().toISOString() });
+    add++;
+  }
+  if (!add) return [];
+  writeAll_('attendance');
+  return ['attendance'];
+}
 function nightly() {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     _tables = {};
-    var d = today_(), A = load_('attendance'), last = {};
-    A.rows.filter(function (r) { return r.on_date === d; }).sort(function (x, y) { return x.at < y.at ? -1 : 1; })
-      .forEach(function (r) { last[r.student_id] = r; });
-    var at = new Date(d + 'T23:00:00+09:00').toISOString(), add = 0;
-    for (var sid in last) if (last[sid].kind !== '하원') {
-      A.rows.push({ id: Utilities.getUuid(), student_id: sid, on_date: d, kind: '하원', auto: true, at: at, created_at: new Date().toISOString() });
-      add++;
-    }
-    var touched = [];
-    if (add) { writeAll_('attendance'); touched.push('attendance'); }
+    var touched = autoCheckout_();
     var P = load_('consult_presence'), cut = new Date(Date.now() - 864e5).toISOString(), n0 = P.rows.length;
     P.rows = P.rows.filter(function (r) { return !r.seen_at || r.seen_at >= cut; });
     if (P.rows.length !== n0) { writeAll_('consult_presence'); touched.push('consult_presence'); }
     if (touched.length) { SpreadsheetApp.flush(); bump_(touched); }
   } finally { lock.releaseLock(); }
 }
-// 처음 한 번: 표 만들기 + 매일 밤 11시 자동 하원 예약
+// 처음 한 번: 표 만들기 + 자동 하원 예약 (토 20시 · 매일 23시)
 function setup() {
   TABLES.forEach(function (t) { sheet_(t); });
   authSheet_();
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'nightly') ScriptApp.deleteTrigger(tr); });
-  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(23).nearMinute(5).inTimezone(TZ).create();
+  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(20).nearMinute(5).inTimezone(TZ).create();   // 토요일 20시
+  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(23).nearMinute(5).inTimezone(TZ).create();   // 매일 23시
   var s1 = book_().getSheetByName('시트1') || book_().getSheetByName('Sheet1');
   if (s1 && s1.getLastRow() === 0 && book_().getSheets().length > 1) book_().deleteSheet(s1);
   secret_();
