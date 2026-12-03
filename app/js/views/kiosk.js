@@ -59,7 +59,7 @@ export async function renderKiosk({ me }) {
       if (error) { ev.currentTarget.disabled = false; return toast('저장 실패: ' + error.message, 'bad'); }
       state.set(x.id, kind); close(); draw();
       const bean = kind === '등원' && await checkinBean(x, me.email);
-      celebrate(`${x.name} ${kind}`, bean ? `${clock()} · 제시간 등원 콩 +1` : clock(), bean ? 1600 : 1300);
+      celebrate(`${x.name} ${kind}`, bean ? `${clock()} · 제시간 등원 코인 +1` : clock(), bean ? 1600 : 1300);
     });
   });
   await load();

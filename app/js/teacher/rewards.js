@@ -1,21 +1,21 @@
-// 선생님 · 콩·코인: 학생별 콩 · 코인 / 콩 주기 · 상점 차감 · 룰렛 / 학습왕(몰입 시간) 정산 / 월별 우수자 / 룰렛 상품
+// 선생님 · 코인: 학생별 코인 / 코인 주기 · 상점 차감 · 룰렛 / 학습왕(몰입 시간) 정산 / 월별 우수자 / 룰렛 상품
 import { $, $$, esc, toast, sheet, X } from '../ui.js';
 import { short, today } from '../date.js';
 import { loadStudents } from '../data/students.js';
 import {
-  loadWallet, walletOf, giveBean, removeBean, addCoins, loadPrizes, savePrizes, spin, loadLucky, setGiven,
+  loadWallet, walletOf, giveCoin, removeCoin, addCoins, loadPrizes, savePrizes, spin, loadLucky, setGiven,
   moliRank, loadHonorees, kingPaid, kingSettle, honorRecalc, shopCost, setShopCost, monthOf, prevMonth, hmin, SPIN_COST,
 } from '../data/rewards.js';
 
 const MED = ['🥇', '🥈', '🥉'];
 const md = (d) => short(d).replace(/\(.\)/, '');
-const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님' };
+const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점' };
 const GR = ['중1', '중2', '중3', '고1', '고2', '고3'];
 const gi = (g) => { const k = GR.indexOf(g); return k < 0 ? 9 : k; };
 
 export async function renderRewards(body, { me } = {}) {
   body.innerHTML = `
-    <div class="t-head rw-head"><h2>콩·코인</h2>
+    <div class="t-head rw-head"><h2>코인</h2>
       <div class="rw-tabs" id="rw-tabs"><button type="button" data-v="st" class="on">학생</button><button type="button" data-v="king">학습왕</button><button type="button" data-v="rl">룰렛</button></div></div>
     <div class="rw-view" data-view="st">
       <section class="card rw-sec rw-one" id="rw-st"><div class="empty">불러오는 중</div></section>
@@ -33,7 +33,7 @@ export async function renderRewards(body, { me } = {}) {
     $$('#rw-tabs button').forEach((x) => x.classList.toggle('on', x === b));
     $$('.rw-view', body).forEach((v) => { v.hidden = v.dataset.view !== b.dataset.v; });
   });
-  const st = { students: [], w: { beans: [], coins: [] }, cost: 1, kingMonth: monthOf(), prizes: [], lucky: [] };
+  const st = { students: [], w: { coins: [] }, cost: 1, kingMonth: monthOf(), prizes: [], lucky: [] };
 
   async function loadAll() {
     const [students, w, cost, prizes, lucky] = await Promise.all([loadStudents(), loadWallet(), shopCost(), loadPrizes(), loadLucky()]);
@@ -46,41 +46,37 @@ export async function renderRewards(body, { me } = {}) {
   function drawStudents() {
     const box = $('#rw-st');
     const rows = st.students.map((s) => ({ s, w: walletOf(s.id, st.w) }));
-    box.innerHTML = `<p class="rw-tip">학생을 누르면 콩 주기 · 상점 · 룰렛</p>
+    box.innerHTML = `<p class="rw-tip">학생을 누르면 코인 주기 · 상점 · 룰렛</p>
       <div class="rw-list">${rows.map(({ s, w }) => `<button type="button" class="rw-row" data-sid="${esc(s.id)}">
         <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ' · 휴원' : ''}</small></span>
-        <span class="rw-v"><small>콩</small><b class="bean">${w.beans}</b></span>
         <span class="rw-v"><small>코인</small><b>${w.coin}</b></span><em>›</em></button>`).join('') || '<div class="empty">학생이 없습니다</div>'}</div>`;
   }
   $('#rw-st').addEventListener('click', (e) => {
     const r = e.target.closest('[data-sid]'); if (r) openHist(st.students.find((x) => x.id === r.dataset.sid));
   });
 
-  // 학생 기록: 콩(빼기 가능) · 코인
+  // 학생 기록: 코인 (받은 것은 빼기 가능)
   function openHist(s) {
-    const beans = st.w.beans.filter((b) => b.student_id === s.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     const coins = st.w.coins.filter((c) => c.student_id === s.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     const w = walletOf(s.id, st.w);
-    const m = sheet(`<div class="drawer rw-dr" role="dialog" aria-label="${esc(s.name)} 콩·코인">
+    const m = sheet(`<div class="drawer rw-dr" role="dialog" aria-label="${esc(s.name)} 코인">
       <div class="drawer-head"><h3>${esc(s.name)} <small class="rw-hs">${esc(s.grade || '')}</small></h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body">
-        <div class="mr-wal rw-wal"><div><span>콩</span><b>${w.beans}</b></div><div><span>코인</span><b>${w.coin}</b></div><div><span>누적 코인</span><b>${w.total}</b></div></div>
+        <div class="mr-wal rw-wal two"><div><span>지금 코인</span><b>${w.coin}</b></div><div><span>지금까지 받은 코인</span><b>${w.total}</b></div></div>
         <div class="rw-acts">
-          <button type="button" class="rw-a" data-bean><b>콩 주기</b><small>콩 +1 · 코인 +1</small></button>
+          <button type="button" class="rw-a" data-bean><b>코인 주기</b><small>코인 +1</small></button>
           <button type="button" class="rw-a" data-shop${w.coin < 1 ? ' disabled' : ''}><b>상점 사용</b><small>코인 <span class="rw-cost">${st.cost}</span>개 빼기</small></button>
           <button type="button" class="rw-a spin" data-spin${w.coin < SPIN_COST ? ' disabled' : ''}><b>룰렛</b><small>코인 ${SPIN_COST}개</small></button>
         </div>
         <div class="rw-shopc">상점 한 번에 <span class="rw-seg">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-cost="${n}" class="${n === st.cost ? 'on' : ''}">${n}</button>`).join('')}</span> 개</div>
-        <h4 class="rw-h4">콩 기록</h4>
-        <ul class="rw-log">${beans.slice(0, 10).map((b) => `<li data-b="${esc(b.id)}"><b>${esc(KIND[b.kind] || b.kind)}</b><span>${esc(b.kind === '이전' ? b.note || '' : '')}</span><em>${md(b.on_date)}</em>
-          <button type="button" class="icon-btn sm" data-rm aria-label="콩 빼기" title="잘못 준 콩 빼기">${X}</button></li>`).join('') || '<li class="rw-none">없음</li>'}${beans.length > 10 ? `<li class="rw-none">그 전 ${beans.length - 10}개</li>` : ''}</ul>
         <h4 class="rw-h4">코인 기록</h4>
-        <ul class="rw-log">${coins.slice(0, 10).map((c) => `<li><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${esc(c.reason || '')}${c.note && c.reason !== '콩' ? ' · ' + esc(c.note) : ''}</span><em>${md(c.on_date)}</em></li>`).join('') || '<li class="rw-none">없음</li>'}</ul>
+        <ul class="rw-log">${coins.slice(0, 12).map((c) => `<li data-c="${esc(c.id)}"><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ' · ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em>
+          ${c.reason !== '이전' && c.reason !== '룰렛' ? `<button type="button" class="icon-btn sm" data-rm aria-label="기록 지우기" title="잘못된 기록 지우기">${X}</button>` : ''}</li>`).join('') || '<li class="rw-none">없음</li>'}${coins.length > 12 ? `<li class="rw-none">그 전 ${coins.length - 12}건</li>` : ''}</ul>
       </div></div>`);
     const reopen = async () => { st.w = await loadWallet(); drawStudents(); m.close(); setTimeout(() => openHist(s), 260); };
     $('[data-bean]', m).addEventListener('click', async (e) => {
       e.currentTarget.disabled = true;
-      try { await giveBean(s.id, { kind: '선생님', note: '선생님이 준 콩', by: me?.email }); toast(`${s.name} 콩 +1`); reopen(); }
+      try { await giveCoin(s.id, { kind: '선생님', by: me?.email }); toast(`${s.name} 코인 +1`); reopen(); }
       catch (ex) { toast('실패: ' + ex.message, 'bad'); }
     });
     $('[data-shop]', m).addEventListener('click', async (e) => {
@@ -101,8 +97,8 @@ export async function renderRewards(body, { me } = {}) {
     });
     $$('[data-rm]', m).forEach((btn) => btn.addEventListener('click', async () => {
       if (!btn.classList.contains('arm')) { btn.classList.add('arm'); btn.title = '한 번 더 누르면 빠짐'; return; }
-      const bean = beans.find((x) => x.id === btn.closest('[data-b]').dataset.b);
-      try { await removeBean(bean); toast('콩을 뺐습니다 (코인 −1)'); reopen(); }
+      const row = coins.find((x) => x.id === btn.closest('[data-c]').dataset.c);
+      try { await removeCoin(row); toast('기록을 지웠습니다'); reopen(); }
       catch (ex) { toast('실패: ' + ex.message, 'bad'); }
     }));
   }

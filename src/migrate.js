@@ -116,12 +116,8 @@ function migrate() {
       auto: /자동/.test(r.내용 || ''), created_at: now });
   });
 
-  // 콩 · 코인 · 룰렛 · 월별 우수자
-  var beans = [], coins = [], lucky = [], prizes = [], hon = [];
-  mRead_(old, '콩').forEach(function (b) {
-    if (!sidOf[b.학생ID] || String(b.지급) !== 'Y') return;
-    beans.push({ id: mid_('bean', b.콩ID), student_id: sidOf[b.학생ID], on_date: String(b.날짜 || '').slice(0, 10), kind: '이전', ref: null, note: b.종류 || null, by: null, created_at: now });
-  });
+  // 코인 · 룰렛 · 월별 우수자
+  var coins = [], lucky = [], prizes = [], hon = [];
   // 코인: 지금 코인 · 누적 코인이 맞도록 (+누적, -쓴 만큼) 두 줄
   students.forEach(function (s) {
     if (s.coin_total > 0) coins.push({ id: mid_('coin+', s.old_id), student_id: s.id, on_date: today_(), delta: s.coin_total, reason: '이전', ref: null, note: '이전 앱 누적', by: null, created_at: now });
@@ -145,6 +141,28 @@ function migrate() {
     hon.push({ id: mid_('hon', m + '|' + h.순위), month: m, rank: Number(h.순위) || 0, student_id: byName[h.이름] || null, name: h.이름, minutes: Number(h.누적분) || 0, created_at: now });
   });
 
+  // 운영 시간: 설정의 운영_월 '14-23' · 방학운영_월 (이미 앱에서 저장했으면 그대로)
+  var DN = { 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6, 일: 7 }, hours = { mode: '학기', 학기: {}, 방학: {}, off: [] }, hh = function (v) { var m = /(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?/.exec(String(v || '')); return m ? [('0' + m[1]).slice(-2) + ':' + (m[2] || '00'), ('0' + m[3]).slice(-2) + ':' + (m[4] || '00')] : null; };
+  Object.keys(DN).forEach(function (d) { var a1 = hh(conf['운영_' + d]), a2 = hh(conf['방학운영_' + d]); if (a1) hours.학기[DN[d]] = a1; if (a2) hours.방학[DN[d]] = a2; });
+
+  // 휴원일 (운영예외 '휴원')
+  mRead_(old, '운영예외').forEach(function (r) { var d = String(r.날짜 || '').slice(0, 10); if (d && r.구분 === '휴원' && d >= today_()) hours.off.push({ date: d, memo: r.메모 || '' }); });
+  // 오늘 이후 승인된 결석 · 외출 → 신청(승인) + 그날 일정
+  var reqs = [], ovs = [];
+  mRead_(old, '신청').forEach(function (r) {
+    if (!sidOf[r.학생ID] || String(r.상태) !== '확인' || (r.종류 !== '결석' && r.종류 !== '외출')) return;
+    var from = String(r.시작일 || '').slice(0, 10), to = String(r.종료일 || '').slice(0, 10) || from;
+    if (!from || to < today_()) return;
+    for (var d = from; d <= to; d = Utilities.formatDate(new Date(new Date(d + 'T12:00:00+09:00').getTime() + 864e5), TZ, 'yyyy-MM-dd')) {
+      if (d < today_()) continue;
+      var st = r.종류 === '결석' ? '06:00' : mTime_(r.시작시각), en = r.종류 === '결석' ? '23:00' : mTime_(r.종료시각);
+      if (!st || !en) continue;
+      var oid = mid_('ov', r.신청ID + '|' + d);
+      ovs.push({ id: oid, student_id: sidOf[r.학생ID], schedule_id: null, on_date: d, action: '추가', category: '기타', title: r.종류 === '결석' ? '결석' : '외출' + (r.사유 ? ' · ' + r.사유 : ''), start_time: st, end_time: en, note: '이전 앱 신청', created_at: now });
+      reqs.push({ id: mid_('req', r.신청ID + '|' + d), student_id: sidOf[r.학생ID], kind: r.종류, on_date: d, start_time: r.종류 === '외출' ? st : null, end_time: r.종류 === '외출' ? en : null, reason: r.사유 || null, want: null, status: '승인', override_id: oid, decided_by: '이전 앱', decided_at: now, created_at: now });
+    }
+  });
+
   // 쓰기 (한 번에)
   var ids = students.map(function (s) { return s.id; });
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -157,19 +175,22 @@ function migrate() {
     applyOp_(me, { table: 'student_private', mode: 'upsert', keys: ['student_id'], rows: sprivate });
     var S = load_('schedules'); S.rows = S.rows.filter(function (r) { return ids.indexOf(r.student_id) < 0; }).concat(sched);
     applyOp_(me, { table: 'attendance', mode: 'upsert', keys: ['id'], rows: att });
-    // 콩 · 코인 · 룰렛 기록은 다시 돌려도 겹치지 않게 (같은 id 는 바꿔 씀)
-    applyOp_(me, { table: 'beans', mode: 'upsert', keys: ['id'], rows: beans });
+    // 코인 · 룰렛 기록은 다시 돌려도 겹치지 않게 (같은 id 는 바꿔 씀)
     applyOp_(me, { table: 'coins', mode: 'upsert', keys: ['id'], rows: coins });
     applyOp_(me, { table: 'lucky_log', mode: 'upsert', keys: ['id'], rows: lucky });
     if (!load_('prizes').rows.length) applyOp_(me, { table: 'prizes', mode: 'upsert', keys: ['id'], rows: prizes });
     applyOp_(me, { table: 'honorees', mode: 'upsert', keys: ['id'], rows: hon });
-    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance', 'beans', 'coins', 'lucky_log', 'prizes', 'honorees'];
+    applyOp_(me, { table: 'schedule_overrides', mode: 'upsert', keys: ['id'], rows: ovs });
+    applyOp_(me, { table: 'requests', mode: 'upsert', keys: ['id'], rows: reqs });
+    if (!load_('app_settings').rows.some(function (r) { return r.key === 'hours'; }) && Object.keys(hours.학기).length === 7) applyOp_(me, { table: 'app_settings', mode: 'upsert', keys: ['key'], rows: [{ key: 'hours', value: hours, updated_at: now }] });
+    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance', 'coins', 'lucky_log', 'prizes', 'honorees', 'app_settings', 'schedule_overrides', 'requests'];
     list.forEach(writeAll_);
     SpreadsheetApp.flush();
     bump_(list);
   } finally { lock.releaseLock(); }
   log.push('학생 ' + students.length + '명 (가족 ' + families.length + ') · 시간표 ' + sched.length + '줄 · 이번 달 출결 ' + att.length + '건');
-  log.push('콩 ' + beans.length + '개 · 코인 기록 ' + coins.length + '줄 · 룰렛 당첨 ' + lucky.length + '건 · 상품 ' + prizes.length + '개 · 월별 우수자 ' + hon.length + '명');
+  log.push('휴원일 ' + hours.off.length + '일 · 앞으로 승인된 결석·외출 ' + reqs.length + '건');
+  log.push('코인 기록 ' + coins.length + '줄 · 룰렛 당첨 ' + lucky.length + '건 · 상품 ' + prizes.length + '개 · 월별 우수자 ' + hon.length + '명');
   students.forEach(function (s) {
     log.push(s.name + ' ' + s.grade + ' · ' + (s.school || '학교 없음') + ' · 일정 ' + sched.filter(function (x) { return x.student_id === s.id; }).length +
       ' · ' + (s.coaching ? '코칭' : '코칭 안 함') + ' · 로그인 ' + (fprivate.filter(function (f) { return f.family_id === s.family_id; })[0].login_code || '없음'));

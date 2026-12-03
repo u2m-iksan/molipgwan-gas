@@ -5,6 +5,7 @@ import { teacherAttendance, deleteAttendance } from '../data/student.js';
 import { isoDow, today } from '../date.js';
 import { loadOverview, judge } from '../data/overview.js';
 import { loadOpenRequests, checkRequests } from '../data/schedules.js';
+import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen } from '../data/requests.js';
 import { housekeepNow } from '../data/chat.js';
 import { sb } from '../sb.js';
 
@@ -28,6 +29,7 @@ export async function renderOverview(body, { me } = {}) {
       <div class="spacer"></div>
       <span class="ov-rule">빨강: 계획 없음 · 스톱워치 2일 공백 &nbsp;·&nbsp; 주황: 최근 2일 순공 2시간 미만</span>
     </div>
+    <div id="ov-rq"></div>
     <div id="ov-req"></div>
     <div id="ov-ret"></div>
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
@@ -38,6 +40,35 @@ export async function renderOverview(body, { me } = {}) {
   $('#ov-f').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.filter = b.dataset.v; paint(); });
   const lv = $('#ov-l');
   lv.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.level = b.dataset.v; paint(); });
+
+  // 학생 신청 (결석 · 외출 · 코칭 변경) → 승인 · 반려
+  async function loadRq() {
+    const box = $('#ov-rq'); if (!box) return;
+    let list = [], done = [];
+    try { [list, done] = await Promise.all([loadPending(), loadRecentDecided(3)]); } catch { box.innerHTML = ''; return; }
+    if (!list.length && !done.length) { box.innerHTML = ''; return; }
+    const stu = (id) => st.list.find((s) => s.id === id) || {};
+    const KP = { 결석: 'pill-red', 외출: 'pill-orange', '코칭 변경': 'pill-blue' };
+    box.innerHTML = `<section class="card ov-req ov-rq"><div class="ov-req-h"><h3>학생 신청 ${list.length ? `<span>${list.length}</span>` : ''}</h3></div>
+      <ul>${list.map((r) => `<li data-rq="${esc(r.id)}"><span class="pill ${KP[r.kind] || 'pill-gray'}">${esc(r.kind)}</span>
+        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))}${r.reason ? ` · ${esc(r.reason)}` : ''}</span>
+        <span class="ov-rq-b"><button type="button" class="btn btn-sm btn-gray" data-no>반려</button><button type="button" class="btn btn-sm btn-primary" data-ok>승인</button></span></li>`).join('')}
+      ${done.map((r) => `<li class="done" data-rq="${esc(r.id)}"><span class="pill pill-gray">${esc(r.kind)}</span>
+        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))} · <em class="${r.status === '승인' ? 'ok' : 'no'}">${esc(r.status)}</em>${r.kind === '코칭 변경' && r.status === '승인' ? ' · 코칭 탭에서 옮겨 주세요' : ''}</span>
+        <button type="button" class="link-s" data-undo>되돌리기</button></li>`).join('')}</ul></section>`;
+    const all = [...list, ...done];
+    box.querySelectorAll('[data-rq]').forEach((li) => li.addEventListener('click', async (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      const r = all.find((x) => x.id === li.dataset.rq);
+      b.disabled = true;
+      try {
+        if (b.dataset.undo !== undefined) await undoDecide(r);
+        else await decide(r, b.dataset.ok !== undefined, me?.name || '선생님');
+        toast(b.dataset.undo !== undefined ? '되돌렸습니다' : b.dataset.ok !== undefined ? '승인했습니다' : '반려했습니다');
+        load();
+      } catch (ex) { toast('저장 실패: ' + ex.message); b.disabled = false; }
+    }));
+  }
 
   // 학원 일정 변경 알림 (학생이 바꾼 것, 선생님 확인 전)
   async function loadReq() {
@@ -130,7 +161,7 @@ export async function renderOverview(body, { me } = {}) {
     try { st.data = await loadOverview(); }
     catch (e) { $('#ov-grid').innerHTML = `<div class="card empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
     st.list = judge(st.data).sort(bySeat);
-    loadReq(); loadRet();
+    loadReq(); loadRq(); loadRet();
     $('#ov-at') && ($('#ov-at').textContent = `${clock()} 기준`);
     paint();
   }
@@ -170,7 +201,7 @@ export async function renderOverview(body, { me } = {}) {
       : s.closed ? '' : !sat && s.active ? '<span class="oc-st pause">일시정지</span>' : '';
     // 토요일 출결 (눌러서 수정)
     // 외출: 어디 + 복귀 예정 (짧게 한 줄)
-    const attPill = s.out ? `<span class="pill pill-orange"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>외출 · ${esc(s.out.name)}${s.out.back ? ` <small>~${s.out.back}</small>` : ''}</span>`
+    const attPill = s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출 · '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];

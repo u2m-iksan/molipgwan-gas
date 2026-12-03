@@ -1,6 +1,8 @@
 // 학생 앱 데이터: 이번 계획 · 진행률 · 등원 기록 · 스톱워치
 import { sb } from '../sb.js';
 import { mondayOf, today, isoDow, addDays } from '../date.js';
+import { hoursOf } from './att-rules.js';
+import { toMin } from '../date.js';
 
 function check(res) { if (res.error) throw res.error; return res.data; }
 const nowIso = () => new Date().toISOString();
@@ -49,7 +51,7 @@ export async function addAttendance(studentId, kind, reason = null, auto = false
 // 토요일 20시 이후 아직 하원 안 했으면 자동 하원
 export async function autoCheckout(studentId, rows) {
   const st = attState(rows);
-  if (kstHour() >= (isoDow(today()) === 6 ? AUTO_OUT_HOUR : 23) && st && st !== '하원') {
+  if (kstHour() * 60 >= toMin(hoursOf(isoDow(today()))[1]) && st && st !== '하원') {
     await addAttendance(studentId, '하원', null, true);
     return true;
   }

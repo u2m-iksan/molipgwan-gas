@@ -16,15 +16,15 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices', 'beans', 'coins', 'prizes', 'lucky_log', 'honorees'];
+  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
-  messages: ['created_at', 30], schedule_requests: ['created_at', 60] };
+  messages: ['created_at', 30], schedule_requests: ['created_at', 60], requests: ['created_at', 90] };
 // 가족(학생 · 학부모)이 같이 보는 공용 표
 var SHARED = { app_settings: 1, school_events: 1, teachers: 1, prizes: 1, honorees: 1 };
 // 가족이 쓸 수 있는 표 (자기 학생 것만)
 var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
-  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, beans: 1, coins: 1 };
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, coins: 1, requests: 1 };
 
 /* ============ 진입 ============ */
 function doGet(e) {
@@ -472,11 +472,21 @@ function rpc_(me, name, a) {
   throw new Error('지원하지 않는 기능: ' + name);
 }
 
+/* ============ 운영 시간 (설정 'hours') ============ */
+var DEFAULT_CLOSE = { 학기: { 6: '20:00', 7: '18:00' }, 방학: { 6: '18:00', 7: '18:00' } };
+// 그날 마감 시각 'HH:MM' (휴원일이면 null)
+function closeOf_(d) {
+  var row = readTable_('app_settings').filter(function (r) { return r.key === 'hours'; })[0], h = (row && row.value) || {};
+  if ((h.off || []).some(function (o) { return o.date === d; })) return null;
+  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u')), mode = h.mode || '학기';
+  var v = h[mode] && h[mode][dow];
+  return (v && v[1]) || (DEFAULT_CLOSE[mode] && DEFAULT_CLOSE[mode][dow]) || '23:00';
+}
+
 /* ============ 콩 · 코인 · 룰렛 · 학습왕 ============ */
 // 몰입 시간(분): 등원 ~ 하원 (외출 ~ 복귀 빼기). 하원이 없으면 지금(오늘) 또는 마감(토 20시 · 그 외 23시)
 function moliOfDay_(rows, d) {
-  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u'));
-  var close = new Date(d + 'T' + (dow === 6 ? '20:00' : '23:00') + ':00+09:00').getTime();
+  var close = new Date(d + 'T' + (closeOf_(d) || '23:00') + ':00+09:00').getTime();
   var end = Math.min(close, Date.now()), tot = 0, inAt = null;
   rows.forEach(function (r) {
     var t = new Date(r.at).getTime();
@@ -541,7 +551,7 @@ function spin_(me, a) {
     return Object.assign({ data: { prize: win.name, emoji: win.emoji, id: win.id } }, snapshot_(me, ['prizes', 'coins', 'lucky_log']));
   } finally { lock.releaseLock(); }
 }
-// 학습왕 정산: 그 달 몰입 시간 1·2·3위에 코인 3·2·1 + 콩 1개 (달마다 한 번)
+// 학습왕 정산: 그 달 몰입 시간 1·2·3위에 코인 3·2·1 (달마다 한 번)
 function kingSettle_(me, a) {
   var month = a.month, key = 'king_paid_' + month;
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
@@ -549,16 +559,15 @@ function kingSettle_(me, a) {
     _tables = {};
     var S = load_('app_settings');
     if (S.rows.some(function (r) { return r.key === key; })) throw new Error('이미 정산했습니다');
-    var top = moliRank_(month).slice(0, 3), now = new Date().toISOString(), C = load_('coins'), B = load_('beans');
+    var top = moliRank_(month).slice(0, 3), now = new Date().toISOString(), C = load_('coins');
     top.forEach(function (x, i) {
       var ref = 'king:' + month;
       C.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), delta: 3 - i, reason: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
-      B.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), kind: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
     });
     S.rows.push({ key: key, value: { at: now, by: me.email, top: top.map(function (x) { return x.name; }) }, updated_at: now });
-    writeAll_('coins'); writeAll_('beans'); writeAll_('app_settings');
-    SpreadsheetApp.flush(); bump_(['coins', 'beans', 'app_settings']);
-    return Object.assign({ data: top }, snapshot_(me, ['coins', 'beans', 'app_settings']));
+    writeAll_('coins'); writeAll_('app_settings');
+    SpreadsheetApp.flush(); bump_(['coins', 'app_settings']);
+    return Object.assign({ data: top }, snapshot_(me, ['coins', 'app_settings']));
   } finally { lock.releaseLock(); }
 }
 
@@ -566,8 +575,7 @@ function kingSettle_(me, a) {
 // 자동 하원: 토요일 20:00 · 그 외 23:00 지나면 아직 하원 안 한 학생을 그 시각으로 하원 · 지난 상담 편집 표시 정리
 function autoCheckout_() {
   var d = today_(), now = Utilities.formatDate(new Date(), TZ, 'HH:mm');
-  var dow = Number(Utilities.formatDate(new Date(), TZ, 'u'));   // 1=월 … 7=일
-  var cut = dow === 6 ? '20:00' : '23:00';
+  var cut = closeOf_(d) || '00:00';   // 휴원일: 남아 있으면 바로 하원
   if (now < cut) return [];
   var A = load_('attendance'), last = {};
   A.rows.filter(function (r) { return r.on_date === d; }).sort(function (x, y) { return x.at < y.at ? -1 : 1; })
@@ -597,8 +605,8 @@ function setup() {
   TABLES.forEach(function (t) { sheet_(t); });
   authSheet_();
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'nightly') ScriptApp.deleteTrigger(tr); });
-  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(20).nearMinute(5).inTimezone(TZ).create();   // 토요일 20시
-  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(23).nearMinute(5).inTimezone(TZ).create();   // 매일 23시
+  // 마감 시각(18 · 20 · 23시) 지나고 자동 하원
+  [18, 20, 23].forEach(function (h) { ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(h).nearMinute(5).inTimezone(TZ).create(); });
   var s1 = book_().getSheetByName('시트1') || book_().getSheetByName('Sheet1');
   if (s1 && s1.getLastRow() === 0 && book_().getSheets().length > 1) book_().deleteSheet(s1);
   secret_();

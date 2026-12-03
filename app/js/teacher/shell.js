@@ -20,7 +20,7 @@ const TABS = [
   { id: 'coaching', label: '코칭' },
   { id: 'parents', label: '학부모 안내' },
   { id: 'exams', label: '성적 관리' },
-  { id: 'rewards', label: '콩·코인' },
+  { id: 'rewards', label: '코인' },
   { id: 'settings', label: '설정' },
 ];
 const READY = { students: renderOverview, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };

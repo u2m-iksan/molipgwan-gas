@@ -190,8 +190,8 @@ export async function saveConsult(s, me) {
     is_absent: s.absent, rates, next_plan, check_items: s.checkItems, author: me,
     ...(s.isNew ? { stats: { is_new: true, profile: s.profile || {} } } : {}),
   }, { onConflict: 'coaching_id' }));
-  // 콩: 모든 과목 이행도 90% 이상
-  try { await syncConsultBean(sid, coaching.id, { rates, absent: s.absent, on: s.heldOn, by: me }); } catch { /* 콩은 실패해도 상담 저장은 그대로 */ }
+  // 코인: 모든 과목 이행도 90% 이상
+  try { await syncConsultBean(sid, coaching.id, { rates, absent: s.absent, on: s.heldOn, by: me }); } catch { /* 코인은 실패해도 상담 저장은 그대로 */ }
 
   return coaching.id;
 }

@@ -3,13 +3,25 @@
 //   이동 시간: 학교 끝 + 60분, 학원·기타 끝 + 20분
 //  일정 중이거나 일정 끝나고 이동 시간 안이면 '미등원'으로 안 띄움 → 출결 칸에 '외출 · 학원명'
 //  알림: 미등원 N분 / 외출 미복귀 N분 초과 / 지각 등원 N분
-import { toMin, toTime, hm } from '../date.js';
+import { toMin, toTime, hm, today } from '../date.js';
 
 export const SAT_BASE = '08:00';
 // 출결(등원 코드 · 외출 · 복귀 · 하원)로 몰입 상태를 보는 날 — 시트 버전은 매일 (전엔 토요일만)
 export const attDay = () => true;
-// 등원 기준 시각: 토요일은 학생별(없으면 08:00) · 그 외는 10:00 (학교 가는 날은 하교 + 60분으로 밀림)
-export const baseArrive = (student, isoDay) => (isoDay === 6 ? (student.sat_arrive ? hm(student.sat_arrive) : SAT_BASE) : '10:00');
+// 운영 시간 (설정 → 관리 및 설정): 학기 · 방학 요일별 [시작, 끝] + 휴원일
+export const DEFAULT_HOURS = {
+  mode: '학기',
+  학기: { 1: ['14:00', '23:00'], 2: ['14:00', '23:00'], 3: ['14:00', '23:00'], 4: ['14:00', '23:00'], 5: ['14:00', '23:00'], 6: ['08:00', '20:00'], 7: ['10:00', '18:00'] },
+  방학: { 1: ['10:00', '23:00'], 2: ['10:00', '23:00'], 3: ['10:00', '23:00'], 4: ['10:00', '23:00'], 5: ['10:00', '23:00'], 6: ['10:00', '18:00'], 7: ['10:00', '18:00'] },
+  off: [],
+};
+let HOURS = DEFAULT_HOURS;
+export const setHours = (h) => { HOURS = { ...DEFAULT_HOURS, ...(h || {}) }; };
+export const getHours = () => HOURS;
+export const hoursOf = (isoDay) => ((HOURS[HOURS.mode] || DEFAULT_HOURS.학기)[isoDay] || ['10:00', '23:00']);
+export const offDay = (date = today()) => (HOURS.off || []).find((o) => o.date === date) || null;
+// 등원 기준 시각: 운영 시작 시각 (토요일은 학생별 시각이 있으면 그것) · 학교 · 학원 일정이 걸리면 끝 + 이동 시간으로 밀림
+export const baseArrive = (student, isoDay) => (isoDay === 6 && student.sat_arrive ? hm(student.sat_arrive) : hoursOf(isoDay)[0]);
 export const MOVE_MIN = 20;
 
 export const SCHOOL_MOVE_MIN = 60;
@@ -27,7 +39,8 @@ export function expectedArrival(student, todaySched, isoDay = 6) {
 // 지금 들어 있는 일정(학원·학교·기타) — 끝난 뒤 이동 시간(학교 60분 · 학원 20분)까지 포함
 //  → { r, name, end, moving } | null
 export function nowBlock(student, todaySched, nowMin) {
-  const hit = blocksOf(student, todaySched).filter((b) => b.s <= nowMin && nowMin < b.e + b.g).pop();
+  const hits = blocksOf(student, todaySched).filter((b) => b.s <= nowMin && nowMin < b.e + b.g);
+  const hit = hits.find((b) => b.r.title === '결석') || hits.pop();   // 승인된 결석이 있으면 그게 우선
   return hit ? { r: hit.r, name: blockName(hit.r), end: hit.e, moving: nowMin >= hit.e } : null;
 }
 
@@ -71,4 +84,4 @@ export function outInfo(student, att, todaySched, nowMin) {
 // 운영 시간 밖 = 하원 표시 (스톱워치 기록은 그대로, '몰입 중'만 안 띄움)
 //  주중(월~금) 23:00 이후 ~ 다음 날 06:00 · 매일 00:00~06:00. 토요일은 20:00 자동 하원(출결 기록)으로 처리
 export const CLOSE_WEEKDAY = 23 * 60, OPEN_MIN = 6 * 60;
-export const isClosedNow = (isoDay, nowMin) => nowMin < OPEN_MIN || (isoDay >= 1 && isoDay <= 5 && nowMin >= CLOSE_WEEKDAY);
+export const isClosedNow = (isoDay, nowMin) => nowMin < OPEN_MIN || nowMin >= toMin(hoursOf(isoDay)[1]) || !!offDay();

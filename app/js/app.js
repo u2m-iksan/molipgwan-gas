@@ -13,6 +13,7 @@ import { inAppGate } from './views/inapp-gate.js';
 import { FIXED_ROLE, PREVIEW, GAS, reloadApp } from './app-role.js';
 import { esc } from './ui.js';
 import { renderKiosk, kioskOn, setKiosk } from './views/kiosk.js';
+import { setHours } from './data/att-rules.js';
 
 async function logout() {
   await signOut();
@@ -57,6 +58,8 @@ async function route() {
   }
 
   if (!me) return showLogin();
+  // 운영 시간 · 휴원일 (설정)
+  try { const { data } = await sb.from('app_settings').select('value').eq('key', 'hours'); setHours(data?.[0]?.value); } catch { /* 기본값 */ }
   // 역할별 링크에 다른 역할 계정이 남아 있으면 그 링크의 로그인으로
   if (FIXED_ROLE === 'teacher' && me.role !== 'teacher') return logout();
   if (FIXED_ROLE && FIXED_ROLE !== 'teacher' && me.role === 'teacher') return logout();

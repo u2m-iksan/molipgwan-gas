@@ -5,7 +5,9 @@ import { $, $$, esc, toast, X, fadeOut } from '../ui.js';
 import { loadStudents } from '../data/students.js';
 import { getPeriods, savePeriods, DEFAULT_PERIODS } from '../data/schedules.js';
 import { loadTeachers, addTeacher, removeTeacher, updateTeacher, changeMyPassword, teacherId, promoteGrades, lastPromoted, NEXT_GRADE, EVENT_KINDS, loadSchoolEvents, addSchoolEvents, deleteSchoolEvent } from '../data/settings.js';
-import { toMin, today, short } from '../date.js';
+import { toMin, today, short, addDays } from '../date.js';
+import { sb } from '../sb.js';
+import { DEFAULT_HOURS, setHours } from '../data/att-rules.js';
 import { getKakao, saveKakao } from '../data/chat.js';
 import { LINKS, reloadApp } from '../app-role.js';
 import { getSync, setVacMode, setJoin, runSync, removeCustomSchool } from '../data/school-sync.js';
@@ -15,6 +17,7 @@ export async function renderSettings(body, { me } = {}) {
     <div class="t-head"><h2>설정</h2></div>
     <div class="set-grid">
       <div class="set-col">
+        <section class="card set-sec" id="s-hours"><div class="set-h"><h3>운영 시간 · 휴원일</h3><span>등원 기준 · 자동 하원</span></div><div class="empty">불러오는 중</div></section>
         <section class="card set-sec" id="s-teach"><div class="set-h"><h3>선생님 관리</h3></div><div class="empty">불러오는 중</div></section>
         <section class="card set-sec" id="s-grade"><div class="set-h"><h3>학년 올리기</h3><span>새 학년도 시작 때 1회</span></div></section>
       </div>
@@ -41,7 +44,7 @@ export async function renderSettings(body, { me } = {}) {
   $('#lk-all', body).addEventListener('click', () => copy('[U2M 몰입관 앱]\n' + LINKS.map((l) => `${l.label}: ${l.url}`).join('\n'), '링크 3개를 복사했어요'));
   let per = [], editing = null;
   const PEN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
-  drawTeachers(); drawPeriods(); drawGrade(); drawCal(); mountPushCard($('#s-push-c'), 'teacher');
+  drawTeachers(); drawPeriods(); drawGrade(); drawCal(); drawHours(); mountPushCard($('#s-push-c'), 'teacher');
   getKakao().then((u) => { const i = $('#k-url'); if (i) i.value = u; }).catch(() => {});
   $('#k-save').addEventListener('click', async () => {
     const u = $('#k-url').value.trim();
@@ -296,6 +299,48 @@ export async function renderSettings(body, { me } = {}) {
         if (!armed) { armed = true; b.classList.add('armed'); setTimeout(() => { armed = false; b.classList.remove('armed'); }, 3000); return; }
         try { await deleteSchoolEvent(b.dataset.del); await fadeOut(b.closest('li')); toast('삭제했습니다'); drawCal(); } catch (x) { toast('삭제 실패: ' + x.message); }
       });
+    });
+  }
+
+  /* ---------- 운영 시간 · 휴원일 ---------- */
+  var hrs = null, hView = null;   // var: 위에서 먼저 불림
+  async function drawHours() {
+    const el = $('#s-hours'); if (!el) return;
+    if (!hrs) {
+      try { const r = await sb.from('app_settings').select('value').eq('key', 'hours'); hrs = JSON.parse(JSON.stringify({ ...DEFAULT_HOURS, ...(r.data?.[0]?.value || {}) })); }
+      catch { hrs = JSON.parse(JSON.stringify(DEFAULT_HOURS)); }
+      hView = hrs.mode;
+    }
+    const DN = ['', '월', '화', '수', '목', '금', '토', '일'];
+    const off = [...(hrs.off || [])].sort((a, b) => (a.date < b.date ? -1 : 1)).filter((o) => o.date >= addDays(today(), -7));
+    el.innerHTML = `<div class="set-h"><h3>운영 시간 · 휴원일</h3><span>등원 기준 · 자동 하원</span></div>
+      <div class="hr-mode"><span>지금 운영</span><div class="seg" id="hr-mode">${['학기', '방학'].map((m) => `<button type="button" data-m="${m}" class="${hrs.mode === m ? 'on' : ''}">${m}</button>`).join('')}</div></div>
+      <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${m} 시간표</button>`).join('')}</div>
+      <div class="hr-grid">${[1, 2, 3, 4, 5, 6, 7].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
+        <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
+      <p class="sub-s">시작 시각 = 등원 기준(학교 · 학원이 걸리면 끝나고 이동 시간 뒤) · 끝 시각 = 자동 하원</p>
+      <h4 class="hr-h4">휴원일</h4>
+      <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
+      <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>
+      <div class="hr-f"><p class="err" id="hr-err"></p><button type="button" class="btn btn-primary btn-sm" id="hr-save">저장</button></div>`;
+    $('#hr-mode', el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { hrs.mode = b.dataset.m; hView = b.dataset.m; drawHours(); } });
+    $('#hr-view', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { hView = b.dataset.v; drawHours(); } });
+    $$('.hr-grid input', el).forEach((i) => i.addEventListener('change', () => { hrs[hView] = hrs[hView] || {}; const d = i.dataset.d; hrs[hView][d] = hrs[hView][d] || ['', '']; hrs[hView][d][Number(i.dataset.i)] = i.value; }));
+    $('#hr-add', el).addEventListener('click', () => {
+      const d = $('#hr-d', el).value; if (!d) return toast('날짜를 고르세요');
+      hrs.off = [...(hrs.off || []).filter((o) => o.date !== d), { date: d, memo: $('#hr-m', el).value.trim() }]; drawHours();
+    });
+    $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); }));
+    $('#hr-save', el).addEventListener('click', async (e) => {
+      const err = $('#hr-err', el); err.textContent = '';
+      for (const m of ['학기', '방학']) for (let d = 1; d <= 7; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${m} ${DN[d]}요일 시간을 확인하세요.`); }
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        const { error } = await sb.from('app_settings').upsert({ key: 'hours', value: hrs, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
+        setHours(hrs); toast('저장했습니다');
+      } catch (x) { err.textContent = '저장 실패: ' + x.message; }
+      btn.disabled = false;
     });
   }
 }

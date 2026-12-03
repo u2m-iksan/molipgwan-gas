@@ -1,11 +1,11 @@
-// 학생: 내 콩 · 코인 · 이번 달 학습왕 · 룰렛 당첨 · 월별 우수자 + 로그아웃
+// 학생: 내 코인 · 이번 달 학습왕 · 룰렛 당첨 · 월별 우수자 + 로그아웃
 import { $, esc, sheet, toast, X } from '../ui.js';
 import { short } from '../date.js';
 import { loadWallet, walletOf, moliRank, loadHonorees, loadLucky, monthOf, hmin } from '../data/rewards.js';
 
 const MED = ['🥇', '🥈', '🥉'];
 const md = (d) => short(d).replace(/\(.\)/, '');
-const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님' };
+const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점' };
 
 export async function openMyRewards(student, { onLogout } = {}) {
   const m = sheet(`<div class="modal modal-m mr" role="dialog" aria-label="내 정보">
@@ -23,21 +23,20 @@ export async function openMyRewards(student, { onLogout } = {}) {
     const [w, rank, hon, lucky] = await Promise.all([loadWallet([student.id]), moliRank(month).catch(() => []), loadHonorees().catch(() => []), loadLucky([student.id]).catch(() => [])]);
     const me = walletOf(student.id, w);
     const myIdx = rank.findIndex((r) => r.student_id === student.id);
-    const beans = w.beans.filter((b) => b.student_id === student.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    const coins = w.coins.filter((c) => c.student_id === student.id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     const months = [...new Set(hon.map((h) => h.month))].slice(0, 6);
     $('#mr-b', m).innerHTML = `
-      <div class="mr-wal">
-        <div><span>콩</span><b>${me.beans}</b></div>
-        <div><span>코인</span><b>${me.coin}</b></div>
-        <div><span>누적 코인</span><b>${me.total}</b></div>
+      <div class="mr-wal two">
+        <div><span>지금 코인</span><b>${me.coin}</b></div>
+        <div><span>지금까지 받은 코인</span><b>${me.total}</b></div>
       </div>
-      <p class="mr-how">상담에서 모든 과목 이행도 90% 이상 · 등원 기준 시각 안에 등원하면 콩 1개(코인 1개). 룰렛은 코인 5개.</p>
+      <p class="mr-how">상담에서 모든 과목 이행도 90% 이상이거나 등원 기준 시각 안에 등원하면 코인 1개. 룰렛은 코인 5개.</p>
       <section class="mr-sec"><h4>${Number(month.slice(5))}월 학습왕 <small>몰입 시간</small></h4>
         ${myIdx >= 0 ? `<div class="mr-mine"><span>내 순위</span><b>${myIdx + 1}위</b><em>${hmin(rank[myIdx].minutes)}</em></div>` : '<p class="mr-none">이번 달 몰입 기록이 아직 없어요</p>'}
         <ol class="mr-rank">${rank.slice(0, 5).map((r, i) => `<li class="${r.student_id === student.id ? 'me' : ''}"><i>${MED[i] || i + 1}</i><b>${esc(r.name)}</b><span>${hmin(r.minutes)}</span></li>`).join('')}</ol>
       </section>
       ${lucky.length ? `<section class="mr-sec"><h4>룰렛 당첨</h4><ul class="mr-list">${lucky.slice(0, 8).map((l) => `<li><b>${esc(l.prize)}</b><span>${md(l.on_date)}</span><em class="${l.given_at ? 'ok' : ''}">${l.given_at ? '받음' : '대기'}</em></li>`).join('')}</ul></section>` : ''}
-      ${beans.length ? `<section class="mr-sec"><h4>콩 기록</h4><ul class="mr-list">${beans.slice(0, 10).map((b) => `<li><b>${esc(KIND[b.kind] || b.kind)}</b><span>${esc(b.kind === '이전' ? b.note || '' : '')}</span><em>${md(b.on_date)}</em></li>`).join('')}</ul></section>` : ''}
+      ${coins.length ? `<section class="mr-sec"><h4>코인 기록</h4><ul class="mr-list">${coins.slice(0, 10).map((c) => `<li><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ' · ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em></li>`).join('')}</ul></section>` : ''}
       ${months.length ? `<section class="mr-sec"><h4>월별 우수자</h4><div class="mr-hon">${months.map((mo) => `<div><small>${Number(mo.slice(5))}월</small>${hon.filter((h) => h.month === mo).map((h) => `<span>${MED[h.rank - 1] || ''} ${esc(h.name)}</span>`).join('')}</div>`).join('')}</div></section>` : ''}`;
   } catch (e) { $('#mr-b', m).innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; toast('불러오기 실패'); }
 }

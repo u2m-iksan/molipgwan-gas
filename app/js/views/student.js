@@ -17,6 +17,7 @@ import { heartbeat } from '../device.js';
 import { sb } from '../sb.js';
 import { lastDays } from '../data/overview.js';
 import { openMyRewards } from './my-rewards.js';
+import { openRequests } from './request.js';
 import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
@@ -38,7 +39,8 @@ export async function renderStudentHome({ student, onLogout }) {
   mount(`<div class="sa${noCoach ? ' no-coach' : ''}" id="sa">
     <header class="top"><div class="top-in">${BRAND}<div class="spacer"></div>
       <div class="sa-att" id="att"></div>
-      <button type="button" class="chip sa-wal" id="wal" hidden>콩 <b id="wal-b">0</b><i></i>코인 <b id="wal-c">0</b></button>
+      <button type="button" class="chip sa-rq" id="rq">신청</button>
+      <button type="button" class="chip sa-wal" id="wal" hidden>코인 <b id="wal-c">0</b></button>
       <button type="button" class="chip sa-me" id="me">${esc(student.name)}</button>
       </div></header>
     <div class="sa-mtop">
@@ -59,14 +61,15 @@ ${SUM}
     </main>
   </div>`);
   const root = $('#sa'); root._view = token;
-  // 이름 · 콩 칩 → 내 정보 (콩 · 코인 · 학습왕 · 로그아웃)
+  // 이름 · 코인 칩 → 내 정보 (코인 · 학습왕 · 로그아웃)
   const openMe = () => openMyRewards(student, { onLogout: () => { clearInterval(hb); onLogout(); } });
   $('#me').addEventListener('click', openMe);
   $('#wal').addEventListener('click', openMe);
+  $('#rq').addEventListener('click', () => openRequests(student));
   async function loadWallet_() {
     try {
       const w = walletOf(student.id, await loadWallet([student.id]));
-      $('#wal-b').textContent = w.beans; $('#wal-c').textContent = w.coin; $('#wal').hidden = false;
+      $('#wal-c').textContent = w.coin; $('#wal').hidden = false;
     } catch { /* 표가 없으면 숨김 */ }
   }
   loadWallet_();
@@ -141,7 +144,7 @@ ${SUM}
           const ok = await checkIn(student.id, code, kind);
           if (ok) {
             m.close(); toast(`${kind} 처리되었습니다`); loadAtt();
-            if (kind === '등원' && await checkinBean(student)) { celebrate('제시간 등원', '콩 1개를 받았어요', 1400); loadWallet_(); }
+            if (kind === '등원' && await checkinBean(student)) { celebrate('제시간 등원', '코인 1개를 받았어요', 1400); loadWallet_(); }
           }
           else { $('#pe', m).textContent = '코드가 일치하지 않습니다.'; code = ''; paint(); }
         } catch (ex) { $('#pe', m).textContent = '확인 실패: ' + ex.message; code = ''; paint(); }
