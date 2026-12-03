@@ -4,6 +4,7 @@ import { sb } from '../sb.js';
 import { today, addDays, mondayOf, short } from '../date.js';
 import { loadVacations, loadOverrides, applyOverrides } from './schedules.js';
 import { syncConsultBean } from './rewards.js';
+import { GAS, LINKS } from '../app-role.js';
 
 function check(res) { if (res.error) throw res.error; return res.data; }
 const byOrder = (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0);
@@ -352,13 +353,13 @@ export function parseGpt(text) {
   };
 }
 
-export const APP_URL = 'https://u2m-iksan.github.io/molipgwan/p/';   // 학부모 전용 링크
+export const APP_URL = GAS ? LINKS.find((l) => l.role === 'parent').url : 'https://u2m-iksan.github.io/molipgwan/p/';   // 학부모 전용 링크
 export function noticeText(student, report) {
   const d = report.period_end ? short(report.period_end) : '';
   if (report.stats?.is_new) {
     return `[몰입관] ${student.name} 학생 신규 상담 결과가 등록되었습니다. 앞으로의 성장을 몰입관이 함께하겠습니다.\n다음 주부터는 매주 상담 후 주간 학습 보고서를 보내드립니다. 앱에서 확인해 주세요.\n${APP_URL}`;
   }
-  return `[몰입관] ${student.name} 학생 ${d} 상담 결과가 등록되었습니다. 앱에서 확인해 주세요.\n${APP_URL}`;
+  return `[몰입관] ${student.name} 학생${d ? ` ${d}` : ''} 상담 결과가 등록되었습니다. 앱에서 확인해 주세요.\n${APP_URL}`;
 }
 
 /* ---------- 주간 계획 탭: 재원생 전체의 진행 중 계획 ---------- */

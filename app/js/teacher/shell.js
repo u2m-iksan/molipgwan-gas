@@ -12,7 +12,7 @@ import { renderSettings } from './settings.js';
 import { renderPlans } from './plans.js';
 import { renderParents } from './parents.js';
 import { renderRewards } from './rewards.js';
-import { countTeacherUnread, purgeOld } from '../data/chat.js';
+import { purgeOld } from '../data/chat.js';
 
 const TABS = [
   { id: 'overview', label: '전체 현황' },
@@ -69,7 +69,7 @@ export function renderTeacher({ me, onLogout }) {
       body.classList.remove('ch-open');
       if (lastTab !== null && lastTab !== tab) window.scrollTo({ top: 0, behavior: 'instant' });
       lastTab = tab;
-      if (view) view(body, { me, onUnread: paintUnread });
+      if (view) view(body, { me });
       else body.innerHTML = `<div class="card empty"><b>${esc(TABS.find((t) => t.id === tab).label)}</b>준비 중입니다.</div>`;
     };
     // 탭 바꿀 때: 이전 화면이 뚝 사라지지 않고 부드럽게 겹쳐 바뀜 (지원 브라우저만)
@@ -80,14 +80,6 @@ export function renderTeacher({ me, onLogout }) {
     } else paint();
   }
 
-  // 학습 문의 안 읽은 수 (메뉴 옆 빨간 숫자, 30초마다)
-  async function paintUnread() {
-    const a = document.querySelector('.t-tab[data-tab="parents"]'); if (!a) return;
-    let n = 0; try { n = await countTeacherUnread(); } catch { return; }
-    a.innerHTML = `학부모 안내${n ? `<i class="pa-n">${n > 99 ? '99+' : n}</i>` : ''}`;
-  }
-  const ut = setInterval(() => { if (!document.querySelector('.t-app')) return clearInterval(ut); paintUnread(); }, 30000);
-  paintUnread();
 
   window.addEventListener('hashchange', show);
   // 좌상단 로고: 전체 현황 (이미 거기면 새로 고침 + 맨 위로)

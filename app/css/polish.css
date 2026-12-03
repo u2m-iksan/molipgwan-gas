@@ -1633,3 +1633,28 @@ button.wl-c:hover{background:var(--surface)}
 .rw-shopc .rw-seg{margin:0}
 .rw-shopc .rw-seg button{min-width:26px;height:24px;padding:0 6px;font-size:12px}
 .lv-s.out,.lv-s.acad,.lv-s.school{opacity:.8}
+/* 학부모 안내: 채팅 없이 2단 */
+.pg3.pg2{grid-template-columns:minmax(300px,380px) minmax(0,1fr)}
+.pg2 .pg-rep .pg-paper{max-width:720px}
+@media (max-width:1100px){.pg3.pg2{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){#t-body.pg-open .pg2 .pg-list{display:none}#t-body:not(.pg-open) .pg2 .pg-rep{display:none}.pg2 .pg-back{display:inline-flex}}
+/* 학부모: 보고서 바로 · 카카오톡 문의 */
+.pa-report{margin:0 0 12px;padding:16px 18px;border-radius:18px}
+.pa-new{color:#F04452;font-weight:800}
+.pa-paper{display:block;width:100%;border-radius:12px;overflow:hidden;border:1px solid var(--line,#E5E8EB);background:#fff;padding:0;cursor:zoom-in;text-align:left}
+.pa-rep-f{display:flex;gap:8px;margin-top:10px}
+.pa-rep-f .btn{flex:1;height:46px}
+.pa-rep-f select{height:46px;border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:0 10px;font:inherit;font-size:14px;background:#fff}
+.pa-kakao{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:14px 18px;border-radius:18px;background:#FEE500;color:#191919;text-decoration:none}
+.pa-kakao svg{width:28px;height:28px;fill:#191919;flex:none}
+.pa-kakao div{flex:1;display:flex;flex-direction:column}
+.pa-kakao b{font-size:16px;font-weight:800}.pa-kakao span{font-size:12.5px;opacity:.7}
+.pa-kakao em{font-style:normal;font-size:20px;opacity:.5}
+.pa-paper{cursor:pointer}
+.pa-sum{padding:14px 16px}
+.pa-sum>span{font-size:12.5px;color:var(--sub);font-weight:700;margin-right:6px}
+.pa-sum>b{font-size:22px;font-weight:800}.pa-sum>b.g{color:#16A34A}
+.pa-sum ul{list-style:none;margin:10px 0 0;padding:0}
+.pa-sum li{display:grid;grid-template-columns:44px 1fr auto;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line,#E5E8EB);font-size:14px}
+.pa-sum li span{font-weight:700}.pa-sum li em{font-style:normal;color:var(--sub);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pa-sum p{margin:10px 0 0;font-size:14px;line-height:1.6;color:var(--text,#191F28);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

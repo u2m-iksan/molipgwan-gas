@@ -68,6 +68,8 @@ function api(fn, token, args) {
   try {
     args = args || [];
     if (fn === 'login') return login_(args[0], args[1]);
+    // 로그인 전에 쓰는 것: 번호 확인 · 학부모 찾기
+    if (fn === 'rpc' && (args[0] === 'family_code_exists' || args[0] === 'parent_lookup')) return rpc_({ role: 'anon' }, args[0], args[1] || {});
     var me = verify_(token);
     if (!me) return { __error: '다시 로그인해 주세요', code: 'auth' };
     if (fn === 'snapshot') return snapshot_(me, TABLES);

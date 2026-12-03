@@ -1,24 +1,17 @@
-// 학부모 안내 (학부모 보고 + 학습 문의 통합) — 3단
-//  ① 학생: 주간 보고 현황(정사각형 3칸 · 누르면 거르기) + 학생 목록(보고 상태 · 안 읽은 문의)
-//  ② 이번 주 보고서: 고른 학생의 상태 · 미리보기 · 상담 열기
-//  ③ 학부모 대화: 고른 학생 방 (대화 1개월 보관)
+// 학부모 안내 (시트 버전: 채팅 없음) — 2단
+//  ① 학생: 주간 보고 현황(누르면 거르기) + 학생 목록(보고 상태)
+//  ② 이번 주 보고서: 공개(학부모 앱에 자동으로 뜸) → 카톡 안내 문자 복사 → 전송 완료 표시 · 미리보기
 import { $, $$, esc, sheet, X } from '../ui.js';
 import { today, mondayOf, addDays, short, DOW, hm, slotOver } from '../date.js';
 import { loadWeekReports } from '../data/coaching.js';
 import { loadStudents } from '../data/students.js';
-import { loadInbox, purgeOld, KEEP_DAYS } from '../data/chat.js';
 import { mountReport, badgesOf } from '../views/report-card.js';
-import { mountThread } from '../views/chat-thread.js';
 import { mountSend } from './send-report.js';
 import { openReportViewer } from '../views/report-viewer.js';
 
 const md = (d) => short(d).replace(/\(.\)/, '');
 const dow = (d) => DOW[(new Date(d + 'T00:00:00Z').getUTCDay() || 7)];
 const kst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString();
-const when = (iso) => {
-  const d = kst(iso), t = kst(new Date().toISOString()).slice(0, 10);
-  return d.slice(0, 10) === t ? d.slice(11, 16) : `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-};
 const stamp = (iso) => kst(iso).slice(5, 16).replace('-', '/').replace('T', ' ');
 const CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 const CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
@@ -36,13 +29,13 @@ const TILES = [
   ['sent', '전송 완료', (x) => x.state === 'sent', ''],
 ];
 
-export async function renderParents(body, { me, onUnread } = {}) {
+export async function renderParents(body) {
   const thisMon = mondayOf(today());
-  const st = { mon: thisMon, students: [], week: null, inbox: new Map(), rows: [], cur: null, q: '', f: null };
+  const st = { mon: thisMon, students: [], week: null, rows: [], cur: null, q: '', f: null };
   const token = {}; body._view = token;
   body.innerHTML = `
-    <div class="t-head"><h2>학부모 안내</h2><span class="count">주간 보고 · 학부모 대화 ${KEEP_DAYS}일 보관</span></div>
-    <div class="pg3">
+    <div class="t-head"><h2>학부모 안내</h2><span class="count">보고서를 공개하면 학부모 화면에 바로 떠요</span></div>
+    <div class="pg3 pg2">
       <aside class="card pg-col pg-list">
         <div class="wk-nav pg-wk"><button type="button" class="icon-btn sm" id="pg-prev" aria-label="이전 주">${CHEV_L}</button>
           <span id="pg-wk"></span>
@@ -52,9 +45,7 @@ export async function renderParents(body, { me, onUnread } = {}) {
         <ul class="pg-stu" id="pg-stu"><li class="empty">불러오는 중</li></ul>
       </aside>
       <section class="card pg-col pg-rep" id="pg-rep"><div class="pg-none"><i class="pg-ic rep"></i>학생을 고르면 이번 주 보고서가 보입니다.</div></section>
-      <section class="card pg-col pg-chat" id="pg-chat"><div class="pg-none"><i class="pg-ic chat"></i>학생을 고르면 학부모와 대화할 수 있습니다.</div></section>
     </div>`;
-  purgeOld();
 
   $('#pg-prev').addEventListener('click', () => { st.mon = addDays(st.mon, -7); loadWeek(); });
   $('#pg-next').addEventListener('click', () => { if (st.mon < thisMon) { st.mon = addDays(st.mon, 7); loadWeek(); } });
@@ -67,7 +58,6 @@ export async function renderParents(body, { me, onUnread } = {}) {
   try { st.students = (await loadStudents()).filter((s) => s.status !== '퇴원'); }
   catch (e) { $('#pg-stu').innerHTML = `<li class="empty">불러오기 실패: ${esc(e.message)}</li>`; return; }
 
-  async function loadBox() { try { st.inbox = await loadInbox(); } catch { /* 그대로 */ } }
 
   async function loadWeek() {
     $('#pg-wk').textContent = `${st.mon === thisMon ? '이번 주 ' : ''}${md(st.mon)} – ${md(addDays(st.mon, 6))}`;
@@ -100,22 +90,18 @@ export async function renderParents(body, { me, onUnread } = {}) {
   function drawList() {
     const q = st.q.toLowerCase();
     const fn = TILES.find(([k]) => k === st.f)?.[2] || (() => true);
-    const box = (x) => st.inbox.get(x.s.id);
     const list = st.rows.filter((x) => fn(x) && (!q || x.s.name.toLowerCase().includes(q) || String(x.s.seat_no || '') === q))
-      .sort((a, b) => (box(b)?.unread || 0) - (box(a)?.unread || 0)
-        || ORDER[a.state] - ORDER[b.state]
-        || (box(b)?.last.created_at || '').localeCompare(box(a)?.last.created_at || '')
+      .sort((a, b) => ORDER[a.state] - ORDER[b.state]
         || (Number(a.s.seat_no) || 999) - (Number(b.s.seat_no) || 999) || a.s.name.localeCompare(b.s.name, 'ko'));
     const el = $('#pg-stu'); if (!el) return;
     if (!list.length) { el.innerHTML = `<li class="empty">${st.f ? '해당하는 학생이 없습니다.' : '검색 결과가 없습니다.'}</li>`; return; }
     el.innerHTML = list.map((x) => {
-      const b = box(x), [lbl, cls] = STATE[x.state];
-      const sub = b ? `${b.last.sender === 'teacher' ? '나: ' : ''}${esc(b.last.body)}`
-        : x.on ? `상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
+      const [lbl, cls] = STATE[x.state];
+      const sub = x.on ? `상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
       return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id ? ' on' : ''}" data-id="${esc(x.s.id)}">
         <div class="pg-top"><span class="seat${x.s.seat_no ? '' : ' none'}">${esc(x.s.seat_no || '-')}</span><b>${esc(x.s.name)}</b><small>${esc(x.s.grade || '')}</small>
           ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>
-        <div class="pg-last"><span>${sub}</span>${b ? `<time>${when(b.last.created_at)}</time>` : ''}${b?.unread ? `<i class="pa-n">${b.unread}</i>` : ''}</div>
+        <div class="pg-last"><span>${sub}</span></div>
       </button></li>`;
     }).join('');
   }
@@ -131,7 +117,7 @@ export async function renderParents(body, { me, onUnread } = {}) {
   function drawReport() {
     const x = rowOf(st.cur.id), el = $('#pg-rep');
     const [lbl, cls] = STATE[x.state];
-    const head = `<div class="pg-h"><div><b>이번 주 보고서</b><small>${md(st.mon)} – ${md(addDays(st.mon, 6))}</small></div>
+    const head = `<div class="pg-h"><button type="button" class="icon-btn pg-back" id="pg-back" aria-label="목록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b>${esc(x.s.name)} · 이번 주 보고서</b><small>${md(st.mon)} – ${md(addDays(st.mon, 6))}</small></div>
       ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>`;
     const consult = x.on ? `<a class="btn btn-sm ${x.c ? 'btn-gray' : 'btn-primary'}" href="#/consult?sid=${esc(x.s.id)}&on=${x.on}">${x.c ? '상담 열기' : '상담 시작'}</a>` : '';
     let main;
@@ -156,6 +142,7 @@ export async function renderParents(body, { me, onUnread } = {}) {
       main = `<div class="pg-empty"><p>${msg}</p>${consult}</div>`;
     }
     el.innerHTML = `${head}<div class="pg-body">${main}</div>${x.r && consult ? `<div class="pg-foot">${consult}</div>` : ''}`;
+    $('#pg-back', el).addEventListener('click', () => { body.classList.remove('pg-open'); st.cur = null; drawList(); });
     if (x.r) {
       mountReport($('#pg-paper', el), x.r, x.s);
       mountSend($('#pg-send', el), { report: x.r, student: x.s, compact: true, onChange: () => { build(); drawTiles(); drawList(); drawReport(); } });
@@ -163,25 +150,17 @@ export async function renderParents(body, { me, onUnread } = {}) {
     }
   }
 
-  // ③ 대화
   function open(s) {
     st.cur = s; drawList(); drawReport();
     body.classList.add('pg-open');
-    const el = $('#pg-chat');
-    el.innerHTML = `<div class="pg-h"><button type="button" class="icon-btn pg-back" id="pg-back" aria-label="목록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div><b>${esc(s.name)} 학부모</b><small>${esc(s.grade || '')}${s.school ? ` · ${esc(s.school)}` : ''}</small></div></div>
-      <div class="pg-thread" id="pg-thread"></div>`;
-    $('#pg-back').addEventListener('click', () => { body.classList.remove('pg-open'); st.cur = null; drawList(); });
-    mountThread($('#pg-thread'), { student: s, me: 'teacher', meName: me?.name || '', onActivity: async () => { await Promise.all([loadBox(), loadWeek()]); onUnread?.(); } });   // 보고서를 채팅에서 내리면 상태·숫자도 바로 바뀜
   }
 
-  await Promise.all([loadBox(), loadWeek()]);
+  await loadWeek();
   const openId = new URLSearchParams(location.hash.split('?')[1] || '').get('sid');
   const first = openId ? st.students.find((s) => s.id === openId) : null;
   if (first) open(first);
   else if (matchMedia('(min-width:1101px)').matches) {
-    // 넓은 화면: 맨 위(안 읽은 문의 · 처리할 보고) 학생을 바로 열어 둠
+    // 넓은 화면: 맨 위(처리할 보고) 학생을 바로 열어 둠
     const top = $('#pg-stu .pg-item'); if (top) open(st.students.find((s) => s.id === top.dataset.id));
   }
-  const t = setInterval(async () => { if (body._view !== token || !$('#pg-stu')) return clearInterval(t); await loadBox(); drawList(); }, 15000);
 }
