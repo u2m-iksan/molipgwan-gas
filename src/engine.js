@@ -5,7 +5,7 @@ var ENGINE = (function () {
     family_private: ['family_id'], student_private: ['student_id'], app_settings: ['key'], teachers: ['email'],
     plan_progress: ['item_id', 'on_date'], consult_presence: ['student_id', 'scheduled_on', 'editor'],
     weekly_plans: ['student_id', 'week_start'], neis_schools: ['school'], push_config: ['key'], devices: ['id'],
-    push_subscriptions: ['endpoint'],
+    push_subscriptions: ['endpoint'], prefs: ['student_id'],
   };
   // 지울 때 같이 지울 것 (DB 의 on delete cascade)
   var CASCADE = {

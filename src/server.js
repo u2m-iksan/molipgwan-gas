@@ -16,7 +16,7 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests'];
+  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests', 'prefs'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
   messages: ['created_at', 30], schedule_requests: ['created_at', 60], requests: ['created_at', 90] };
@@ -24,7 +24,7 @@ var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120]
 var SHARED = { app_settings: 1, school_events: 1, teachers: 1, prizes: 1, honorees: 1 };
 // 가족이 쓸 수 있는 표 (자기 학생 것만)
 var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
-  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, coins: 1, requests: 1 };
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, coins: 1, requests: 1, prefs: 1 };
 
 /* ============ 진입 ============ */
 function doGet(e) {
