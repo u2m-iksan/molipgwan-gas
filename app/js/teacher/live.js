@@ -82,25 +82,17 @@ export async function openLive() {
     const todaySec = ses.filter((x) => x.ended_at).reduce((a, x) => a + (x.net_seconds || 0), 0) + (active ? elapsed(active, at) : 0);
     const rows = data.att.filter((a) => a.student_id === s.id);
     const att = rows[rows.length - 1];
-    const sat = true;   // 매일 출결 기준 (등원 코드)
-    const nb = sat ? nowBlock(s, data.sched, nowMin) : null;   // 토: 일정 끝 + 이동 시간까지
-    const nb2 = sat ? null : nowBlock(s, data.sched, nowMin);   // 주중도 같은 기준
-    const al = sat ? satAlert(s, rows, data.sched, nowMin, isoDow(data.t)) : null;
+    // 몰입 중 = 지금 등원(복귀) 체크된 학생만. 외출 · 학원 · 학교 · 미등원은 몰입 중 아님
+    const nb = nowBlock(s, data.sched, nowMin);
+    const al = satAlert(s, rows, data.sched, nowMin, isoDow(data.t));
     let k, label, sub = '';
-    // 운영 시간 밖(주중 23시 이후 ~ 다음 날 6시): 하원 (스톱워치 기록은 그대로)
     if (s.status !== '휴원' && isClosedNow(isoDow(data.t), nowMin)) return { k: 'off', label: '하원', sub: '', todaySec };
     if (s.status === '휴원') return { k: 'ret', label: `복귀 예정 ${Number(s.return_on.slice(5, 7))}/${Number(s.return_on.slice(8))}`, sub: '', todaySec: 0 };
-    // 토요일: 등원(복귀) 상태면 몰입 중
-    // 토요일: 출결 기록이 없고 일정 중이면 '외출 · 학원명' (스톱워치를 켜도) — 등원을 눌렀으면 학생 입력 우선(몰입 중)
-    if (sat && nb && !att) { const o = outInfo(s, null, data.sched, nowMin); k = 'out'; label = `외출 · ${o.name}`; sub = `${o.moving ? '이동 중 · ' : ''}${o.back} 복귀 예정`; }
-    else if (sat && (att?.kind === '등원' || att?.kind === '복귀')) { k = 'on'; label = active && !active.paused_at ? `${active.subject} 몰입 중` : '몰입 중'; sub = active ? clockSec(elapsed(active, at)) : ''; }
-    else if (!sat && active && !active.paused_at) { k = 'on'; label = `${active.subject} 몰입 중`; sub = clockSec(elapsed(active, at)); }
-    else if (!sat && active) { k = 'rest'; label = '휴식 중'; sub = `${active.subject} ${clockSec(elapsed(active, at))}`; }
-    else if (sat && att?.kind === '외출') { const o = outInfo(s, att, data.sched, nowMin); k = al?.kind === 'late' ? 'none' : 'out'; label = `외출 · ${o.name}`; sub = al?.kind === 'late' ? al.text : o.back ? `${o.back} 복귀 예정` : ''; }
-    else if (sat && att?.kind === '하원') { k = 'off'; label = '하원'; }
-    else if (!sat && nb2 && !active) { const o = outInfo(s, null, data.sched, nowMin); k = 'out'; label = `외출 · ${o.name}`; sub = `${o.moving ? '이동 중 · ' : ''}${o.back} 복귀 예정`; }   // 주중: 스톱워치 켰으면 그게 우선
-    else if (sat && !att) { k = al?.kind === 'late' ? 'none' : 'idle'; label = al?.kind === 'late' ? al.text : al?.text || '미등원'; }
-    else { k = 'idle'; label = sat && att ? '등원' : '대기'; }
+    if (att?.kind === '등원' || att?.kind === '복귀') { k = 'on'; label = active && !active.paused_at ? `${active.subject} 몰입 중` : '몰입 중'; sub = active ? clockSec(elapsed(active, at)) : ''; }
+    else if (att?.kind === '외출') { const o = outInfo(s, att, data.sched, nowMin); k = al?.kind === 'late' ? 'none' : 'out'; label = `외출 · ${o.name}`; sub = al?.kind === 'late' ? al.text : o.back ? `${o.back} 복귀 예정` : ''; }
+    else if (att?.kind === '하원') { k = 'off'; label = '하원'; }
+    else if (nb) { k = nb.r.category === '학교' ? 'school' : 'acad'; label = nb.moving ? `${nb.name} 끝 · 이동 중` : `${nb.name} ~${toTime(nb.end)}`; sub = `${toTime(nb.end + (nb.r.category === '학교' ? 60 : 20))} 등원 예정`; }
+    else { k = al?.kind === 'late' ? 'none' : 'idle'; label = al?.kind === 'late' ? al.text : al?.text || '미등원'; }
     return { k, label, sub, todaySec };
   }
 
