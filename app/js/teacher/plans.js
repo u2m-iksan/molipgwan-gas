@@ -22,7 +22,7 @@ export async function renderPlans(body) {
     <div class="t-tools">
       <div class="seg" id="pl-f"></div>
       <div class="seg" id="pl-l">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
-      <div class="search"><input id="pl-q" type="search" placeholder="이름 · 자리 검색" aria-label="검색"></div>
+      <div class="search"><input id="pl-q" type="search" placeholder="이름 검색" aria-label="검색"></div>
     </div>
     <div id="pl-list" class="pl-list"><div class="card empty">불러오는 중</div></div>`;
 
@@ -104,7 +104,7 @@ export async function renderPlans(body) {
     // 머리줄: 왼쪽(자리·이름·학년·기간·코칭·표시)은 길면 줄바꿈 · 오른쪽 위 평균 이행도는 항상 고정
     const head = `<div class="pl-h">
         <div class="pl-hl">
-          ${s.seat_no ? `<span class="pl-seat">${esc(s.seat_no)}</span>` : ''}<b class="pl-name">${esc(s.name)}</b><span class="pl-g">${esc(s.grade || '')}</span>
+          <b class="pl-name">${esc(s.name)}</b><span class="pl-g">${esc(s.grade || '')}</span>
           ${plan ? `<span class="pl-per">${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}</span>${plan.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}` : ''}
           ${r.coach ? `<span class="pl-coach">코칭 ${DOW[r.coach.weekday]} ${hm(r.coach.start_time)}</span>` : ''}
           ${r.state === 'none' ? '<span class="pill pill-red">계획 없음</span>' : r.state === 'over' ? '<span class="pill pill-red">기간 지남</span>' : ''}
@@ -124,7 +124,7 @@ export async function renderPlans(body) {
     const fn = FILTERS.find(([k]) => k === st.f)[1];
     const q = st.q.toLowerCase();
     const list = rows.filter(fn).filter((r) => st.lv === '전체' || level(r.s.grade) === st.lv)
-      .filter((r) => !q || r.s.name.toLowerCase().includes(q) || String(r.s.seat_no || '') === q);
+      .filter((r) => !q || r.s.name.toLowerCase().includes(q));
     $('#pl-cnt').textContent = `${list.length}명`;
     // 코칭 요일별로 묶기 (월 → 일, 코칭 미배정은 맨 뒤)
     const groups = new Map();

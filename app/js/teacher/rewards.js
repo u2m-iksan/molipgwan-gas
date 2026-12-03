@@ -16,17 +16,14 @@ const gi = (g) => { const k = GR.indexOf(g); return k < 0 ? 9 : k; };
 export async function renderRewards(body, { me } = {}) {
   body.innerHTML = `
     <div class="t-head rw-head"><h2>코인</h2>
-      <div class="rw-tabs" id="rw-tabs"><button type="button" data-v="st" class="on">학생</button><button type="button" data-v="king">학습왕</button><button type="button" data-v="rl">룰렛</button></div></div>
+      <div class="rw-tabs" id="rw-tabs"><button type="button" data-v="st" class="on">학생 · 룰렛</button><button type="button" data-v="king">학습왕</button></div></div>
     <div class="rw-view" data-view="st">
-      <section class="card rw-sec rw-one" id="rw-st"><div class="empty">불러오는 중</div></section>
+      <div class="rw-main"><section class="card rw-sec" id="rw-st"><div class="empty">불러오는 중</div></section>
+        <div class="rw-col"><section class="card rw-sec" id="rw-luck"></section><section class="card rw-sec" id="rw-prize"></section></div></div>
     </div>
     <div class="rw-view" data-view="king" hidden>
       <div class="rw-grid2"><section class="card rw-sec" id="rw-king"><div class="empty">불러오는 중</div></section>
       <section class="card rw-sec" id="rw-hon"></section></div>
-    </div>
-    <div class="rw-view" data-view="rl" hidden>
-      <div class="rw-grid2"><section class="card rw-sec" id="rw-luck"></section>
-      <section class="card rw-sec" id="rw-prize"></section></div>
     </div>`;
   $('#rw-tabs').addEventListener('click', (e) => {
     const b = e.target.closest('[data-v]'); if (!b) return;
@@ -46,7 +43,7 @@ export async function renderRewards(body, { me } = {}) {
   function drawStudents() {
     const box = $('#rw-st');
     const rows = st.students.map((s) => ({ s, w: walletOf(s.id, st.w) }));
-    box.innerHTML = `<p class="rw-tip">학생을 누르면 코인 주기 · 상점 · 룰렛</p>
+    box.innerHTML = `<div class="set-h"><h3>학생 코인</h3><span>이름을 누르면 코인 주기 · 상점 · 룰렛</span></div>
       <div class="rw-list">${rows.map(({ s, w }) => `<button type="button" class="rw-row" data-sid="${esc(s.id)}">
         <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ' · 휴원' : ''}</small></span>
         <span class="rw-v"><small>코인</small><b>${w.coin}</b></span><em>›</em></button>`).join('') || '<div class="empty">학생이 없습니다</div>'}</div>`;

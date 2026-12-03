@@ -39,7 +39,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <a href="#/coaching" class="cp-back" aria-label="코칭으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
         <div class="cp-title">
           <h2>${esc(stu.name)}</h2>
-          <p>${stu.seat_no ? esc(stu.seat_no) + '번 · ' : ''}${esc(stu.grade)} · ${short(scheduled)} 상담</p>
+          <p>${esc(stu.grade)} · ${short(scheduled)} 상담</p>
         </div>
         <div class="cp-tools">
           <button type="button" class="btn btn-gray btn-sm cp-ref${sideOpen ? ' on' : ''}" id="cp-toggle" aria-pressed="${sideOpen}">${PANEL_IC}참고사항</button>

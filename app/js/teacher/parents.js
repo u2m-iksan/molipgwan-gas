@@ -41,7 +41,7 @@ export async function renderParents(body) {
           <span id="pg-wk"></span>
           <button type="button" class="icon-btn sm" id="pg-next" aria-label="다음 주">${CHEV_R}</button></div>
         <div class="pg-tiles" id="pg-tiles"></div>
-        <div class="search"><input id="pg-q" type="search" placeholder="이름 · 자리 검색" aria-label="학생 검색"></div>
+        <div class="search"><input id="pg-q" type="search" placeholder="이름 검색" aria-label="학생 검색"></div>
         <ul class="pg-stu" id="pg-stu"><li class="empty">불러오는 중</li></ul>
       </aside>
       <section class="card pg-col pg-rep" id="pg-rep"><div class="pg-none"><i class="pg-ic rep"></i>학생을 고르면 이번 주 보고서가 보입니다.</div></section>
@@ -90,16 +90,16 @@ export async function renderParents(body) {
   function drawList() {
     const q = st.q.toLowerCase();
     const fn = TILES.find(([k]) => k === st.f)?.[2] || (() => true);
-    const list = st.rows.filter((x) => fn(x) && (!q || x.s.name.toLowerCase().includes(q) || String(x.s.seat_no || '') === q))
+    const list = st.rows.filter((x) => fn(x) && (!q || x.s.name.toLowerCase().includes(q)))
       .sort((a, b) => ORDER[a.state] - ORDER[b.state]
-        || (Number(a.s.seat_no) || 999) - (Number(b.s.seat_no) || 999) || a.s.name.localeCompare(b.s.name, 'ko'));
+        || a.s.name.localeCompare(b.s.name, 'ko'));
     const el = $('#pg-stu'); if (!el) return;
     if (!list.length) { el.innerHTML = `<li class="empty">${st.f ? '해당하는 학생이 없습니다.' : '검색 결과가 없습니다.'}</li>`; return; }
     el.innerHTML = list.map((x) => {
       const [lbl, cls] = STATE[x.state];
       const sub = x.on ? `상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
       return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id ? ' on' : ''}" data-id="${esc(x.s.id)}">
-        <div class="pg-top"><span class="seat${x.s.seat_no ? '' : ' none'}">${esc(x.s.seat_no || '-')}</span><b>${esc(x.s.name)}</b><small>${esc(x.s.grade || '')}</small>
+        <div class="pg-top"><b>${esc(x.s.name)}</b><small>${esc(x.s.grade || '')}</small>
           ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>
         <div class="pg-last"><span>${sub}</span></div>
       </button></li>`;

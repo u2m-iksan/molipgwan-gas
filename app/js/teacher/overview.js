@@ -11,8 +11,7 @@ import { sb } from '../sb.js';
 
 const COLOR = { red: '빨강', orange: '주황', green: '초록' };
 const bySeat = (a, b) => {
-  if (!a.seat_no !== !b.seat_no) return a.seat_no ? -1 : 1;
-  return String(a.seat_no || '').localeCompare(String(b.seat_no || ''), 'ko', { numeric: true }) || a.name.localeCompare(b.name, 'ko');
+  return a.name.localeCompare(b.name, 'ko');
 };
 const hm = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분` : `${m}분`; };
 const clock = () => new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
@@ -29,8 +28,6 @@ export async function renderOverview(body, { me } = {}) {
       <div class="spacer"></div>
       <span class="ov-rule">빨강: 계획 없음 · 스톱워치 2일 공백 &nbsp;·&nbsp; 주황: 최근 2일 순공 2시간 미만</span>
     </div>
-    <div id="ov-rq"></div>
-    <div id="ov-req"></div>
     <div id="ov-ret"></div>
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
     <div id="ov-stu" class="ov-stu"></div>`;
@@ -161,7 +158,7 @@ export async function renderOverview(body, { me } = {}) {
     try { st.data = await loadOverview(); }
     catch (e) { $('#ov-grid').innerHTML = `<div class="card empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
     st.list = judge(st.data).sort(bySeat);
-    loadReq(); loadRq(); loadRet();
+    loadRet();
     $('#ov-at') && ($('#ov-at').textContent = `${clock()} 기준`);
     paint();
   }
@@ -206,8 +203,7 @@ export async function renderOverview(body, { me } = {}) {
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];
     return `<button type="button" class="ov-card oc ${s.color}" data-id="${esc(s.id)}">
-      <div class="oc-h"><span class="seat${s.seat_no ? '' : ' none'}">${esc(s.seat_no || '-')}</span>
-        <b class="oc-name">${esc(s.name)}</b><span class="oc-grade">${esc(s.grade)}</span>${state}</div>
+      <div class="oc-h"><b class="oc-name">${esc(s.name)}</b><span class="oc-grade">${esc(s.grade)}</span>${state}</div>
       <div class="oc-time"><span>오늘 순공</span><b>${s.todaySec ? hm(s.todaySec) : '-'}</b></div>
       ${issues.length ? `<ul class="oc-iss">${issues.map(([c, x]) => `<li class="${c}">${esc(x)}</li>`).join('')}</ul>` : '<div class="oc-ok">특이사항 없음</div>'}
       ${sat ? `<div class="oc-att"><span>출결</span><span class="ov-att" data-att="${esc(s.id)}" role="button" tabindex="0" title="출결 수정">${attPill}</span></div>` : ''}

@@ -15,7 +15,7 @@ import { today, short } from '../date.js';
 const STATUS_PILL = { 재원: 'pill-green', 휴원: 'pill-orange', 퇴원: 'pill-gray' };
 
 export async function renderStudents(body) {
-  const state = { list: [], status: '재원', level: '전체', q: '', sort: 'seat', cap: 11, wl: null };
+  const state = { list: [], status: '재원', level: '전체', q: '', sort: 'name', cap: 11, wl: null };
 
   body.innerHTML = `
     <div class="t-head">
@@ -28,8 +28,8 @@ export async function renderStudents(body) {
     <div class="t-tools">
       <div class="seg" id="segStatus">${['재원', '휴원', '퇴원', '전체', '대기'].map((s) => `<button type="button" data-v="${s}"${s === '대기' ? ' hidden' : ''}>${s}</button>`).join('')}</div>
       <div class="seg" id="segLevel">${['전체', '중등', '고등'].map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div>
-      <div class="seg" id="segSort"><button type="button" data-v="seat">자리순</button><button type="button" data-v="name">이름순</button></div>
-      <div class="search"><input id="q" type="search" placeholder="이름 · 학교 · 자리 · 번호 검색" aria-label="검색"></div>
+            <div class="seg" id="segSort" hidden></div>
+      <div class="search"><input id="q" type="search" placeholder="이름 · 학교 · 번호 검색" aria-label="검색"></div>
     </div>
     <div class="card table-card"><div class="table-wrap" id="tbl"><div class="empty">불러오는 중</div></div></div>`;
 
@@ -210,7 +210,6 @@ export async function renderStudents(body) {
       if (!state.wl) { $('#tbl').innerHTML = '<div class="empty">대기자 표가 아직 없습니다. SQL 36을 실행하세요.</div>'; return; }
       return drawWait();
     }
-    $('#segSort').hidden = false;
     const rows = filtered().sort(state.sort === 'seat' ? bySeat : (a, b) => a.name.localeCompare(b.name, 'ko'));
     const active = state.list.filter((s) => s.status === '재원').length;
     $('#cnt').textContent = `재원 ${active}명`;
@@ -220,10 +219,10 @@ export async function renderStudents(body) {
     }
     $('#tbl').innerHTML = `
       <table class="tbl">
-        <thead><tr><th>자리</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">특성</th><th>상태</th></tr></thead>
+        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">특성</th><th>상태</th></tr></thead>
         <tbody>${rows.map((s) => `
           <tr data-id="${esc(s.id)}" tabindex="0">
-            <td><span class="seat${s.seat_no ? '' : ' none'}">${esc(s.seat_no || '-')}</span></td>
+            
             <td><b>${esc(s.name)}</b>${s.siblings.length ? ` <span class="tag" title="형제: ${esc(s.siblings.join(', '))}">형제 ${s.siblings.length}</span>` : ''}</td>
             <td>${esc(s.grade)}</td>
             <td class="m-hide">${esc(s.school || '')}</td>
@@ -252,7 +251,7 @@ export async function renderStudents(body) {
 
     const panel = sheet(`
       <div class="modal ${stu ? 'modal-lg' : 'modal-m'}" role="dialog" aria-label="${stu ? esc(stu.name) : '학생 등록'}">
-        <div class="drawer-head"><h3>${stu ? `${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}${stu.seat_no ? ' · 자리 ' + esc(stu.seat_no) : ''}</span>` : '학생 등록'}</h3>
+        <div class="drawer-head"><h3>${stu ? `${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}</span>` : '학생 등록'}</h3>
           ${stu ? `<div class="pv-links"><a class="btn btn-gray btn-sm" href="#/as/s/${stu.id}" data-pv>학생 화면<span class="m-hide">보기</span></a><a class="btn btn-gray btn-sm" href="#/as/p/${stu.family_id}" data-pv>학부모 화면<span class="m-hide">보기</span></a></div>` : ''}
           <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
         ${stu ? `<div class="drawer-tabs seg seg-wide" id="d-tabs"><button type="button" data-v="sched" class="on">일정</button><button type="button" data-v="info">기본 정보</button></div>` : ''}
@@ -260,7 +259,7 @@ export async function renderStudents(body) {
         <div class="drawer-body">
           <div class="row2">
             <div class="field"><label for="f-name">이름</label><div class="input"><input id="f-name" value="${esc(f.name)}" autocomplete="off"></div></div>
-            <div class="field field-s"><label for="f-seat">자리번호</label><div class="input"><input id="f-seat" value="${esc(f.seat_no || '')}" autocomplete="off"></div>
+            <div class="field field-s" hidden><label for="f-seat">자리번호</label><div class="input"><input id="f-seat" value="${esc(f.seat_no || '')}" autocomplete="off"></div>
               <p class="hint" id="f-seat-hint"></p></div>
           </div>
           <div class="field"><span class="lbl">학년</span><div class="seg seg-wide" id="f-grade">${GRADES.map((g) => `<button type="button" data-v="${g}">${g}</button>`).join('')}</div></div>
@@ -499,7 +498,7 @@ export async function renderStudents(body) {
       const fams = new Set(n.map((p) => digits(p.parent_phone))).size;
       const label = { new: ['신규', 'pill-blue'], dup: ['이미 등록', 'pill-gray'], skip: ['제외', 'pill-gray'], bad: ['오류', 'pill-red'] };
       prev.innerHTML = `<div class="table-wrap prev"><table class="tbl tbl-s">
-        <thead><tr><th>자리</th><th>이름</th><th>학년</th><th>학교</th><th>학부모 번호</th><th>상태</th><th></th></tr></thead>
+        <thead><tr><th>이름</th><th>학년</th><th>학교</th><th>학부모 번호</th><th>상태</th><th></th></tr></thead>
         <tbody>${parsed.map((p) => `<tr class="${p.state === 'new' ? '' : 'dim'}"><td>${esc(p.seat_no || '')}</td><td>${esc(p.name)}</td><td>${esc(p.grade)}</td><td>${esc(p.school)}</td>
           <td>${esc(fmtPhone(p.parent_phone))}</td><td>${esc(p.status)}</td>
           <td><span class="pill ${label[p.state][1]}">${p.problem ? esc(p.problem) : label[p.state][0]}</span></td></tr>`).join('')}</tbody></table></div>`;

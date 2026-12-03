@@ -11,8 +11,7 @@ import { summaryCard } from '../views/exam-summary.js';
 const SUB_COLOR = { 국어: '#3182F6', 수학: '#F59E0B', 영어: '#10B981', 사회: '#8B5CF6', 과학: '#06B6D4', 한국사: '#EC4899', 기타: '#8B95A1' };
 const ACH = ['A', 'B', 'C', 'D', 'E'];
 const bySeat = (a, b) => {
-  if (!a.seat_no !== !b.seat_no) return a.seat_no ? -1 : 1;
-  return String(a.seat_no || '').localeCompare(String(b.seat_no || ''), 'ko', { numeric: true }) || a.name.localeCompare(b.name, 'ko');
+  return a.name.localeCompare(b.name, 'ko');
 };
 const subName = (s) => `${s.subject}${s.subject_detail ? ` ${s.subject_detail}` : ''}`;
 
@@ -56,7 +55,7 @@ export async function renderExams(body) {
       <div class="t-tools">
         <div class="seg" id="xc-level">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
         <div class="seg" id="xc-has">${['전체', '입력됨', '미입력'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
-        <div class="search"><input id="xc-q" type="search" placeholder="이름 · 자리 검색" aria-label="검색" value="${esc(st.q)}"></div>
+        <div class="search"><input id="xc-q" type="search" placeholder="이름 검색" aria-label="검색" value="${esc(st.q)}"></div>
       </div>
       <div class="xc-grid" id="xc-grid"><div class="card empty">불러오는 중</div></div>`;
     const seg = (id, key) => {
@@ -78,7 +77,7 @@ export async function renderExams(body) {
     const base = st.students.filter((s) => st.level === '전체' || s.grade.startsWith(st.level === '중등' ? '중' : '고'));
     const list = base.filter((s) =>
       (st.has === '전체' || (st.has === '입력됨') === has(s)) &&
-      (!st.q || s.name.includes(st.q) || (s.seat_no || '') === st.q));
+      (!st.q || s.name.includes(st.q)));
     $('#cnt').textContent = `입력 ${base.filter(has).length} / ${base.length}명`;
     if (!list.length) { grid.innerHTML = '<div class="card empty">조건에 맞는 학생이 없습니다.</div>'; return; }
     grid.innerHTML = list.map((s) => {
@@ -86,7 +85,6 @@ export async function renderExams(body) {
       const sum = summarize(exams);
       return `<article class="card xc${sum ? '' : ' none'}" data-id="${esc(s.id)}" tabindex="0" aria-label="${esc(s.name)} 성적 자세히">
         <div class="xc-h">
-          <span class="seat${s.seat_no ? '' : ' none'}">${esc(s.seat_no || '-')}</span>
           <div class="xc-name"><b>${esc(s.name)}</b><small>${esc(s.grade)}${s.school ? ` · ${esc(s.school)}` : ''}</small></div>
           <div class="xc-acts">
             ${sum ? `<button type="button" class="icon-btn" data-zoom aria-label="자세히 보기" title="자세히 보기">${ZOOM}</button>` : ''}
@@ -121,7 +119,7 @@ export async function renderExams(body) {
         <div class="input sm ex-year"><select id="ex-year">${years.map((y) => `<option value="${y}"${y === st.year ? ' selected' : ''}>${y}학년도</option>`).join('')}</select></div>
         <div class="seg ex-types" id="ex-type">${types.map((t) => `<button type="button" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
         <div class="seg" id="ex-level">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
-        <div class="search"><input id="ex-q" type="search" placeholder="이름 · 자리 검색" aria-label="검색" value="${esc(st.q)}"></div>
+        <div class="search"><input id="ex-q" type="search" placeholder="이름 검색" aria-label="검색" value="${esc(st.q)}"></div>
       </div>
       <div class="card table-card"><div class="table-wrap" id="ex-tbl"><div class="empty">불러오는 중</div></div></div>`;
     const seg = (id, key, after) => {
@@ -142,18 +140,18 @@ export async function renderExams(body) {
     const el = $('#ex-tbl'); if (!el) return;
     const list = st.students.filter((s) =>
       (st.level === '전체' || s.grade.startsWith(st.level === '중등' ? '중' : '고')) &&
-      (!st.q || s.name.includes(st.q) || (s.seat_no || '') === st.q));
+      (!st.q || s.name.includes(st.q)));
     const byStu = new Map(st.round.map((e) => [e.student_id, e]));
     const done = list.filter((s) => byStu.get(s.id)?.scores.length).length;
     $('#cnt').textContent = `${st.year} ${st.type} · 입력 ${done} / ${list.length}`;
     if (!list.length) { el.innerHTML = '<div class="empty">조건에 맞는 학생이 없습니다.</div>'; return; }
     el.innerHTML = `<table class="tbl ex-tbl">
-      <thead><tr><th>자리</th><th>이름</th><th>학년</th><th>과목별 성적</th><th>총평</th></tr></thead>
+      <thead><tr><th>이름</th><th>학년</th><th>과목별 성적</th><th>총평</th></tr></thead>
       <tbody>${list.map((s) => {
         const ex = byStu.get(s.id);
         const sc = ex?.scores || [];
         return `<tr data-id="${esc(s.id)}" tabindex="0"${sc.length ? '' : ' class="dim"'}>
-          <td><span class="seat${s.seat_no ? '' : ' none'}">${esc(s.seat_no || '-')}</span></td>
+          
           <td><b>${esc(s.name)}</b></td><td>${esc(s.grade)}</td>
           <td class="ex-cells-td"><div class="ex-cells">${sc.length ? sc.map((x) => `<span class="ex-cell"><i style="background:${SUB_COLOR[x.subject]}"></i>${esc(subName(x))}<b>${esc(scoreText(x, st.type))}</b></span>`).join('') : '<span class="sub">미입력</span>'}</div></td>
           <td>${ex?.feedback ? '<span class="pill pill-green">작성</span>' : '<span class="sub">-</span>'}</td>

@@ -12,6 +12,7 @@ import { renderSettings } from './settings.js';
 import { renderPlans } from './plans.js';
 import { renderParents } from './parents.js';
 import { renderRewards } from './rewards.js';
+import { openInbox, countInbox } from './inbox.js';
 import { purgeOld } from '../data/chat.js';
 
 const TABS = [
@@ -45,6 +46,7 @@ export function renderTeacher({ me, onLogout }) {
         <div class="spacer"></div>
         <button type="button" class="t-board" id="board" aria-label="전자칠판" title="전자칠판"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg></button>
         <button type="button" class="t-board" id="live" aria-label="현황판" title="현황판"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
+        <button type="button" class="t-board t-bell" id="bell" aria-label="알림" title="학생 신청 · 학원 일정 변경"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="t-bell-n" id="bell-n" hidden></i></button>
         <span class="chip t-me">${esc(me.name)} 선생님</span>
         <button type="button" class="chip muted" id="lo">로그아웃</button>
       </div></header>
@@ -53,6 +55,14 @@ export function renderTeacher({ me, onLogout }) {
 
   $('#board').addEventListener('click', () => openBoard());
   $('#live').addEventListener('click', () => openLive());
+  // 알림: 학생 신청 + 학원 일정 변경 (30초마다 숫자)
+  async function paintBell() {
+    const n = await countInbox().catch(() => 0), b = $('#bell-n'); if (!b) return;
+    b.textContent = n > 99 ? '99+' : n; b.hidden = !n;
+  }
+  $('#bell').addEventListener('click', () => openInbox({ me, onChange: () => { paintBell(); if (current() === 'overview') show(); } }));
+  paintBell();
+  const bt = setInterval(() => { if (!document.querySelector('.t-app')) return clearInterval(bt); paintBell(); }, 30000);
   $('#lo').addEventListener('click', () => { window.removeEventListener('hashchange', show); onLogout(); });
 
   let lastTab = null;

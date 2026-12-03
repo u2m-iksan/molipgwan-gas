@@ -21,8 +21,7 @@ const elapsed = (s, at = Date.now()) => {
   return Math.max(0, Math.floor((end - new Date(s.started_at).getTime()) / 1000) - (s.pause_seconds || 0));
 };
 const bySeat = (a, b) => {
-  if (!a.seat_no !== !b.seat_no) return a.seat_no ? -1 : 1;
-  return String(a.seat_no || '').localeCompare(String(b.seat_no || ''), 'ko', { numeric: true }) || a.name.localeCompare(b.name, 'ko');
+  return a.name.localeCompare(b.name, 'ko');
 };
 
 async function loadLive() {
@@ -107,7 +106,7 @@ export async function openLive() {
     $('#lv-count', el).innerHTML = `<i></i>몰입 중 <b>${on}</b><span>/ ${list.filter((x) => x.st.k !== 'ret').length}</span>`;
     $('#lv-grid', el).innerHTML = list.length ? list.map(({ s, st }) => `
       <div class="lv-s ${st.k}">
-        <div class="lv-s-h"><b>${esc(s.name)}</b><span>${esc(s.grade)}</span>${s.seat_no ? `<em>${esc(s.seat_no)}</em>` : ''}</div>
+        <div class="lv-s-h"><b>${esc(s.name)}</b><span>${esc(s.grade)}</span></div>
         <span class="lv-pill">${st.k === 'on' ? '<i></i>' : ''}${esc(st.label)}</span>
         <p class="lv-sub">${st.sub ? (st.k === 'on' || st.k === 'rest' ? `<span class="lv-run" data-sid="${esc(s.id)}">${esc(st.sub)}</span>` : `<span>${esc(st.sub)}</span>`) : ''}<span>오늘 ${st.todaySec ? dur(st.todaySec) : '-'}</span></p>
       </div>`).join('') : '<p class="bd-muted">재원 학생이 없습니다.</p>';
