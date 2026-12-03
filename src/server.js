@@ -412,7 +412,7 @@ function rpc_(me, name, a) {
     var sc = scope_(me);
     if (sc && sc.sids.indexOf(a.sid) < 0) return { data: false };
     if (!a.code || (a.code !== code_(Date.now()) && a.code !== code_(Date.now() - 300000))) return { data: false };
-    write_(me.role === 'teacher' ? me : { role: 'teacher' }, [{ table: 'attendance', mode: 'insert', rows: [{ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), kind: '등원', at: new Date().toISOString(), auto: false, created_at: new Date().toISOString() }] }]);
+    write_(me.role === 'teacher' ? me : { role: 'teacher' }, [{ table: 'attendance', mode: 'insert', rows: [{ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), kind: a.kind === '복귀' ? '복귀' : '등원', at: new Date().toISOString(), auto: false, created_at: new Date().toISOString() }] }]);
     return Object.assign({ data: true }, snapshot_(me, ['attendance']));
   }
   if (!teacher && name !== 'housekeeping') throw new Error('선생님만 할 수 있습니다');

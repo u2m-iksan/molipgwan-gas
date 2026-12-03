@@ -5,7 +5,7 @@ import { signInFamily, signInTeacher, lockedFor, parentLookup, signInParent } fr
 const ROLE_LABEL = { student: '학생', parent: '학부모', teacher: '선생님' };
 
 /* ---------- ① 역할 고르기 ---------- */
-export function renderRole({ onPick }) {
+export function renderRole({ onPick, onKiosk }) {
   const row = (role, icon) => `
     <button type="button" class="role" data-role="${role}">
       <span class="role-ic">${icon}</span>
@@ -23,10 +23,12 @@ export function renderRole({ onPick }) {
           ${row('parent', ICON.parent)}
           ${row('teacher', ICON.teacher)}
         </div>
+        ${onKiosk ? '<div class="foot"><button type="button" class="link kiosk-link" id="kiosk">학원 태블릿 · 키오스크</button></div>' : ''}
       </div>
     </main>`);
 
   $$('[data-role]').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.role)));
+  $('#kiosk')?.addEventListener('click', onKiosk);
 }
 
 /* ---------- ② 학생·학부모: 키패드 ----------

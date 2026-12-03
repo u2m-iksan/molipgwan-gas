@@ -20,11 +20,11 @@ import { openHistory } from './history.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
   loadOpenPlan, saveProgress, loadAttendance, attState, isSaturday, checkIn, addAttendance, autoCheckout,
-  loadSessions, elapsedSec, needsCheck, loadWeekDone, selfPlanNeed,
+  loadSessions, elapsedSec, needsCheck, loadWeekDone, selfPlanNeed, loadPlanTime,
 } from '../data/student.js';
 
 const REASONS = ['학원', '식사', '기타'];
-const SUM = `<div><span>평균 이행도</span><b class="sum-pct">-</b></div>
+const SUM = `<div><span>계획 공부</span><b class="sum-pct">-</b></div>
         <button type="button" class="sum-wk" data-wk><span>이번 주 순공<em>›</em></span><b class="sum-week">-</b></button>
         <div><span>다음 코칭</span><b class="sum-coach">-</b></div>`;
 const md = (d) => short(d).replace(/\(.\)/, '');
@@ -100,17 +100,17 @@ ${SUM}
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'att-in') return pinModal();
     const k = b.dataset.k;
-    if (k === '복귀') return record('복귀');
+    if (k === '복귀') return pinModal('복귀');   // 복귀도 전자칠판 코드로
     reasonModal(k);
   });
   async function record(kind, reason = null, expectBack = null) {
     try { await addAttendance(student.id, kind, reason, false, expectBack); toast(`${kind} 처리되었습니다`); await loadAtt(); }
     catch (e) { toast('저장 실패: ' + e.message); }
   }
-  function pinModal() {
+  function pinModal(kind = '등원') {
     let code = '';
-    const m = sheet(`<div class="modal modal-s pin" role="dialog" aria-label="등원 체크">
-      <div class="drawer-head"><h3>등원 체크</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+    const m = sheet(`<div class="modal modal-s pin" role="dialog" aria-label="${kind} 체크">
+      <div class="drawer-head"><h3>${kind} 체크</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body"><p class="desc-s">전자칠판의 등원 코드 4자리를 입력하세요.</p>
         <div class="dots" id="pd">${'<i></i>'.repeat(4)}</div><p class="err" id="pe" role="alert"></p>
         <div class="keypad" id="pk">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('')}
@@ -124,8 +124,8 @@ ${SUM}
       paint();
       if (code.length === 4) {
         try {
-          const ok = await checkIn(student.id, code);
-          if (ok) { m.close(); toast('등원 처리되었습니다'); loadAtt(); }
+          const ok = await checkIn(student.id, code, kind);
+          if (ok) { m.close(); toast(`${kind} 처리되었습니다`); loadAtt(); }
           else { $('#pe', m).textContent = '코드가 일치하지 않습니다.'; code = ''; paint(); }
         } catch (ex) { $('#pe', m).textContent = '확인 실패: ' + ex.message; code = ''; paint(); }
       }
@@ -212,12 +212,16 @@ ${SUM}
     try { Object.assign(st, await loadOpenPlan(student.id)); }
     catch (e) { $('#plan').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
     st.extra = await loadExtra(student.id, exFrom());
+    await loadTime();
     drawPlan();
   }
-  /* ---------- 폰: 이번주 한눈 요약 (평균 이행도 · 이번 주 순공 · 다음 코칭) ---------- */
+  // 계획 기간 공부 시간 (항목별 · 기타)
+  async function loadTime() { try { st.time = await loadPlanTime(student.id, exFrom()); } catch { st.time = { byItem: new Map(), etc: [] }; } }
+  const dur = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : m ? `${m}분` : '0분'; };
+  /* ---------- 폰: 이번주 한눈 요약 (계획 공부 · 이번 주 순공 · 다음 코칭) ---------- */
   function paintSum() {
     const set = (k, v) => $$('.sum-' + k).forEach((e) => { e.textContent = v; });
-    set('pct', st.items.length ? `${Math.round(st.items.reduce((a, i) => a + lastPct(i.id), 0) / st.items.length)}%` : '-');
+    set('pct', st.items.length ? dur([...(st.time?.byItem || new Map()).values()].reduce((a, v) => a + v, 0)) : '-');
     const wk = (st.weekDone || 0) + (st.sess ? elapsedSec(st.sess) : 0) + (st.doneSec || 0) - (st.todayDoneInWeek || 0);
     const m = Math.floor(wk / 60);
     set('week', `${Math.floor(m / 60)}시간 ${m % 60}분`);
@@ -255,7 +259,7 @@ ${SUM}
     return days.length;
   }
   function paintNag() {
-    const n = missDays();
+    const n = 0;   // (시트 버전) 매일 진행률 입력 없음
     const html = n ? `<button type="button" class="sa-nag" data-nag><i aria-hidden="true">!</i><span><b>진행률을 ${n}일째 안 적었어요</b><small>오늘 한 만큼 기록해 주세요. 비어 있으면 선생님 화면에 빨간색으로 떠요.</small></span><em aria-hidden="true">›</em></button>` : '';
     const m = $('#nag-m'); if (m) m.innerHTML = html;
     return html;
@@ -272,18 +276,14 @@ ${SUM}
   // 계획 말고 한 공부: 지금 계획 기간(없으면 이번 주)
   const exFrom = () => (st.plan?.start_date && st.plan.start_date <= today() ? st.plan.start_date : mondayOf(today()));
   const EX_SUBS = ['국어', '수학', '영어', '과학', '사회', '한국사', '기타'];
+  // 계획 말고 한 공부 = 스톱워치 '기타'로 잰 것 (+ 전에 직접 적은 것)
   function exHtml() {
-    const subs = [...new Set([...st.items.map((i) => i.subject), ...EX_SUBS])];
-    const list = st.extra || [];
+    const etc = st.time?.etc || [], old = st.extra || [];
+    if (!etc.length && !old.length) return '';
     return `<section class="sa-ex">
-      <div class="sa-ex-h"><b>계획 말고 한 공부</b><small>다른 책으로 했거나, 계획을 다 하고 더 한 공부를 짧게 적어요</small></div>
-      ${list.length ? `<ul class="sa-ex-l">${list.map((x) => `<li><span class="sa-ex-s">${esc(x.subject)}</span><span class="sa-ex-n">${esc(x.note)}</span><small>${md(x.on_date)}</small>
-        <button type="button" class="icon-btn sm" data-ex-del="${esc(x.id)}" aria-label="지우기">${X}</button></li>`).join('')}</ul>` : ''}
-      <form class="sa-ex-add" id="ex-add">
-        <div class="input sm sa-ex-sel"><select id="ex-sub" aria-label="과목">${subs.map((x) => `<option>${esc(x)}</option>`).join('')}</select></div>
-        <div class="input sm grow"><input id="ex-note" maxlength="120" placeholder="예: 마플 p.20–40 (교재 바꿈)" autocomplete="off"></div>
-        <button type="submit" class="btn btn-primary btn-sm">추가</button>
-      </form>
+      <div class="sa-ex-h"><b>계획 말고 한 공부</b><small>스톱워치에서 '기타'로 잰 공부</small></div>
+      <ul class="sa-ex-l">${etc.map((x) => `<li><span class="sa-ex-s">${esc(x.subject)}</span><span class="sa-ex-n">${esc(x.memo || '-')}</span><small>${dur(x.sec)}</small></li>`).join('')}
+        ${old.map((x) => `<li><span class="sa-ex-s">${esc(x.subject)}</span><span class="sa-ex-n">${esc(x.note)}</span><small>${md(x.on_date)}</small></li>`).join('')}</ul>
     </section>`;
   }
 
@@ -320,16 +320,14 @@ ${SUM}
             }).join('') : '<span class="sa-ac-none">이번 기간에 학원 일정이 없습니다.</span>'}</div>
           </li>`;
         }
-        const open = st.open === i.id, tp = todayPct(i.id);
-        return `<li class="sa-item${open ? ' open' : ''}" data-id="${esc(i.id)}">
-          <button type="button" class="sa-item-h" data-tg="${esc(i.id)}">
+        // 공부한 시간 (계획 기간) · 누르면 이 항목으로 스톱워치
+        const sec = st.time?.byItem.get(i.id) || 0, run = st.sess && !st.sess.ended_at && st.sess.plan_item_id === i.id;
+        return `<li class="sa-item sw-able${run ? ' running' : ''}" data-id="${esc(i.id)}">
+          <button type="button" class="sa-item-h" data-sw="${esc(i.id)}">
             <span class="sa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
             <span class="sa-title">${esc(i.title)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}</span>
-            <b class="sa-pct">${lastPct(i.id)}%</b>
+            <b class="sa-time">${run ? '<i class="sa-run"></i>' : ''}${sec ? dur(sec) : '<em>시작</em>'}</b>
           </button>
-          ${segBar(st.progress.get(i.id) || [])}
-          ${open ? `<div class="sa-pick"><p>오늘(${DOW[isoDow(today())]}) 어디까지 했나요?</p>
-            <div class="sa-steps">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => `<button type="button" data-pct="${v}" class="${tp === v ? 'on' : ''}${v < lastPct(i.id) && tp == null ? ' past' : ''}">${v}</button>`).join('')}</div></div>` : ''}
         </li>`;
       }).join('') || '<div class="sa-empty">계획 항목이 없습니다.</div>'}</ul>${exHtml()}`;
     $('#sp-open')?.addEventListener('click', () => openSelfPlan(student, { plan: st.plan, items: st.items, sched: st.sched, need, onSaved: loadPlan }));
@@ -370,27 +368,9 @@ ${SUM}
       } catch (ex) { toast('저장 실패: ' + ex.message); }
       return;
     }
-    // 항목 어디를 눌러도(제목 · 그래프) 펼치기/접기 — 진행률 고르는 칸 안은 제외
-    const li = !e.target.closest('.sa-pick') && e.target.closest('.sa-item:not(.ac)');
-    const tg = li ? { dataset: { tg: li.dataset.id } } : null;
-    if (tg) {
-      st.open = st.open === tg.dataset.tg ? null : tg.dataset.tg; drawPlan();
-      // 펼친 칸만 부드럽게 열림
-      const pick = st.open && document.querySelector(`.sa-item[data-id="${CSS.escape(st.open)}"] .sa-pick`);
-      if (pick) { pick.classList.add('sa-open-in'); pick.addEventListener('animationend', () => pick.classList.remove('sa-open-in'), { once: true }); }
-      return;
-    }
-    const b = e.target.closest('[data-pct]'); if (!b) return;
-    const item = st.items.find((i) => i.id === b.closest('.sa-item').dataset.id);
-    const v = Number(b.dataset.pct);
-    try {
-      await saveProgress(item, v);
-      const h = (st.progress.get(item.id) || []).filter((r) => r.on_date !== today());
-      h.push({ item_id: item.id, on_date: today(), pct: v });
-      st.progress.set(item.id, h);
-      toast(`${item.subject} ${v}% 저장되었습니다`);
-      drawPlan();
-    } catch (ex) { toast('저장 실패: ' + ex.message); }
+    // 항목을 누르면 그 항목으로 스톱워치
+    const sw = e.target.closest('[data-sw]');
+    if (sw) openSW(st.items.find((i) => i.id === sw.dataset.sw));
   });
 
   /* ---------- 스톱워치 버튼 ---------- */
@@ -434,11 +414,12 @@ ${SUM}
   }
   root.addEventListener('click', (e) => { if (e.target.closest('[data-wk]')) weekModal(); });
   let swOpen = false;
-  const openSW = () => { swOpen = true; openStopwatch(student, {
-    planSubjects: [...new Set(st.items.map((i) => i.subject))], onChange: () => { swOpen = false; loadSess(); },
-  }); };
-  $('#today2').addEventListener('click', openSW);
-  $('#today').addEventListener('click', openSW);
+  function openSW(pick = null) {
+    swOpen = true;
+    openStopwatch(student, { items: st.plan ? st.items : [], pick, onChange: async () => { swOpen = false; await loadSess(); await loadTime(); drawPlan(); } });
+  }
+  $('#today2').addEventListener('click', () => openSW());
+  $('#today').addEventListener('click', () => openSW());
   // 폰: 이번주 계획 | 시간표 옆으로 넘기기 (계획 실행이 우선이라 계획 먼저)
   const sam = $('#sam'), pg = $('#pg');
   pg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sam.scrollTo({ left: Number(b.dataset.p) * sam.clientWidth, behavior: 'smooth' }); });

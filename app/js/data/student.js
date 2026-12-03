@@ -36,10 +36,10 @@ export async function loadAttendance(studentId) {
 export const attState = (rows) => (rows.length ? rows[rows.length - 1].kind : null);
 // 등원 코드로 출결 찍는 날 (시트 버전: 매일)
 export const isSaturday = () => true;
-export const AUTO_OUT_HOUR = 20;   // 토요일 20:00 자동 하원
+export const AUTO_OUT_HOUR = 20;   // 토요일 20:00 자동 하원 (그 외 23:00)
 
-export async function checkIn(studentId, code) {
-  return check(await sb.rpc('check_in', { sid: studentId, code }));
+export async function checkIn(studentId, code, kind = '등원') {
+  return check(await sb.rpc('check_in', { sid: studentId, code, kind }));
 }
 export async function addAttendance(studentId, kind, reason = null, auto = false, expectBack = null) {
   const row = { student_id: studentId, on_date: today(), kind, reason, auto, at: nowIso() };
@@ -49,7 +49,7 @@ export async function addAttendance(studentId, kind, reason = null, auto = false
 // 토요일 20시 이후 아직 하원 안 했으면 자동 하원
 export async function autoCheckout(studentId, rows) {
   const st = attState(rows);
-  if (isSaturday() && kstHour() >= AUTO_OUT_HOUR && st && st !== '하원') {
+  if (kstHour() >= (isoDow(today()) === 6 ? AUTO_OUT_HOUR : 23) && st && st !== '하원') {
     await addAttendance(studentId, '하원', null, true);
     return true;
   }
@@ -62,7 +62,7 @@ export async function loadSessions(studentId) {
   const active = rows.find((r) => !r.ended_at) || null;
   const done = rows.filter((r) => r.ended_at);
   const doneSec = done.reduce((a, r) => a + (r.net_seconds || 0), 0);
-  return { active, doneSec, bySub: bySubject(done) };
+  return { active, doneSec, bySub: bySubject(done), byKey: byKeyOf(done) };
 }
 // 과목별 순공 합계: Map(과목 → 초)
 export function bySubject(rows) {
@@ -70,15 +70,39 @@ export function bySubject(rows) {
   for (const r of rows) m.set(r.subject || '기타', (m.get(r.subject || '기타') || 0) + (r.net_seconds || 0));
   return m;
 }
+export function byKeyOf(rows) {
+  const m = new Map();
+  for (const r of rows) { const k = sesKey(r); m.set(k, (m.get(k) || 0) + (r.net_seconds || 0)); }
+  return m;
+}
 export function elapsedSec(s, at = Date.now()) {
   if (!s) return 0;
   const end = s.paused_at ? new Date(s.paused_at).getTime() : at;
   return Math.max(0, Math.floor((end - new Date(s.started_at).getTime()) / 1000) - (s.pause_seconds || 0));
 }
-export async function startSession(studentId, subject) {
+// extra: { plan_item_id, memo } — 계획 항목으로 재거나, '기타'면 무엇을 했는지 짧게
+export async function startSession(studentId, subject, extra = {}) {
   return check(await sb.from('study_sessions').insert({
     student_id: studentId, subject, started_at: nowIso(), study_date: today(), pause_seconds: 0,
+    plan_item_id: extra.plan_item_id || null, memo: extra.memo || null,
   }).select('*').single());
+}
+// 세션 묶음 열쇠: 계획 항목 id / 기타는 '기타:과목'
+export const sesKey = (r) => r.plan_item_id || `기타:${r.subject || '기타'}`;
+// 계획 기간 공부 시간: 항목별(초) + 기타 목록
+export async function loadPlanTime(studentId, from) {
+  const rows = check(await sb.from('study_sessions').select('*').eq('student_id', studentId).gte('study_date', from));
+  const byItem = new Map(), etc = new Map();
+  for (const r of rows) {
+    const sec = r.ended_at ? (r.net_seconds || 0) : elapsedSec(r);
+    if (r.plan_item_id) byItem.set(r.plan_item_id, (byItem.get(r.plan_item_id) || 0) + sec);
+    else {
+      const k = `${r.subject || '기타'}|${(r.memo || '').trim()}`;
+      const e = etc.get(k) || { subject: r.subject || '기타', memo: (r.memo || '').trim(), sec: 0, last: r.study_date };
+      e.sec += sec; if (r.study_date > e.last) e.last = r.study_date; etc.set(k, e);
+    }
+  }
+  return { byItem, etc: [...etc.values()].sort((a, b) => (a.last < b.last ? 1 : -1)) };
 }
 export async function pauseSession(s) {
   return check(await sb.from('study_sessions').update({ paused_at: nowIso() }).eq('id', s.id).select('*').single());

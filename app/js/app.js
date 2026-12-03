@@ -12,6 +12,7 @@ import { renderTeacher } from './teacher/shell.js';
 import { inAppGate } from './views/inapp-gate.js';
 import { FIXED_ROLE, PREVIEW, GAS, reloadApp } from './app-role.js';
 import { esc } from './ui.js';
+import { renderKiosk, kioskOn, setKiosk } from './views/kiosk.js';
 
 async function logout() {
   await signOut();
@@ -26,6 +27,8 @@ function showLogin() {
     return renderFamilyLogin({ role: FIXED_ROLE, onDone: route, onBack: showLogin });
   }
   renderRole({
+    // 키오스크: 선생님 로그인 후 켜짐
+    onKiosk: GAS ? () => { setKiosk(true); setRole('teacher'); renderTeacherLogin({ onDone: route, onBack: () => { setKiosk(false); logout(); } }); } : null,
     onPick: (role) => {
       setRole(role);
       if (role === 'teacher') renderTeacherLogin({ onDone: route, onBack: logout });
@@ -57,6 +60,7 @@ async function route() {
   // 역할별 링크에 다른 역할 계정이 남아 있으면 그 링크의 로그인으로
   if (FIXED_ROLE === 'teacher' && me.role !== 'teacher') return logout();
   if (FIXED_ROLE && FIXED_ROLE !== 'teacher' && me.role === 'teacher') return logout();
+  if (me.role === 'teacher' && kioskOn()) return renderKiosk({ me });
   if (me.role === 'teacher') {
     const pv = location.hash.match(/^#\/as\/(s|p)\/([0-9a-f-]{36})/);
     if (pv) return renderPreview(pv[1], pv[2]);

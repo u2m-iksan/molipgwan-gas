@@ -1443,3 +1443,29 @@ button.wl-c:hover{background:var(--surface)}
 .wl-done{border-top:1px solid var(--line)}
 .wl-done summary{padding:14px 18px;font-size:13px;font-weight:600;color:var(--sub);cursor:pointer}
 .wl-done .tbl{opacity:.7}
+/* 키오스크 (학원 태블릿) */
+.kiosk .auth-card{max-width:420px}
+.kiosk-link{font-size:13px;color:var(--sub)}
+.kiosk .foot{display:flex;justify-content:space-between;align-items:center}
+.kiosk-clock{font-size:14px;font-weight:700;color:var(--sub);font-feature-settings:"tnum"}
+.kiosk-pick{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.kp-row{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:14px 14px 14px 18px;border-radius:16px;background:var(--surface)}
+.kp-row b{font-size:19px;font-weight:800}
+.kp-row span{font-size:14px;color:var(--sub)}
+.kp-row .btn{height:48px;padding:0 20px;font-size:16px;white-space:nowrap}
+.kp-back{align-self:center;margin-top:6px}
+/* 스톱워치: 계획 항목 · 기타 */
+.sw-items{max-width:720px}
+.sw-items button{max-width:300px;padding:8px 18px;border-radius:16px;text-align:center;white-space:normal;word-break:keep-all}
+.sw-items button em{display:block;font-style:normal;font-size:11.5px;font-weight:600;opacity:.6;margin-bottom:1px}
+.sw-etc{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:14px;width:100%;max-width:520px}
+.sw-etc-s{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.sw-etc-s button{height:32px;padding:0 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);color:#C9D1DB;font-size:13.5px;font-weight:700}
+.sw-etc-s button.on{background:rgba(255,255,255,.92);color:#07090C}
+#sw-memo{width:100%;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;padding:0 14px;font:inherit;font-size:15px;text-align:center}
+#sw-memo::placeholder{color:rgba(255,255,255,.4)}
+.sa-item.sw-able .sa-item-h{cursor:pointer}
+.sa-time{display:flex;align-items:center;gap:6px;font-size:15px;font-weight:700;white-space:nowrap;font-feature-settings:"tnum"}
+.sa-time em{font-style:normal;font-size:13px;font-weight:700;color:#2F7BF5;background:#EAF2FE;padding:4px 10px;border-radius:999px}
+.sa-run{width:7px;height:7px;border-radius:50%;background:#22C55E;animation:saRun 1.4s ease-in-out infinite}
+@keyframes saRun{50%{opacity:.3}}
