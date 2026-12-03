@@ -1,0 +1,496 @@
+/*************************************************************
+ * 몰입관 2.0 — Apps Script 서버
+ *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
+ *  · 이 스크립트는 데이터만: 로그인 · 처음 받기 · 쓰기 · 바뀐 표 확인
+ *  · 표 하나 = 시트 탭 하나 (첫 줄 = 칸 이름)
+ *
+ * 처음 한 번: 편집기에서 setup 실행 → 권한 허용
+ * 배포: 배포 관리 → 연필(수정) → 버전 '새 버전' (새 배포 누르면 링크가 바뀜)
+ *************************************************************/
+var GH = 'u2m-iksan/molipgwan-gas';
+// 넘기는 날 기존 스크립트에 붙여넣을 때: 새 시트 ID 를 여기에
+var DATA_SHEET_ID = '';
+var TZ = 'Asia/Seoul';
+
+// 앱이 쓰는 표
+var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
+  'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
+  'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
+  'messages', 'devices'];
+// 쌓이는 표: 최근 것만 폰에 (칸, 일수)
+var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
+  messages: ['created_at', 30], schedule_requests: ['created_at', 60] };
+// 가족(학생 · 학부모)이 같이 보는 공용 표
+var SHARED = { app_settings: 1, school_events: 1, teachers: 1 };
+// 가족이 쓸 수 있는 표 (자기 학생 것만)
+var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1 };
+
+/* ============ 진입 ============ */
+function doGet(e) {
+  var sha = ghSha_();
+  var r = { s: 'student', p: 'parent', t: 'teacher' }[(e && e.parameter && e.parameter.r) || ''] || null;
+  var url = ScriptApp.getService().getUrl();
+  var base = 'https://cdn.jsdelivr.net/gh/' + GH + '@' + sha + '/app/';
+  var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
+    '<link rel="preconnect" href="https://cdn.jsdelivr.net">' +
+    '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">' +
+    '<link rel="stylesheet" href="' + base + 'css/app.css">' +
+    '<link rel="stylesheet" href="' + base + 'css/polish.css">' +
+    '<script>window.MOLIP_ROLE=' + JSON.stringify(r) + ';window.MOLIP_ROOT=' + JSON.stringify(base) + ';window.MOLIP_GAS=true;' +
+    'window.MOLIP_BASE=' + JSON.stringify(url) + ';window.MOLIP_URL=' + JSON.stringify(url + (r ? '?r=' + e.parameter.r : '')) + ';</script>' +
+    '<script type="module" src="' + base + 'js/app.js"></script>' +
+    '</head><body><div id="app"><div class="splash">불러오는 중…</div></div></body></html>';
+  return HtmlService.createHtmlOutput(html)
+    .setTitle(r === 'teacher' ? '몰입관 선생님' : r === 'parent' ? '몰입관 학부모' : 'U2M 몰입관')
+    .setFaviconUrl(base + 'icons/' + (r === 'teacher' ? 't' : r === 'parent' ? 'p' : 's') + '-fav.png')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+// GitHub 최신 커밋 (10분 캐시) → 그 커밋의 파일을 jsDelivr 에서 (같은 주소면 브라우저가 저장해 둔 것 사용)
+function ghSha_() {
+  var c = CacheService.getScriptCache(), sha = c.get('sha');
+  if (sha) return sha;
+  try {
+    var r = UrlFetchApp.fetch('https://api.github.com/repos/' + GH + '/commits/main', { headers: { Accept: 'application/vnd.github.sha' }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) sha = r.getContentText().trim().slice(0, 40);
+  } catch (e) { /* GitHub 연결 실패 */ }
+  if (!sha) sha = PropertiesService.getScriptProperties().getProperty('last_sha') || 'main';
+  else PropertiesService.getScriptProperties().setProperty('last_sha', sha);
+  c.put('sha', sha, 600);
+  return sha;
+}
+// 코드를 올린 직후 바로 반영하고 싶을 때 편집기에서 실행
+function refreshCode() { CacheService.getScriptCache().remove('sha'); return ghSha_(); }
+
+/* ============ 앱이 부르는 단 하나의 입구 ============ */
+function api(fn, token, args) {
+  try {
+    args = args || [];
+    if (fn === 'login') return login_(args[0], args[1]);
+    var me = verify_(token);
+    if (!me) return { __error: '다시 로그인해 주세요', code: 'auth' };
+    if (fn === 'snapshot') return snapshot_(me, TABLES);
+    if (fn === 'versions') return versions_();
+    if (fn === 'pull') return snapshot_(me, args[0] || []);
+    if (fn === 'write') return write_(me, args[0] || []);
+    if (fn === 'rpc') return rpc_(me, args[0], args[1] || {});
+    return { __error: '알 수 없는 요청: ' + fn };
+  } catch (e) {
+    return { __error: String(e && e.message || e) };
+  }
+}
+
+/* ============ 로그인 (서명한 표 — 서버에 따로 저장 안 함) ============ */
+function secret_() {
+  var p = PropertiesService.getScriptProperties(), s = p.getProperty('secret');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('secret', s); }
+  return s;
+}
+function b64_(s) { return Utilities.base64EncodeWebSafe(s).replace(/=+$/, ''); }
+function sign_(payload) {
+  var body = b64_(JSON.stringify(payload));
+  var sig = b64_(Utilities.computeHmacSha256Signature(body, secret_()));
+  return body + '.' + sig;
+}
+function verify_(token) {
+  if (!token) return null;
+  var p = String(token).split('.');
+  if (p.length !== 2 || b64_(Utilities.computeHmacSha256Signature(p[0], secret_())) !== p[1]) return null;
+  try {
+    var me = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p[0])).getDataAsString());
+    // 비밀번호를 바꾸거나 계정이 지워지면 예전 표는 무효
+    if (me.role === 'teacher') {
+      var a = authRow_(me.email);
+      if (!a || String(a.gen || 0) !== String(me.gen || 0)) return null;
+    }
+    return me;
+  } catch (e) { return null; }
+}
+function hash_(pw) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, secret_() + ':' + pw)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+// 선생님 비밀번호는 '_계정' 탭에 (앱으로는 절대 안 보냄)
+function authSheet_() {
+  var ss = book_(), sh = ss.getSheetByName('_계정');
+  if (!sh) { sh = ss.insertSheet('_계정'); sh.appendRow(['email', 'pw', 'gen']); sh.hideSheet(); }
+  return sh;
+}
+function authRow_(email) {
+  var v = authSheet_().getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (v[i][0] === email) return { row: i + 1, email: v[i][0], pw: v[i][1], gen: v[i][2] };
+  return null;
+}
+function setPassword_(email, pw) {
+  var sh = authSheet_(), a = authRow_(email);
+  if (a) sh.getRange(a.row, 2, 1, 2).setValues([[hash_(pw), (Number(a.gen) || 0) + 1]]);
+  else sh.appendRow([email, hash_(pw), 1]);
+}
+function login_(email, pw) {
+  email = String(email || '').trim().toLowerCase();
+  var me = null, m;
+  if (/^t-/.test(email)) {
+    var a = authRow_(email);
+    // 처음 설치: 선생님 계정이 하나도 없으면 처음 로그인한 사람이 첫 선생님
+    if (!a && authSheet_().getLastRow() < 2) {
+      setPassword_(email, pw); a = authRow_(email);
+      var id = email.replace(/^t-/, '').replace(/@.*/, '');
+      if (!readTable_('teachers').some(function (t) { return t.email === email; })) write_({ role: 'teacher' }, [{ table: 'teachers', mode: 'insert', rows: [{ email: email, name: id, created_at: new Date().toISOString() }] }]);
+    }
+    if (!a || a.pw !== hash_(pw)) return { __error: '아이디 또는 비밀번호가 맞지 않습니다', code: 'login' };
+    if (!readTable_('teachers').some(function (t) { return t.email === email; })) return { __error: '선생님 명단에 없는 계정입니다', code: 'login' };
+    me = { role: 'teacher', email: email, gen: a.gen };
+  } else if ((m = /^f(\d{4}(\d{4})?)@/.exec(email))) {
+    if (pw !== 'molip-' + m[1] + '-u2m') return { __error: '번호가 맞지 않습니다', code: 'login' };
+    var fids = readTable_('family_private').filter(function (f) { return f.login_code === m[1]; }).map(function (f) { return f.family_id; });
+    if (!fids.length) return { __error: '등록되지 않은 번호입니다', code: 'login' };
+    me = { role: 'family', email: email, fids: fids };
+  } else if ((m = /^p(\d{4})-([0-9a-f]{8})@/.exec(email))) {
+    var f = readTable_('family_private').filter(function (x) { return x.login_code === m[1] && String(x.family_id).slice(0, 8) === m[2]; })[0];
+    if (!f) return { __error: '번호가 맞지 않습니다', code: 'login' };
+    me = { role: 'parent', email: email, fids: [f.family_id] };
+  } else return { __error: '알 수 없는 계정입니다', code: 'login' };
+  me.at = Date.now();
+  return { token: sign_(me), me: { role: me.role, email: email }, snap: snapshot_(me, TABLES) };
+}
+
+/* ============ 시트 = 표 ============ */
+function book_() { return DATA_SHEET_ID ? SpreadsheetApp.openById(DATA_SHEET_ID) : SpreadsheetApp.getActiveSpreadsheet(); }
+var _book = null, _sheets = {}, _tables = {};
+function sheet_(t) {
+  if (_sheets[t]) return _sheets[t];
+  _book = _book || book_();
+  var sh = _book.getSheetByName(t);
+  if (!sh) {
+    sh = _book.insertSheet(t);
+    var cols = Object.keys(SCHEMA[t] || { id: 1 });
+    sh.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    textFormat_(sh, t, cols, 1);
+  }
+  return (_sheets[t] = sh);
+}
+function kind_(t, c) { var s = SCHEMA[t] && SCHEMA[t][c]; return s ? s.k : null; }
+// 글자 칸은 '텍스트' 서식 (날짜 · 시각이 시트에서 멋대로 바뀌지 않게)
+function textFormat_(sh, t, cols, from) {
+  cols.forEach(function (c, i) {
+    var k = kind_(t, c);
+    if (k !== 'num' && k !== 'bool') sh.getRange(1, from + i, sh.getMaxRows(), 1).setNumberFormat('@');
+  });
+}
+function enc_(t, c, v) {
+  if (v === null || v === undefined) return '';
+  var k = kind_(t, c);
+  if (k === 'json' || (k === null && typeof v === 'object')) return JSON.stringify(v);
+  if (k === 'str' && typeof v !== 'string') return String(v);
+  return v;
+}
+function dec_(t, c, v) {
+  if (v === '' || v === null || v === undefined) return null;
+  var k = kind_(t, c);
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  if (k === 'json') { try { return JSON.parse(v); } catch (e) { return v; } }
+  if (k === 'num') { var n = Number(v); return isNaN(n) ? v : n; }
+  if (k === 'bool') return v === true || v === 'TRUE' || v === 'true';
+  if (k === 'str') return String(v);
+  if (typeof v === 'string' && /^[\[{]/.test(v)) { try { return JSON.parse(v); } catch (e) { /* 글자 그대로 */ } }
+  return v;
+}
+// 표 읽기: ① 이번 실행에서 읽은 것 ② 서버 캐시(버전이 같을 때) ③ 시트 (여러 표는 한 번에)
+function rowsFromValues_(t, v) {
+  if (!v || !v.length) return { head: [], rows: [] };
+  var head = v[0].map(String);
+  var rows = v.slice(1).filter(function (r) { return r.join('') !== ''; }).map(function (r) {
+    var o = {}; head.forEach(function (h, i) { if (h) o[h] = dec_(t, h, r[i] === undefined ? '' : r[i]); }); return o;
+  });
+  return { head: head, rows: rows };
+}
+function cacheGet_(key) {
+  var c = CacheService.getScriptCache(), n = c.get(key + ':n');
+  if (!n) return null;
+  var keys = []; for (var i = 0; i < Number(n); i++) keys.push(key + ':' + i);
+  var got = c.getAll(keys), s = '';
+  for (var j = 0; j < keys.length; j++) { if (got[keys[j]] == null) return null; s += got[keys[j]]; }
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+function cachePut_(key, obj) {
+  var s = JSON.stringify(obj), size = 90000, parts = {}, n = Math.ceil(s.length / size) || 1;
+  if (n > 40) return;   // 너무 크면 캐시 안 함
+  for (var i = 0; i < n; i++) parts[key + ':' + i] = s.slice(i * size, (i + 1) * size);
+  parts[key + ':n'] = String(n);
+  try { CacheService.getScriptCache().putAll(parts, 21600); } catch (e) { /* 캐시 실패는 무시 */ }
+}
+function loadMany_(tables) {
+  var ver = versions_(), need = [];
+  tables.forEach(function (t) {
+    if (_tables[t]) return;
+    var hit = cacheGet_('T:' + t + ':' + (ver[t] || 0));
+    if (hit) _tables[t] = { head: hit.head, rows: hit.rows, sh: null };
+    else need.push(t);
+  });
+  if (!need.length) return;
+  _book = _book || book_();
+  need.forEach(function (t) { sheet_(t); });   // 없는 탭은 만들기
+  var vals = null;
+  try {
+    var url = 'https://sheets.googleapis.com/v4/spreadsheets/' + _book.getId() + '/values:batchGet?valueRenderOption=UNFORMATTED_VALUE&' +
+      need.map(function (t) { return 'ranges=' + encodeURIComponent("'" + t + "'"); }).join('&');
+    var r = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    var j = JSON.parse(r.getContentText());
+    if (!j.error) vals = (j.valueRanges || []).map(function (x) { return x.values || []; });
+  } catch (e) { /* 한 번에 읽기 실패 → 하나씩 */ }
+  need.forEach(function (t, i) {
+    var v = vals ? vals[i] : sheet_(t).getDataRange().getValues();
+    var T = rowsFromValues_(t, v);
+    _tables[t] = { head: T.head, rows: T.rows, sh: null };
+    cachePut_('T:' + t + ':' + (ver[t] || 0), { head: T.head, rows: T.rows });
+  });
+}
+function load_(t) {
+  if (!_tables[t]) loadMany_([t]);
+  if (!_tables[t].sh) _tables[t].sh = sheet_(t);
+  return _tables[t];
+}
+function readTable_(t) { return load_(t).rows; }
+function writeAll_(t) {
+  var T = load_(t);
+  // 새 칸이 생기면 뒤에 붙임
+  var cols = T.head.slice();
+  T.rows.forEach(function (r) { for (var k in r) if (cols.indexOf(k) < 0) cols.push(k); });
+  if (cols.length > T.head.length) {
+    var add = cols.slice(T.head.length);
+    T.sh.getRange(1, T.head.length + 1, 1, add.length).setValues([add]).setFontWeight('bold');
+    textFormat_(T.sh, t, add, T.head.length + 1);
+    T.head = cols;
+  }
+  var data = T.rows.map(function (r) { return cols.map(function (c) { return enc_(t, c, r[c]); }); });
+  var last = T.sh.getLastRow();
+  if (data.length) T.sh.getRange(2, 1, data.length, cols.length).setValues(data);
+  if (last > data.length + 1) T.sh.getRange(data.length + 2, 1, last - data.length - 1, Math.max(cols.length, T.sh.getLastColumn())).clearContent();
+}
+
+/* ============ 처음 받기 · 바뀐 표 ============ */
+function versions_() {
+  var c = CacheService.getScriptCache(), v = c.get('ver');
+  if (v) return JSON.parse(v);
+  v = PropertiesService.getScriptProperties().getProperty('ver') || '{}';
+  c.put('ver', v, 21600);
+  return JSON.parse(v);
+}
+function bump_(tables) {
+  var ver = versions_(), n = Date.now();
+  tables.forEach(function (t) { ver[t] = n; });
+  var s = JSON.stringify(ver);
+  PropertiesService.getScriptProperties().setProperty('ver', s);
+  CacheService.getScriptCache().put('ver', s, 21600);
+  return ver;
+}
+function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
+function since_(t) {
+  var w = WINDOW[t]; if (!w) return null;
+  return Utilities.formatDate(new Date(Date.now() - w[1] * 864e5), TZ, 'yyyy-MM-dd');
+}
+function scope_(me) {
+  if (me.role === 'teacher') return null;
+  var fids = me.fids || [];
+  var sids = readTable_('students').filter(function (s) { return fids.indexOf(s.family_id) >= 0; }).map(function (s) { return s.id; });
+  return { fids: fids, sids: sids };
+}
+function visible_(me, t, rows, sc) {
+  if (!sc) return rows;
+  if (SHARED[t]) return rows;
+  if (t === 'families') return rows.filter(function (r) { return sc.fids.indexOf(r.id) >= 0; });
+  if (t === 'family_private') return rows.filter(function (r) { return sc.fids.indexOf(r.family_id) >= 0; });
+  if (t === 'students') return rows.filter(function (r) { return sc.fids.indexOf(r.family_id) >= 0; });
+  if (t === 'exam_scores') {
+    var ex = readTable_('exams').filter(function (e) { return sc.sids.indexOf(e.student_id) >= 0; }).map(function (e) { return e.id; });
+    return rows.filter(function (r) { return ex.indexOf(r.exam_id) >= 0; });
+  }
+  if (rows.length && !('student_id' in rows[0]) && !(SCHEMA[t] && SCHEMA[t].student_id)) return [];
+  return rows.filter(function (r) { return sc.sids.indexOf(r.student_id) >= 0; });
+}
+function snapshot_(me, tables) {
+  loadMany_(tables.filter(function (t) { return TABLES.indexOf(t) >= 0; }).concat(me.role === 'teacher' ? [] : ['students', 'exams']));
+  var sc = scope_(me), out = {}, win = {};
+  tables.forEach(function (t) {
+    if (TABLES.indexOf(t) < 0) return;
+    var rows = readTable_(t), s = since_(t);
+    if (s) { var col = WINDOW[t][0]; rows = rows.filter(function (r) { return r[col] == null || String(r[col]) >= s; }); win[t] = s; }
+    out[t] = visible_(me, t, rows, sc);
+  });
+  return { tables: out, ver: versions_(), win: win };
+}
+
+/* ============ 쓰기 ============ */
+function own_(me, sc, t, row) {
+  if (!sc) return true;
+  if (!FAMILY_WRITE[t]) return false;
+  if (row.student_id != null) return sc.sids.indexOf(row.student_id) >= 0;
+  return false;
+}
+function applyOp_(me, op) {
+  var t = op.table;
+  if (TABLES.indexOf(t) < 0) throw new Error('없는 표: ' + t);
+  var sc = scope_(me), T = load_(t), pk = ENGINE.pk(t);
+  if (op.mode === 'insert') {
+    op.rows.forEach(function (r) {
+      if (!own_(me, sc, t, r)) throw new Error('권한이 없습니다 (' + t + ')');
+      if (!T.rows.some(function (x) { return pk.every(function (k) { return ENGINE.same(x[k], r[k]); }); })) T.rows.push(r);
+    });
+  } else if (op.mode === 'upsert') {
+    var keys = op.keys || pk;
+    op.rows.forEach(function (r) {
+      if (!own_(me, sc, t, r)) throw new Error('권한이 없습니다 (' + t + ')');
+      var ex = T.rows.filter(function (x) { return keys.every(function (k) { return ENGINE.same(x[k], r[k]); }); })[0];
+      if (ex) { for (var k in r) ex[k] = r[k]; } else T.rows.push(r);
+    });
+  } else if (op.mode === 'update') {
+    T.rows.forEach(function (r) {
+      if (!ENGINE.matches(r, op.filters || [])) return;
+      if (!own_(me, sc, t, r)) throw new Error('권한이 없습니다 (' + t + ')');
+      for (var k in op.vals) r[k] = op.vals[k];
+    });
+  } else if (op.mode === 'delete') {
+    var gone = T.rows.filter(function (r) { return ENGINE.matches(r, op.filters || []); });
+    gone.forEach(function (r) { if (!own_(me, sc, t, r)) throw new Error('권한이 없습니다 (' + t + ')'); });
+    T.rows = T.rows.filter(function (r) { return gone.indexOf(r) < 0; });
+    return [t].concat(cascade_(t, gone));
+  }
+  return [t];
+}
+function cascade_(t, gone) {
+  var touched = [];
+  (ENGINE.CASCADE[t] || []).forEach(function (c) {
+    var ct = c[0], col = c[1], ids = gone.map(function (r) { return r.id; });
+    if (TABLES.indexOf(ct) < 0) return;
+    var T = load_(ct), del = T.rows.filter(function (r) { return ids.indexOf(r[col]) >= 0; });
+    if (!del.length) return;
+    T.rows = T.rows.filter(function (r) { return del.indexOf(r) < 0; });
+    touched.push(ct);
+    touched = touched.concat(cascade_(ct, del));
+  });
+  return touched;
+}
+function write_(me, ops) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    _tables = {};   // 잠근 뒤 최신으로 다시 읽음
+    var touched = {};
+    ops.forEach(function (op) { applyOp_(me, op).forEach(function (t) { touched[t] = 1; }); });
+    var list = Object.keys(touched);
+    list.forEach(writeAll_);
+    SpreadsheetApp.flush();
+    var ver = bump_(list);
+    list.forEach(function (t) { cachePut_('T:' + t + ':' + ver[t], { head: _tables[t].head, rows: _tables[t].rows }); });
+    return { ver: ver };
+  } finally { lock.releaseLock(); }
+}
+
+/* ============ 서버 기능 ============ */
+function code_(ms) {
+  var t = Utilities.formatDate(new Date(ms), TZ, 'yyyy-MM-dd HH');
+  if (Number(t.slice(11)) < 7) return null;
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, secret_() + t);
+  var n = ((d[0] & 255) << 24 | (d[1] & 255) << 16 | (d[2] & 255) << 8 | (d[3] & 255)) & 2147483647;
+  return ('000' + (n % 10000)).slice(-4);
+}
+function mask_(name) { name = String(name || ''); return name.length <= 2 ? name.slice(0, 1) + '*' : name.slice(0, 1) + new Array(name.length - 1).join('*') + name.slice(-1); }
+function rpc_(me, name, a) {
+  var teacher = me.role === 'teacher';
+  if (name === 'family_code_exists') return { data: /^\d{4}$/.test(a.code) && readTable_('family_private').some(function (f) { return f.login_code === a.code; }) };
+  if (name === 'parent_lookup') {
+    var st = readTable_('students');
+    return { data: readTable_('family_private').filter(function (f) { return f.login_code === a.code; }).map(function (f) {
+      var kids = st.filter(function (s) { return s.family_id === f.family_id && s.status !== '퇴원'; }).map(function (s) { return mask_(s.name); }).sort();
+      return { family_id: f.family_id, kids: kids.join(' · '), has_pin: false };
+    }).filter(function (x) { return x.kids; }) };
+  }
+  if (name === 'current_checkin_code') { if (!teacher) throw new Error('not allowed'); return { data: code_(Date.now()) }; }
+  if (name === 'check_in') {
+    var sc = scope_(me);
+    if (sc && sc.sids.indexOf(a.sid) < 0) return { data: false };
+    if (!a.code || (a.code !== code_(Date.now()) && a.code !== code_(Date.now() - 300000))) return { data: false };
+    write_(me.role === 'teacher' ? me : { role: 'teacher' }, [{ table: 'attendance', mode: 'insert', rows: [{ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), kind: '등원', at: new Date().toISOString(), auto: false, created_at: new Date().toISOString() }] }]);
+    return Object.assign({ data: true }, snapshot_(me, ['attendance']));
+  }
+  if (!teacher && name !== 'housekeeping') throw new Error('선생님만 할 수 있습니다');
+  if (name === 'admin_create_teacher') { if (authRow_(a.email)) throw new Error('이미 있는 아이디입니다.'); setPassword_(a.email, a.password); return { data: null }; }
+  if (name === 'admin_delete_teacher') {
+    var ar = authRow_(a.target); if (ar) authSheet_().deleteRow(ar.row);
+    write_(me, [{ table: 'teachers', mode: 'delete', filters: [['eq', 'email', a.target]] }]);
+    return Object.assign({ data: null }, snapshot_(me, ['teachers']));
+  }
+  if (name === 'admin_update_teacher') {
+    var ops = [];
+    if (a.new_password) setPassword_(a.old_email, a.new_password);
+    if (a.new_email && a.new_email !== a.old_email) {
+      if (authRow_(a.new_email)) throw new Error('이미 있는 아이디입니다.');
+      var r0 = authRow_(a.old_email); if (r0) authSheet_().getRange(r0.row, 1).setValue(a.new_email);
+      ops.push({ table: 'teachers', mode: 'update', filters: [['eq', 'email', a.old_email]], vals: { email: a.new_email } });
+    }
+    if (a.new_name) ops.push({ table: 'teachers', mode: 'update', filters: [['eq', 'email', a.new_email || a.old_email]], vals: { name: a.new_name } });
+    if (ops.length) write_(me, ops);
+    return Object.assign({ data: null }, snapshot_(me, ['teachers']));
+  }
+  if (name === 'change_password') { setPassword_(me.email, a.password); return { data: null }; }
+  if (name === 'promote_grades') {
+    var NEXT = { 중1: '중2', 중2: '중3', 중3: '고1', 고1: '고2', 고2: '고3' }, moved = 0, grad = 0;
+    var lock = LockService.getScriptLock(); lock.waitLock(25000);
+    try {
+      _tables = {};
+      var S = load_('students');
+      S.rows.forEach(function (s) {
+        if (a.graduate && s.grade === '고3' && s.status !== '퇴원') { s.status = '퇴원'; grad++; return; }
+        if (s.status !== '퇴원' && NEXT[s.grade]) { s.grade = NEXT[s.grade]; moved++; }
+      });
+      writeAll_('students');
+      applyOp_(me, { table: 'app_settings', mode: 'upsert', keys: ['key'], rows: [{ key: 'promoted', value: { year: Number(today_().slice(0, 4)), at: new Date().toISOString(), moved: moved, graduated: grad }, updated_at: new Date().toISOString() }] });
+      writeAll_('app_settings');
+      SpreadsheetApp.flush();
+      bump_(['students', 'app_settings']);
+    } finally { lock.releaseLock(); }
+    return Object.assign({ data: { moved: moved, graduated: grad } }, snapshot_(me, ['students', 'app_settings']));
+  }
+  if (name === 'housekeeping') return { data: null };
+  throw new Error('지원하지 않는 기능: ' + name);
+}
+
+/* ============ 매일 자동 실행 ============ */
+// 밤 11시: 아직 하원 안 한 학생 자동 하원 · 지난 상담 편집 표시 정리
+function nightly() {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    _tables = {};
+    var d = today_(), A = load_('attendance'), last = {};
+    A.rows.filter(function (r) { return r.on_date === d; }).sort(function (x, y) { return x.at < y.at ? -1 : 1; })
+      .forEach(function (r) { last[r.student_id] = r; });
+    var at = new Date(d + 'T23:00:00+09:00').toISOString(), add = 0;
+    for (var sid in last) if (last[sid].kind !== '하원') {
+      A.rows.push({ id: Utilities.getUuid(), student_id: sid, on_date: d, kind: '하원', auto: true, at: at, created_at: new Date().toISOString() });
+      add++;
+    }
+    var touched = [];
+    if (add) { writeAll_('attendance'); touched.push('attendance'); }
+    var P = load_('consult_presence'), cut = new Date(Date.now() - 864e5).toISOString(), n0 = P.rows.length;
+    P.rows = P.rows.filter(function (r) { return !r.seen_at || r.seen_at >= cut; });
+    if (P.rows.length !== n0) { writeAll_('consult_presence'); touched.push('consult_presence'); }
+    if (touched.length) { SpreadsheetApp.flush(); bump_(touched); }
+  } finally { lock.releaseLock(); }
+}
+// 처음 한 번: 표 만들기 + 매일 밤 11시 자동 하원 예약
+function setup() {
+  TABLES.forEach(function (t) { sheet_(t); });
+  authSheet_();
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'nightly') ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(23).nearMinute(5).inTimezone(TZ).create();
+  var s1 = book_().getSheetByName('시트1') || book_().getSheetByName('Sheet1');
+  if (s1 && s1.getLastRow() === 0 && book_().getSheets().length > 1) book_().deleteSheet(s1);
+  secret_();
+  Logger.log('준비 완료 · 코드 버전 ' + refreshCode());
+}
+// 시트에서 직접 고치면 그 표 번호를 올려서 앱이 다시 받게 함 (간단 트리거 · 따로 설정 필요 없음)
+function onEdit(e) {
+  try { var t = e.range.getSheet().getName(); if (TABLES.indexOf(t) >= 0) bump_([t]); } catch (x) { /* 무시 */ }
+}
