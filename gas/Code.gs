@@ -1,4 +1,4 @@
-var SERVER_VER = '12/03 21:47';
+var SERVER_VER = '12/03 22:22';
 /*************************************************************
  * 몰입관 2.0 — Apps Script 서버
  *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
@@ -734,12 +734,12 @@ function migrate() {
   students.forEach(function (s) { s.coaching = !!coach[s.old_id]; });
 
   // 이번 달 출결 (동선)
-  var month = today_().slice(0, 7), att = [];
+  var month = today_().slice(0, 7), att = [], seq = {};
   mRead_(old, '동선').forEach(function (r) {
     var d = String(r.날짜 || '').slice(0, 10), t = mTime_(r.시각);
     if (!sidOf[r.학생ID] || d.slice(0, 7) !== month || !t || ['등원', '외출', '복귀', '하원'].indexOf(r.종류) < 0) return;
     att.push({ id: mid_('att', [r.학생ID, d, t, r.종류].join('|')), student_id: sidOf[r.학생ID], on_date: d, kind: r.종류,
-      reason: r.종류 === '외출' ? (r.내용 || null) : null, memo: r.내용 || null, at: new Date(d + 'T' + t + ':00+09:00').toISOString(),
+      reason: r.종류 === '외출' ? (r.내용 || null) : null, memo: r.내용 || null, at: new Date(d + 'T' + t + ':' + ('0' + Math.min(59, (seq[r.학생ID + d + t] = (seq[r.학생ID + d + t] || 0) + 1) - 1)).slice(-2) + '+09:00').toISOString(),   // 같은 분에 여러 줄(등원 + 사전외출)이면 시트 순서대로 1초씩
       auto: /자동/.test(r.내용 || ''), created_at: now });
   });
 
