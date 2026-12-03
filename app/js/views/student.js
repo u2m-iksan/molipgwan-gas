@@ -1,6 +1,6 @@
 // 학생 앱 (태블릿 가로 우선): 위 = 등원 체크 · 이름 / 왼쪽 = 시간표 / 오른쪽 = 이번주 계획 + 오늘 진행률 / 오른쪽 아래 = 스톱워치
 // 폰: 오늘 공부시간(누르면 스톱워치) + [시간표 | 이번주 계획] 옆으로 넘기기, 세로 스크롤 없음
-import { mount, $, $$, esc, toast, sheet, BRAND, X } from '../ui.js';
+import { mount, $, $$, esc, toast, sheet, BRAND, X, celebrate } from '../ui.js';
 import { PREVIEW } from '../app-role.js';
 import { DOW, today, mondayOf, short, isoDow, toMin, toTime, hm, addDays } from '../date.js';
 import { loadStudentSchedules, loadVacations, withTerm, termOk } from '../data/schedules.js';
@@ -16,6 +16,8 @@ import { pushGate } from './push-gate.js';
 import { heartbeat } from '../device.js';
 import { sb } from '../sb.js';
 import { lastDays } from '../data/overview.js';
+import { openMyRewards } from './my-rewards.js';
+import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
@@ -36,7 +38,8 @@ export async function renderStudentHome({ student, onLogout }) {
   mount(`<div class="sa${noCoach ? ' no-coach' : ''}" id="sa">
     <header class="top"><div class="top-in">${BRAND}<div class="spacer"></div>
       <div class="sa-att" id="att"></div>
-      <span class="chip">${esc(student.name)}</span>
+      <button type="button" class="chip sa-wal" id="wal" hidden>콩 <b id="wal-b">0</b><i></i>코인 <b id="wal-c">0</b></button>
+      <button type="button" class="chip sa-me" id="me">${esc(student.name)}</button>
       </div></header>
     <div class="sa-mtop">
       <button type="button" class="sa-today" id="today"><span class="sa-today-l"><i></i>오늘 공부시간</span><b id="today-t">0분</b><em>›</em></button>
@@ -56,7 +59,18 @@ ${SUM}
     </main>
   </div>`);
   const root = $('#sa'); root._view = token;
-  // 로그아웃 버튼 없음 — 선생님이 학생 정보 창에서 이 기기를 풀어주면(1분 안) 로그아웃 (SQL 25)
+  // 이름 · 콩 칩 → 내 정보 (콩 · 코인 · 학습왕 · 로그아웃)
+  const openMe = () => openMyRewards(student, { onLogout: () => { clearInterval(hb); onLogout(); } });
+  $('#me').addEventListener('click', openMe);
+  $('#wal').addEventListener('click', openMe);
+  async function loadWallet_() {
+    try {
+      const w = walletOf(student.id, await loadWallet([student.id]));
+      $('#wal-b').textContent = w.beans; $('#wal-c').textContent = w.coin; $('#wal').hidden = false;
+    } catch { /* 표가 없으면 숨김 */ }
+  }
+  loadWallet_();
+  // 선생님이 학생 정보 창에서 이 기기를 풀어주면(1분 안) 로그아웃 (SQL 25)
   const beat = async () => {
     try {
       const { data: { session } } = await sb.auth.getSession();
@@ -125,7 +139,10 @@ ${SUM}
       if (code.length === 4) {
         try {
           const ok = await checkIn(student.id, code, kind);
-          if (ok) { m.close(); toast(`${kind} 처리되었습니다`); loadAtt(); }
+          if (ok) {
+            m.close(); toast(`${kind} 처리되었습니다`); loadAtt();
+            if (kind === '등원' && await checkinBean(student)) { celebrate('제시간 등원', '콩 1개를 받았어요', 1400); loadWallet_(); }
+          }
           else { $('#pe', m).textContent = '코드가 일치하지 않습니다.'; code = ''; paint(); }
         } catch (ex) { $('#pe', m).textContent = '확인 실패: ' + ex.message; code = ''; paint(); }
       }

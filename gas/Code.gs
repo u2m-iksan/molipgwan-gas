@@ -16,15 +16,15 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices'];
+  'messages', 'devices', 'beans', 'coins', 'prizes', 'lucky_log', 'honorees'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
   messages: ['created_at', 30], schedule_requests: ['created_at', 60] };
 // 가족(학생 · 학부모)이 같이 보는 공용 표
-var SHARED = { app_settings: 1, school_events: 1, teachers: 1 };
+var SHARED = { app_settings: 1, school_events: 1, teachers: 1, prizes: 1, honorees: 1 };
 // 가족이 쓸 수 있는 표 (자기 학생 것만)
 var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
-  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1 };
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, beans: 1, coins: 1 };
 
 /* ============ 진입 ============ */
 function doGet(e) {
@@ -415,7 +415,15 @@ function rpc_(me, name, a) {
     write_(me.role === 'teacher' ? me : { role: 'teacher' }, [{ table: 'attendance', mode: 'insert', rows: [{ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), kind: a.kind === '복귀' ? '복귀' : '등원', at: new Date().toISOString(), auto: false, created_at: new Date().toISOString() }] }]);
     return Object.assign({ data: true }, snapshot_(me, ['attendance']));
   }
+  if (name === 'moli_rank') return { data: moliRank_(a.month || today_().slice(0, 7)) };
   if (!teacher && name !== 'housekeeping') throw new Error('선생님만 할 수 있습니다');
+  if (name === 'spin') return spin_(me, a);
+  if (name === 'king_settle') return kingSettle_(me, a);
+  if (name === 'honor_recalc') {
+    var lk2 = LockService.getScriptLock(); lk2.waitLock(25000);
+    try { _tables = {}; saveHonorees_(a.month); SpreadsheetApp.flush(); bump_(['honorees']); } finally { lk2.releaseLock(); }
+    return Object.assign({ data: null }, snapshot_(me, ['honorees']));
+  }
   if (name === 'admin_create_teacher') { if (authRow_(a.email)) throw new Error('이미 있는 아이디입니다.'); setPassword_(a.email, a.password); return { data: null }; }
   if (name === 'admin_delete_teacher') {
     var ar = authRow_(a.target); if (ar) authSheet_().deleteRow(ar.row);
@@ -462,6 +470,96 @@ function rpc_(me, name, a) {
   throw new Error('지원하지 않는 기능: ' + name);
 }
 
+/* ============ 콩 · 코인 · 룰렛 · 학습왕 ============ */
+// 몰입 시간(분): 등원 ~ 하원 (외출 ~ 복귀 빼기). 하원이 없으면 지금(오늘) 또는 마감(토 20시 · 그 외 23시)
+function moliOfDay_(rows, d) {
+  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u'));
+  var close = new Date(d + 'T' + (dow === 6 ? '20:00' : '23:00') + ':00+09:00').getTime();
+  var end = Math.min(close, Date.now()), tot = 0, inAt = null;
+  rows.forEach(function (r) {
+    var t = new Date(r.at).getTime();
+    if (r.kind === '등원' || r.kind === '복귀') { if (inAt === null) inAt = t; }
+    else if (r.kind === '외출' || r.kind === '하원') { if (inAt !== null) { tot += Math.max(0, t - inAt); inAt = null; } }
+  });
+  if (inAt !== null) tot += Math.max(0, end - inAt);
+  return Math.max(0, Math.round(tot / 60000));
+}
+function moliRank_(month) {
+  var key = 'moli:' + month, c = CacheService.getScriptCache(), hit = month < today_().slice(0, 7) ? c.get(key) : c.get(key + ':' + versions_().attendance);
+  if (hit) return JSON.parse(hit);
+  var by = {};
+  readTable_('attendance').filter(function (r) { return String(r.on_date || '').slice(0, 7) === month; })
+    .sort(function (a, b) { return a.at < b.at ? -1 : 1; })
+    .forEach(function (r) { var k = r.student_id + '|' + r.on_date; (by[k] = by[k] || []).push(r); });
+  var tot = {};
+  for (var k in by) { var sid = k.split('|')[0]; tot[sid] = (tot[sid] || 0) + moliOfDay_(by[k], k.split('|')[1]); }
+  var st = readTable_('students');
+  var out = st.filter(function (s) { return s.status !== '퇴원' && tot[s.id] > 0; })
+    .map(function (s) { return { student_id: s.id, name: s.name, grade: s.grade, minutes: tot[s.id] }; })
+    .sort(function (a, b) { return b.minutes - a.minutes; });
+  try { c.put(month < today_().slice(0, 7) ? key : key + ':' + versions_().attendance, JSON.stringify(out), 300); } catch (e) { /* 너무 크면 캐시 안 함 */ }
+  return out;
+}
+// 월별 우수자: 그 달 몰입 시간 1~3위 (같은 달 기록은 바꿔 씀)
+function saveHonorees_(month) {
+  var top = moliRank_(month).slice(0, 3), H = load_('honorees');
+  H.rows = H.rows.filter(function (r) { return r.month !== month; });
+  top.forEach(function (x, i) { H.rows.push({ id: Utilities.getUuid(), month: month, rank: i + 1, student_id: x.student_id, name: x.name, minutes: x.minutes, created_at: new Date().toISOString() }); });
+  writeAll_('honorees');
+}
+// 달이 바뀌면 지난달 우수자 저장 (매일 밤 확인)
+function monthRoll_() {
+  var cur = today_().slice(0, 7), S = load_('app_settings');
+  var row = S.rows.filter(function (r) { return r.key === 'king_month'; })[0];
+  var last = row && row.value && row.value.month;
+  if (last === cur) return [];
+  if (last) saveHonorees_(last);
+  if (row) row.value = { month: cur }; else S.rows.push({ key: 'king_month', value: { month: cur }, updated_at: new Date().toISOString() });
+  writeAll_('app_settings');
+  return last ? ['honorees', 'app_settings'] : ['app_settings'];
+}
+// 룰렛: 코인 5개 · 잔여 있는 상품 중 가중치 추첨
+var SPIN_COST = 5;
+function coinOf_(sid) { return readTable_('coins').filter(function (c) { return c.student_id === sid; }).reduce(function (a, c) { return a + (Number(c.delta) || 0); }, 0); }
+function spin_(me, a) {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    _tables = {};
+    if (coinOf_(a.sid) < SPIN_COST) throw new Error('코인이 ' + SPIN_COST + '개 이상 있어야 합니다');
+    var P = load_('prizes'), av = P.rows.filter(function (p) { return Number(p.stock) > 0 && Number(p.weight) > 0; });
+    if (!av.length) throw new Error('남은 상품이 없습니다');
+    var tw = av.reduce(function (x, p) { return x + Number(p.weight); }, 0), r = Math.random() * tw, win = av[av.length - 1];
+    for (var i = 0; i < av.length; i++) { r -= Number(av[i].weight); if (r < 0) { win = av[i]; break; } }
+    win.stock = Number(win.stock) - 1;
+    writeAll_('prizes');
+    var now = new Date().toISOString(), id = Utilities.getUuid();
+    var C = load_('coins'); C.rows.push({ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), delta: -SPIN_COST, reason: '룰렛', ref: id, note: win.name, by: me.email, created_at: now }); writeAll_('coins');
+    var L = load_('lucky_log'); L.rows.push({ id: id, student_id: a.sid, on_date: today_(), prize: win.name, given_at: null, created_at: now }); writeAll_('lucky_log');
+    SpreadsheetApp.flush(); bump_(['prizes', 'coins', 'lucky_log']);
+    return Object.assign({ data: { prize: win.name, emoji: win.emoji, id: win.id } }, snapshot_(me, ['prizes', 'coins', 'lucky_log']));
+  } finally { lock.releaseLock(); }
+}
+// 학습왕 정산: 그 달 몰입 시간 1·2·3위에 코인 3·2·1 + 콩 1개 (달마다 한 번)
+function kingSettle_(me, a) {
+  var month = a.month, key = 'king_paid_' + month;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    _tables = {};
+    var S = load_('app_settings');
+    if (S.rows.some(function (r) { return r.key === key; })) throw new Error('이미 정산했습니다');
+    var top = moliRank_(month).slice(0, 3), now = new Date().toISOString(), C = load_('coins'), B = load_('beans');
+    top.forEach(function (x, i) {
+      var ref = 'king:' + month;
+      C.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), delta: 3 - i, reason: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
+      B.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), kind: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
+    });
+    S.rows.push({ key: key, value: { at: now, by: me.email, top: top.map(function (x) { return x.name; }) }, updated_at: now });
+    writeAll_('coins'); writeAll_('beans'); writeAll_('app_settings');
+    SpreadsheetApp.flush(); bump_(['coins', 'beans', 'app_settings']);
+    return Object.assign({ data: top }, snapshot_(me, ['coins', 'beans', 'app_settings']));
+  } finally { lock.releaseLock(); }
+}
+
 /* ============ 매일 자동 실행 ============ */
 // 자동 하원: 토요일 20:00 · 그 외 23:00 지나면 아직 하원 안 한 학생을 그 시각으로 하원 · 지난 상담 편집 표시 정리
 function autoCheckout_() {
@@ -485,7 +583,7 @@ function nightly() {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     _tables = {};
-    var touched = autoCheckout_();
+    var touched = autoCheckout_().concat(monthRoll_());
     var P = load_('consult_presence'), cut = new Date(Date.now() - 864e5).toISOString(), n0 = P.rows.length;
     P.rows = P.rows.filter(function (r) { return !r.seen_at || r.seen_at >= cut; });
     if (P.rows.length !== n0) { writeAll_('consult_presence'); touched.push('consult_presence'); }
@@ -627,6 +725,35 @@ function migrate() {
       auto: /자동/.test(r.내용 || ''), created_at: now });
   });
 
+  // 콩 · 코인 · 룰렛 · 월별 우수자
+  var beans = [], coins = [], lucky = [], prizes = [], hon = [];
+  mRead_(old, '콩').forEach(function (b) {
+    if (!sidOf[b.학생ID] || String(b.지급) !== 'Y') return;
+    beans.push({ id: mid_('bean', b.콩ID), student_id: sidOf[b.학생ID], on_date: String(b.날짜 || '').slice(0, 10), kind: '이전', ref: null, note: b.종류 || null, by: null, created_at: now });
+  });
+  // 코인: 지금 코인 · 누적 코인이 맞도록 (+누적, -쓴 만큼) 두 줄
+  students.forEach(function (s) {
+    if (s.coin_total > 0) coins.push({ id: mid_('coin+', s.old_id), student_id: s.id, on_date: today_(), delta: s.coin_total, reason: '이전', ref: null, note: '이전 앱 누적', by: null, created_at: now });
+    var used = s.coin_total - s.coin;
+    if (used) coins.push({ id: mid_('coin-', s.old_id), student_id: s.id, on_date: today_(), delta: -used, reason: '이전', ref: null, note: '이전 앱에서 쓴 코인', by: null, created_at: now });
+  });
+  old.getSheets().forEach(function (sh) {
+    if (!/^럭키내역/.test(sh.getName())) return;
+    mRead_(old, sh.getName()).forEach(function (l) {
+      if (!sidOf[l.학생ID] || !l.선물) return;
+      lucky.push({ id: mid_('lucky', l.내역ID + '|' + sh.getName()), student_id: sidOf[l.학생ID], on_date: String(l.날짜 || '').slice(0, 10), prize: l.선물, given_at: now, created_at: now });
+    });
+  });
+  mRead_(old, '룰렛상품').forEach(function (r, i) {
+    if (!r.상품) return;
+    prizes.push({ id: mid_('prize', r.상품), name: String(r.상품), kind: r.종류 || '간식', emoji: r.이모지 || '🎁', weight: Number(r.가중치) || 1, stock: Number(r.잔여) || 0, sort_order: i, created_at: now });
+  });
+  var byName = {}; students.forEach(function (s) { byName[s.name] = s.id; });
+  mRead_(old, '월별우수자').forEach(function (h) {
+    var m = String(h.월 || '').slice(0, 7); if (!m || !h.이름) return;
+    hon.push({ id: mid_('hon', m + '|' + h.순위), month: m, rank: Number(h.순위) || 0, student_id: byName[h.이름] || null, name: h.이름, minutes: Number(h.누적분) || 0, created_at: now });
+  });
+
   // 쓰기 (한 번에)
   var ids = students.map(function (s) { return s.id; });
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -639,12 +766,19 @@ function migrate() {
     applyOp_(me, { table: 'student_private', mode: 'upsert', keys: ['student_id'], rows: sprivate });
     var S = load_('schedules'); S.rows = S.rows.filter(function (r) { return ids.indexOf(r.student_id) < 0; }).concat(sched);
     applyOp_(me, { table: 'attendance', mode: 'upsert', keys: ['id'], rows: att });
-    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance'];
+    // 콩 · 코인 · 룰렛 기록은 다시 돌려도 겹치지 않게 (같은 id 는 바꿔 씀)
+    applyOp_(me, { table: 'beans', mode: 'upsert', keys: ['id'], rows: beans });
+    applyOp_(me, { table: 'coins', mode: 'upsert', keys: ['id'], rows: coins });
+    applyOp_(me, { table: 'lucky_log', mode: 'upsert', keys: ['id'], rows: lucky });
+    if (!load_('prizes').rows.length) applyOp_(me, { table: 'prizes', mode: 'upsert', keys: ['id'], rows: prizes });
+    applyOp_(me, { table: 'honorees', mode: 'upsert', keys: ['id'], rows: hon });
+    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance', 'beans', 'coins', 'lucky_log', 'prizes', 'honorees'];
     list.forEach(writeAll_);
     SpreadsheetApp.flush();
     bump_(list);
   } finally { lock.releaseLock(); }
   log.push('학생 ' + students.length + '명 (가족 ' + families.length + ') · 시간표 ' + sched.length + '줄 · 이번 달 출결 ' + att.length + '건');
+  log.push('콩 ' + beans.length + '개 · 코인 기록 ' + coins.length + '줄 · 룰렛 당첨 ' + lucky.length + '건 · 상품 ' + prizes.length + '개 · 월별 우수자 ' + hon.length + '명');
   students.forEach(function (s) {
     log.push(s.name + ' ' + s.grade + ' · ' + (s.school || '학교 없음') + ' · 일정 ' + sched.filter(function (x) { return x.student_id === s.id; }).length +
       ' · ' + (s.coaching ? '코칭' : '코칭 안 함') + ' · 로그인 ' + (fprivate.filter(function (f) { return f.family_id === s.family_id; })[0].login_code || '없음'));
@@ -731,4 +865,4 @@ var ENGINE = (function () {
 })();
 
 /* ============ 표별 칸 · 기본값 (SQL 에서 생성) ============ */
-var SCHEMA = {"teachers":{"email":{"k":"str","d":null},"name":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"families":{"id":{"k":"str","d":{"$":"uuid"}},"label":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"family_private":{"family_id":{"k":"str","d":null},"parent_phone":{"k":"str","d":null},"login_code":{"k":"str","d":null},"login_email":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"students":{"id":{"k":"str","d":{"$":"uuid"}},"family_id":{"k":"str","d":null},"name":{"k":"str","d":null},"grade":{"k":"str","d":null},"school":{"k":"str","d":null},"status":{"k":"str","d":"재원"},"traits":{"k":"json","d":[]},"trait_note":{"k":"str","d":null},"avoid_subject":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"seat_no":{"k":"str","d":null},"goal":{"k":"str","d":null},"strong_subjects":{"k":"json","d":[]},"weak_subjects":{"k":"json","d":[]},"habits":{"k":"json","d":[]},"return_on":{"k":"str","d":null},"sat_arrive":{"k":"str","d":null},"coaching":{"k":"bool","d":true}},"student_private":{"student_id":{"k":"str","d":null},"student_phone":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"schedules":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"category":{"k":"str","d":null},"title":{"k":"str","d":null},"weekday":{"k":"num","d":null},"start_time":{"k":"str","d":null},"end_time":{"k":"str","d":null},"valid_from":{"k":"str","d":{"$":"today"}},"valid_to":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"term":{"k":"str","d":null}},"schedule_overrides":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"schedule_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"action":{"k":"str","d":null},"category":{"k":"str","d":null},"title":{"k":"str","d":null},"start_time":{"k":"str","d":null},"end_time":{"k":"str","d":null},"note":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null}},"weekly_plans":{"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"goal":{"k":"str","d":null},"finalized_at":{"k":"str","d":null},"finalized_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"plan_items":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"title":{"k":"str","d":null},"scope":{"k":"str","d":null},"amount":{"k":"str","d":null},"priority":{"k":"num","d":null},"planned_date":{"k":"str","d":null},"sort_order":{"k":"num","d":0},"origin":{"k":"str","d":"계획"},"is_initial":{"k":"bool","d":false},"carried_from":{"k":"str","d":null},"status":{"k":"str","d":"남음"},"progress_note":{"k":"str","d":null},"incomplete_reason":{"k":"str","d":null},"done_at":{"k":"str","d":null},"created_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"plan_id":{"k":"str","d":null},"detail":{"k":"str","d":null},"source":{"k":"str","d":"계획"},"final_rate":{"k":"num","d":null},"final_note":{"k":"str","d":null},"academy":{"k":"bool","d":false},"academy_progress":{"k":"str","d":null}},"plan_item_changes":{"id":{"k":"num","d":null},"item_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"changed_at":{"k":"str","d":{"$":"now"}},"changed_by":{"k":"str","d":null},"action":{"k":"str","d":null},"old_row":{"k":"json","d":null},"new_row":{"k":"json","d":null},"plan_id":{"k":"str","d":null}},"study_sessions":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"plan_item_id":{"k":"str","d":null},"started_at":{"k":"str","d":null},"ended_at":{"k":"str","d":null},"paused_at":{"k":"str","d":null},"pause_seconds":{"k":"num","d":0},"net_seconds":{"k":"num","d":null},"study_date":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"checked_net":{"k":"num","d":0},"auto_ended":{"k":"bool","d":false},"memo":{"k":"str","d":null}},"coaching_records":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"coached_on":{"k":"str","d":null},"attended":{"k":"bool","d":true},"content":{"k":"str","d":null},"plan_adjustment":{"k":"str","d":null},"followup":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"feedbacks":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"kind":{"k":"str","d":"점검"},"body":{"k":"str","d":null},"author":{"k":"str","d":null},"read_at":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"weekly_reports":{"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"good_points":{"k":"str","d":null},"improve_points":{"k":"str","d":null},"coaching_summary":{"k":"str","d":null},"next_direction":{"k":"str","d":null},"home_support":{"k":"str","d":null},"stats":{"k":"json","d":null},"published_at":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"exams":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"school_year":{"k":"num","d":null},"grade":{"k":"str","d":null},"taken_on":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"feedback":{"k":"str","d":null}},"exam_scores":{"id":{"k":"str","d":{"$":"uuid"}},"exam_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"raw_score":{"k":"num","d":null},"grade_level":{"k":"num","d":null},"achievement":{"k":"str","d":null},"percentile":{"k":"num","d":null},"standard_score":{"k":"num","d":null},"note":{"k":"str","d":null}},"app_settings":{"key":{"k":"str","d":null},"value":{"k":"json","d":null},"updated_at":{"k":"str","d":{"$":"now"}},"updated_by":{"k":"str","d":null}},"student_subjects":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"sort_order":{"k":"num","d":0},"created_at":{"k":"str","d":{"$":"now"}}},"plans":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"start_date":{"k":"str","d":null},"due_date":{"k":"str","d":null},"author_role":{"k":"str","d":"선생님"},"status":{"k":"str","d":"확정"},"closed_at":{"k":"str","d":null},"created_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"plan_progress":{"item_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"pct":{"k":"num","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"coachings":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"scheduled_on":{"k":"str","d":null},"held_on":{"k":"str","d":null},"kind":{"k":"str","d":"정규"},"is_new":{"k":"bool","d":false},"is_leaving":{"k":"bool","d":false},"summary_raw":{"k":"str","d":null},"check_items":{"k":"json","d":[]},"closed_plan_id":{"k":"str","d":null},"new_plan_id":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"reports":{"id":{"k":"str","d":{"$":"uuid"}},"coaching_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"period_start":{"k":"str","d":null},"period_end":{"k":"str","d":null},"is_absent":{"k":"bool","d":false},"badge":{"k":"str","d":"없음"},"rates":{"k":"json","d":[]},"subject_feedback":{"k":"json","d":[]},"summary":{"k":"str","d":null},"next_plan":{"k":"json","d":[]},"check_items":{"k":"json","d":[]},"published_at":{"k":"str","d":null},"sent_at":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"badges":{"k":"json","d":[]},"stats":{"k":"json","d":null},"read_at":{"k":"str","d":null}},"attendance":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"kind":{"k":"str","d":null},"reason":{"k":"str","d":null},"memo":{"k":"str","d":null},"at":{"k":"str","d":{"$":"now"}},"auto":{"k":"bool","d":false},"created_at":{"k":"str","d":{"$":"now"}},"expect_back":{"k":"str","d":null}},"checkin_secret":{"id":{"k":"num","d":1},"secret":{"k":"str","d":{"$":"raw","v":"md5(random()::text || clock_timestamp()::text)"}}},"schedule_requests":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"action":{"k":"str","d":null},"summary":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"checked_at":{"k":"str","d":null},"checked_by":{"k":"str","d":null}},"school_events":{"id":{"k":"str","d":{"$":"uuid"}},"school":{"k":"str","d":null},"kind":{"k":"str","d":null},"title":{"k":"str","d":null},"start_date":{"k":"str","d":null},"end_date":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"source":{"k":"str","d":"manual"}},"messages":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"sender":{"k":"str","d":null},"author":{"k":"str","d":null},"body":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"read_at":{"k":"str","d":null},"edited_at":{"k":"str","d":null},"deleted_at":{"k":"str","d":null}},"consult_presence":{"student_id":{"k":"str","d":null},"scheduled_on":{"k":"str","d":null},"editor":{"k":"str","d":null},"editor_name":{"k":"str","d":null},"seen_at":{"k":"str","d":{"$":"now"}}},"parent_accounts":{"family_id":{"k":"str","d":null},"email":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"push_subscriptions":{"endpoint":{"k":"str","d":null},"p256dh":{"k":"str","d":null},"auth":{"k":"str","d":null},"email":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"student_id":{"k":"str","d":null},"student_key":{"k":"str","d":""},"id":{"k":"str","d":null}},"push_queue":{"id":{"k":"str","d":null},"family_id":{"k":"str","d":null},"to_teachers":{"k":"bool","d":false},"title":{"k":"str","d":null},"body":{"k":"str","d":null},"url":{"k":"str","d":"./"},"created_at":{"k":"str","d":{"$":"now"}},"student_id":{"k":"str","d":null}},"push_config":{"key":{"k":"str","d":null},"value":{"k":"json","d":null}},"student_notices":{"key":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"devices":{"id":{"k":"str","d":null},"email":{"k":"str","d":null},"student_id":{"k":"str","d":null},"label":{"k":"str","d":null},"last_seen":{"k":"str","d":{"$":"now"}},"kick":{"k":"bool","d":false},"created_at":{"k":"str","d":{"$":"now"}}},"neis_config":{"id":{"k":"num","d":1},"api_key":{"k":"str","d":null},"office":{"k":"str","d":"P10"},"last_sync":{"k":"str","d":null},"last_result":{"k":"json","d":null}},"neis_schools":{"school":{"k":"str","d":null},"office":{"k":"str","d":null},"code":{"k":"str","d":null},"full_name":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"extra_study":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":{"$":"today"}},"subject":{"k":"str","d":null},"note":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"waitlist":{"id":{"k":"str","d":{"$":"uuid"}},"name":{"k":"str","d":null},"grade":{"k":"str","d":null},"school":{"k":"str","d":null},"student_phone":{"k":"str","d":null},"parent_phone":{"k":"str","d":null},"applied_on":{"k":"str","d":{"$":"today"}},"status":{"k":"str","d":"대기"},"memo":{"k":"str","d":null},"position":{"k":"num","d":0},"student_id":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}}};
+var SCHEMA = {"teachers":{"email":{"k":"str","d":null},"name":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"families":{"id":{"k":"str","d":{"$":"uuid"}},"label":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"family_private":{"family_id":{"k":"str","d":null},"parent_phone":{"k":"str","d":null},"login_code":{"k":"str","d":null},"login_email":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"students":{"id":{"k":"str","d":{"$":"uuid"}},"family_id":{"k":"str","d":null},"name":{"k":"str","d":null},"grade":{"k":"str","d":null},"school":{"k":"str","d":null},"status":{"k":"str","d":"재원"},"traits":{"k":"json","d":[]},"trait_note":{"k":"str","d":null},"avoid_subject":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"seat_no":{"k":"str","d":null},"goal":{"k":"str","d":null},"strong_subjects":{"k":"json","d":[]},"weak_subjects":{"k":"json","d":[]},"habits":{"k":"json","d":[]},"return_on":{"k":"str","d":null},"sat_arrive":{"k":"str","d":null},"coaching":{"k":"bool","d":true}},"student_private":{"student_id":{"k":"str","d":null},"student_phone":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"schedules":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"category":{"k":"str","d":null},"title":{"k":"str","d":null},"weekday":{"k":"num","d":null},"start_time":{"k":"str","d":null},"end_time":{"k":"str","d":null},"valid_from":{"k":"str","d":{"$":"today"}},"valid_to":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"term":{"k":"str","d":null}},"schedule_overrides":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"schedule_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"action":{"k":"str","d":null},"category":{"k":"str","d":null},"title":{"k":"str","d":null},"start_time":{"k":"str","d":null},"end_time":{"k":"str","d":null},"note":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null}},"weekly_plans":{"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"goal":{"k":"str","d":null},"finalized_at":{"k":"str","d":null},"finalized_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"plan_items":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"title":{"k":"str","d":null},"scope":{"k":"str","d":null},"amount":{"k":"str","d":null},"priority":{"k":"num","d":null},"planned_date":{"k":"str","d":null},"sort_order":{"k":"num","d":0},"origin":{"k":"str","d":"계획"},"is_initial":{"k":"bool","d":false},"carried_from":{"k":"str","d":null},"status":{"k":"str","d":"남음"},"progress_note":{"k":"str","d":null},"incomplete_reason":{"k":"str","d":null},"done_at":{"k":"str","d":null},"created_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"plan_id":{"k":"str","d":null},"detail":{"k":"str","d":null},"source":{"k":"str","d":"계획"},"final_rate":{"k":"num","d":null},"final_note":{"k":"str","d":null},"academy":{"k":"bool","d":false},"academy_progress":{"k":"str","d":null}},"plan_item_changes":{"id":{"k":"num","d":null},"item_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"changed_at":{"k":"str","d":{"$":"now"}},"changed_by":{"k":"str","d":null},"action":{"k":"str","d":null},"old_row":{"k":"json","d":null},"new_row":{"k":"json","d":null},"plan_id":{"k":"str","d":null}},"study_sessions":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"plan_item_id":{"k":"str","d":null},"started_at":{"k":"str","d":null},"ended_at":{"k":"str","d":null},"paused_at":{"k":"str","d":null},"pause_seconds":{"k":"num","d":0},"net_seconds":{"k":"num","d":null},"study_date":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"checked_net":{"k":"num","d":0},"auto_ended":{"k":"bool","d":false},"memo":{"k":"str","d":null}},"coaching_records":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"coached_on":{"k":"str","d":null},"attended":{"k":"bool","d":true},"content":{"k":"str","d":null},"plan_adjustment":{"k":"str","d":null},"followup":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"feedbacks":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"kind":{"k":"str","d":"점검"},"body":{"k":"str","d":null},"author":{"k":"str","d":null},"read_at":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"weekly_reports":{"student_id":{"k":"str","d":null},"week_start":{"k":"str","d":null},"good_points":{"k":"str","d":null},"improve_points":{"k":"str","d":null},"coaching_summary":{"k":"str","d":null},"next_direction":{"k":"str","d":null},"home_support":{"k":"str","d":null},"stats":{"k":"json","d":null},"published_at":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"exams":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"school_year":{"k":"num","d":null},"grade":{"k":"str","d":null},"taken_on":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"feedback":{"k":"str","d":null}},"exam_scores":{"id":{"k":"str","d":{"$":"uuid"}},"exam_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"raw_score":{"k":"num","d":null},"grade_level":{"k":"num","d":null},"achievement":{"k":"str","d":null},"percentile":{"k":"num","d":null},"standard_score":{"k":"num","d":null},"note":{"k":"str","d":null}},"app_settings":{"key":{"k":"str","d":null},"value":{"k":"json","d":null},"updated_at":{"k":"str","d":{"$":"now"}},"updated_by":{"k":"str","d":null}},"student_subjects":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"subject":{"k":"str","d":null},"subject_detail":{"k":"str","d":null},"sort_order":{"k":"num","d":0},"created_at":{"k":"str","d":{"$":"now"}}},"plans":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"start_date":{"k":"str","d":null},"due_date":{"k":"str","d":null},"author_role":{"k":"str","d":"선생님"},"status":{"k":"str","d":"확정"},"closed_at":{"k":"str","d":null},"created_by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"plan_progress":{"item_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"pct":{"k":"num","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"coachings":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"scheduled_on":{"k":"str","d":null},"held_on":{"k":"str","d":null},"kind":{"k":"str","d":"정규"},"is_new":{"k":"bool","d":false},"is_leaving":{"k":"bool","d":false},"summary_raw":{"k":"str","d":null},"check_items":{"k":"json","d":[]},"closed_plan_id":{"k":"str","d":null},"new_plan_id":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"reports":{"id":{"k":"str","d":{"$":"uuid"}},"coaching_id":{"k":"str","d":null},"student_id":{"k":"str","d":null},"period_start":{"k":"str","d":null},"period_end":{"k":"str","d":null},"is_absent":{"k":"bool","d":false},"badge":{"k":"str","d":"없음"},"rates":{"k":"json","d":[]},"subject_feedback":{"k":"json","d":[]},"summary":{"k":"str","d":null},"next_plan":{"k":"json","d":[]},"check_items":{"k":"json","d":[]},"published_at":{"k":"str","d":null},"sent_at":{"k":"str","d":null},"author":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}},"badges":{"k":"json","d":[]},"stats":{"k":"json","d":null},"read_at":{"k":"str","d":null}},"attendance":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":null},"kind":{"k":"str","d":null},"reason":{"k":"str","d":null},"memo":{"k":"str","d":null},"at":{"k":"str","d":{"$":"now"}},"auto":{"k":"bool","d":false},"created_at":{"k":"str","d":{"$":"now"}},"expect_back":{"k":"str","d":null}},"checkin_secret":{"id":{"k":"num","d":1},"secret":{"k":"str","d":{"$":"raw","v":"md5(random()::text || clock_timestamp()::text)"}}},"schedule_requests":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"action":{"k":"str","d":null},"summary":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"checked_at":{"k":"str","d":null},"checked_by":{"k":"str","d":null}},"school_events":{"id":{"k":"str","d":{"$":"uuid"}},"school":{"k":"str","d":null},"kind":{"k":"str","d":null},"title":{"k":"str","d":null},"start_date":{"k":"str","d":null},"end_date":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"source":{"k":"str","d":"manual"}},"messages":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"sender":{"k":"str","d":null},"author":{"k":"str","d":null},"body":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"read_at":{"k":"str","d":null},"edited_at":{"k":"str","d":null},"deleted_at":{"k":"str","d":null}},"consult_presence":{"student_id":{"k":"str","d":null},"scheduled_on":{"k":"str","d":null},"editor":{"k":"str","d":null},"editor_name":{"k":"str","d":null},"seen_at":{"k":"str","d":{"$":"now"}}},"parent_accounts":{"family_id":{"k":"str","d":null},"email":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"push_subscriptions":{"endpoint":{"k":"str","d":null},"p256dh":{"k":"str","d":null},"auth":{"k":"str","d":null},"email":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"student_id":{"k":"str","d":null},"student_key":{"k":"str","d":""},"id":{"k":"str","d":null}},"push_queue":{"id":{"k":"str","d":null},"family_id":{"k":"str","d":null},"to_teachers":{"k":"bool","d":false},"title":{"k":"str","d":null},"body":{"k":"str","d":null},"url":{"k":"str","d":"./"},"created_at":{"k":"str","d":{"$":"now"}},"student_id":{"k":"str","d":null}},"push_config":{"key":{"k":"str","d":null},"value":{"k":"json","d":null}},"student_notices":{"key":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"devices":{"id":{"k":"str","d":null},"email":{"k":"str","d":null},"student_id":{"k":"str","d":null},"label":{"k":"str","d":null},"last_seen":{"k":"str","d":{"$":"now"}},"kick":{"k":"bool","d":false},"created_at":{"k":"str","d":{"$":"now"}}},"neis_config":{"id":{"k":"num","d":1},"api_key":{"k":"str","d":null},"office":{"k":"str","d":"P10"},"last_sync":{"k":"str","d":null},"last_result":{"k":"json","d":null}},"neis_schools":{"school":{"k":"str","d":null},"office":{"k":"str","d":null},"code":{"k":"str","d":null},"full_name":{"k":"str","d":null},"updated_at":{"k":"str","d":{"$":"now"}}},"extra_study":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":{"$":"today"}},"subject":{"k":"str","d":null},"note":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"waitlist":{"id":{"k":"str","d":{"$":"uuid"}},"name":{"k":"str","d":null},"grade":{"k":"str","d":null},"school":{"k":"str","d":null},"student_phone":{"k":"str","d":null},"parent_phone":{"k":"str","d":null},"applied_on":{"k":"str","d":{"$":"today"}},"status":{"k":"str","d":"대기"},"memo":{"k":"str","d":null},"position":{"k":"num","d":0},"student_id":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}},"updated_at":{"k":"str","d":{"$":"now"}}},"beans":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":{"$":"today"}},"kind":{"k":"str","d":null},"ref":{"k":"str","d":null},"note":{"k":"str","d":null},"by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"coins":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":{"$":"today"}},"delta":{"k":"num","d":0},"reason":{"k":"str","d":null},"ref":{"k":"str","d":null},"note":{"k":"str","d":null},"by":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"prizes":{"id":{"k":"str","d":{"$":"uuid"}},"name":{"k":"str","d":null},"kind":{"k":"str","d":"간식"},"emoji":{"k":"str","d":"🎁"},"weight":{"k":"num","d":1},"stock":{"k":"num","d":0},"sort_order":{"k":"num","d":0},"created_at":{"k":"str","d":{"$":"now"}}},"lucky_log":{"id":{"k":"str","d":{"$":"uuid"}},"student_id":{"k":"str","d":null},"on_date":{"k":"str","d":{"$":"today"}},"prize":{"k":"str","d":null},"given_at":{"k":"str","d":null},"created_at":{"k":"str","d":{"$":"now"}}},"honorees":{"id":{"k":"str","d":{"$":"uuid"}},"month":{"k":"str","d":null},"rank":{"k":"num","d":null},"student_id":{"k":"str","d":null},"name":{"k":"str","d":null},"minutes":{"k":"num","d":0},"created_at":{"k":"str","d":{"$":"now"}}}};

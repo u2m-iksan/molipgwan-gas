@@ -16,15 +16,15 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices'];
+  'messages', 'devices', 'beans', 'coins', 'prizes', 'lucky_log', 'honorees'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
   messages: ['created_at', 30], schedule_requests: ['created_at', 60] };
 // 가족(학생 · 학부모)이 같이 보는 공용 표
-var SHARED = { app_settings: 1, school_events: 1, teachers: 1 };
+var SHARED = { app_settings: 1, school_events: 1, teachers: 1, prizes: 1, honorees: 1 };
 // 가족이 쓸 수 있는 표 (자기 학생 것만)
 var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
-  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1 };
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, beans: 1, coins: 1 };
 
 /* ============ 진입 ============ */
 function doGet(e) {
@@ -415,7 +415,15 @@ function rpc_(me, name, a) {
     write_(me.role === 'teacher' ? me : { role: 'teacher' }, [{ table: 'attendance', mode: 'insert', rows: [{ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), kind: a.kind === '복귀' ? '복귀' : '등원', at: new Date().toISOString(), auto: false, created_at: new Date().toISOString() }] }]);
     return Object.assign({ data: true }, snapshot_(me, ['attendance']));
   }
+  if (name === 'moli_rank') return { data: moliRank_(a.month || today_().slice(0, 7)) };
   if (!teacher && name !== 'housekeeping') throw new Error('선생님만 할 수 있습니다');
+  if (name === 'spin') return spin_(me, a);
+  if (name === 'king_settle') return kingSettle_(me, a);
+  if (name === 'honor_recalc') {
+    var lk2 = LockService.getScriptLock(); lk2.waitLock(25000);
+    try { _tables = {}; saveHonorees_(a.month); SpreadsheetApp.flush(); bump_(['honorees']); } finally { lk2.releaseLock(); }
+    return Object.assign({ data: null }, snapshot_(me, ['honorees']));
+  }
   if (name === 'admin_create_teacher') { if (authRow_(a.email)) throw new Error('이미 있는 아이디입니다.'); setPassword_(a.email, a.password); return { data: null }; }
   if (name === 'admin_delete_teacher') {
     var ar = authRow_(a.target); if (ar) authSheet_().deleteRow(ar.row);
@@ -462,6 +470,96 @@ function rpc_(me, name, a) {
   throw new Error('지원하지 않는 기능: ' + name);
 }
 
+/* ============ 콩 · 코인 · 룰렛 · 학습왕 ============ */
+// 몰입 시간(분): 등원 ~ 하원 (외출 ~ 복귀 빼기). 하원이 없으면 지금(오늘) 또는 마감(토 20시 · 그 외 23시)
+function moliOfDay_(rows, d) {
+  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u'));
+  var close = new Date(d + 'T' + (dow === 6 ? '20:00' : '23:00') + ':00+09:00').getTime();
+  var end = Math.min(close, Date.now()), tot = 0, inAt = null;
+  rows.forEach(function (r) {
+    var t = new Date(r.at).getTime();
+    if (r.kind === '등원' || r.kind === '복귀') { if (inAt === null) inAt = t; }
+    else if (r.kind === '외출' || r.kind === '하원') { if (inAt !== null) { tot += Math.max(0, t - inAt); inAt = null; } }
+  });
+  if (inAt !== null) tot += Math.max(0, end - inAt);
+  return Math.max(0, Math.round(tot / 60000));
+}
+function moliRank_(month) {
+  var key = 'moli:' + month, c = CacheService.getScriptCache(), hit = month < today_().slice(0, 7) ? c.get(key) : c.get(key + ':' + versions_().attendance);
+  if (hit) return JSON.parse(hit);
+  var by = {};
+  readTable_('attendance').filter(function (r) { return String(r.on_date || '').slice(0, 7) === month; })
+    .sort(function (a, b) { return a.at < b.at ? -1 : 1; })
+    .forEach(function (r) { var k = r.student_id + '|' + r.on_date; (by[k] = by[k] || []).push(r); });
+  var tot = {};
+  for (var k in by) { var sid = k.split('|')[0]; tot[sid] = (tot[sid] || 0) + moliOfDay_(by[k], k.split('|')[1]); }
+  var st = readTable_('students');
+  var out = st.filter(function (s) { return s.status !== '퇴원' && tot[s.id] > 0; })
+    .map(function (s) { return { student_id: s.id, name: s.name, grade: s.grade, minutes: tot[s.id] }; })
+    .sort(function (a, b) { return b.minutes - a.minutes; });
+  try { c.put(month < today_().slice(0, 7) ? key : key + ':' + versions_().attendance, JSON.stringify(out), 300); } catch (e) { /* 너무 크면 캐시 안 함 */ }
+  return out;
+}
+// 월별 우수자: 그 달 몰입 시간 1~3위 (같은 달 기록은 바꿔 씀)
+function saveHonorees_(month) {
+  var top = moliRank_(month).slice(0, 3), H = load_('honorees');
+  H.rows = H.rows.filter(function (r) { return r.month !== month; });
+  top.forEach(function (x, i) { H.rows.push({ id: Utilities.getUuid(), month: month, rank: i + 1, student_id: x.student_id, name: x.name, minutes: x.minutes, created_at: new Date().toISOString() }); });
+  writeAll_('honorees');
+}
+// 달이 바뀌면 지난달 우수자 저장 (매일 밤 확인)
+function monthRoll_() {
+  var cur = today_().slice(0, 7), S = load_('app_settings');
+  var row = S.rows.filter(function (r) { return r.key === 'king_month'; })[0];
+  var last = row && row.value && row.value.month;
+  if (last === cur) return [];
+  if (last) saveHonorees_(last);
+  if (row) row.value = { month: cur }; else S.rows.push({ key: 'king_month', value: { month: cur }, updated_at: new Date().toISOString() });
+  writeAll_('app_settings');
+  return last ? ['honorees', 'app_settings'] : ['app_settings'];
+}
+// 룰렛: 코인 5개 · 잔여 있는 상품 중 가중치 추첨
+var SPIN_COST = 5;
+function coinOf_(sid) { return readTable_('coins').filter(function (c) { return c.student_id === sid; }).reduce(function (a, c) { return a + (Number(c.delta) || 0); }, 0); }
+function spin_(me, a) {
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    _tables = {};
+    if (coinOf_(a.sid) < SPIN_COST) throw new Error('코인이 ' + SPIN_COST + '개 이상 있어야 합니다');
+    var P = load_('prizes'), av = P.rows.filter(function (p) { return Number(p.stock) > 0 && Number(p.weight) > 0; });
+    if (!av.length) throw new Error('남은 상품이 없습니다');
+    var tw = av.reduce(function (x, p) { return x + Number(p.weight); }, 0), r = Math.random() * tw, win = av[av.length - 1];
+    for (var i = 0; i < av.length; i++) { r -= Number(av[i].weight); if (r < 0) { win = av[i]; break; } }
+    win.stock = Number(win.stock) - 1;
+    writeAll_('prizes');
+    var now = new Date().toISOString(), id = Utilities.getUuid();
+    var C = load_('coins'); C.rows.push({ id: Utilities.getUuid(), student_id: a.sid, on_date: today_(), delta: -SPIN_COST, reason: '룰렛', ref: id, note: win.name, by: me.email, created_at: now }); writeAll_('coins');
+    var L = load_('lucky_log'); L.rows.push({ id: id, student_id: a.sid, on_date: today_(), prize: win.name, given_at: null, created_at: now }); writeAll_('lucky_log');
+    SpreadsheetApp.flush(); bump_(['prizes', 'coins', 'lucky_log']);
+    return Object.assign({ data: { prize: win.name, emoji: win.emoji, id: win.id } }, snapshot_(me, ['prizes', 'coins', 'lucky_log']));
+  } finally { lock.releaseLock(); }
+}
+// 학습왕 정산: 그 달 몰입 시간 1·2·3위에 코인 3·2·1 + 콩 1개 (달마다 한 번)
+function kingSettle_(me, a) {
+  var month = a.month, key = 'king_paid_' + month;
+  var lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    _tables = {};
+    var S = load_('app_settings');
+    if (S.rows.some(function (r) { return r.key === key; })) throw new Error('이미 정산했습니다');
+    var top = moliRank_(month).slice(0, 3), now = new Date().toISOString(), C = load_('coins'), B = load_('beans');
+    top.forEach(function (x, i) {
+      var ref = 'king:' + month;
+      C.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), delta: 3 - i, reason: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
+      B.rows.push({ id: Utilities.getUuid(), student_id: x.student_id, on_date: today_(), kind: '학습왕', ref: ref, note: month + ' ' + (i + 1) + '위', by: me.email, created_at: now });
+    });
+    S.rows.push({ key: key, value: { at: now, by: me.email, top: top.map(function (x) { return x.name; }) }, updated_at: now });
+    writeAll_('coins'); writeAll_('beans'); writeAll_('app_settings');
+    SpreadsheetApp.flush(); bump_(['coins', 'beans', 'app_settings']);
+    return Object.assign({ data: top }, snapshot_(me, ['coins', 'beans', 'app_settings']));
+  } finally { lock.releaseLock(); }
+}
+
 /* ============ 매일 자동 실행 ============ */
 // 자동 하원: 토요일 20:00 · 그 외 23:00 지나면 아직 하원 안 한 학생을 그 시각으로 하원 · 지난 상담 편집 표시 정리
 function autoCheckout_() {
@@ -485,7 +583,7 @@ function nightly() {
   var lock = LockService.getScriptLock(); lock.waitLock(25000);
   try {
     _tables = {};
-    var touched = autoCheckout_();
+    var touched = autoCheckout_().concat(monthRoll_());
     var P = load_('consult_presence'), cut = new Date(Date.now() - 864e5).toISOString(), n0 = P.rows.length;
     P.rows = P.rows.filter(function (r) { return !r.seen_at || r.seen_at >= cut; });
     if (P.rows.length !== n0) { writeAll_('consult_presence'); touched.push('consult_presence'); }

@@ -3,12 +3,13 @@
 //    상태: 몰입 중(과목·경과) / 휴식 중 / 학원 ~끝 / 학교 ~끝 / (토) 외출·사유 / 하원 / 미등원 / 대기
 //  오른쪽: 이번 주 순공 TOP 10
 //  빨강·주황·초록 판정은 학생들이 보는 화면이라 표시하지 않음
-import { $, esc } from '../ui.js';
+import { $, $$, esc } from '../ui.js';
 import { sb } from '../sb.js';
 import { DOW, today, mondayOf, isoDow, toMin, toTime, hm } from '../date.js';
 import { settleStale } from '../data/student.js';
 import { satAlert, nowBlock, outInfo, isClosedNow } from '../data/att-rules.js';
 import { loadVacations, isVacation, termOk, todayWithOverrides } from '../data/schedules.js';
+import { moliRank, loadHonorees, hmin } from '../data/rewards.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const kst = () => new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
@@ -47,7 +48,7 @@ export async function openLive() {
       <button type="button" class="bd-x" id="lv-x" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="lv-main">
       <section class="lv-card lv-stu"><h4>실시간 학생 현황</h4><div class="lv-grid" id="lv-grid"><p class="bd-muted">불러오는 중</p></div></section>
-      <section class="lv-card lv-rank"><h4>이번 주 순공 TOP 10</h4><ol id="lv-rank"></ol></section>
+      <section class="lv-card lv-rank"><h4 id="lv-rh">이번 주 순공 TOP 10</h4><ol id="lv-rank"></ol><div class="lv-dots" id="lv-dots"><i class="on"></i><i></i><i></i></div></section>
     </div></div>`;
   document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
@@ -128,9 +129,21 @@ export async function openLive() {
     }
     const top = data.students.map((s) => ({ s, sec: sum.get(s.id) || 0 })).filter((x) => x.sec > 0)
       .sort((a, b) => b.sec - a.sec).slice(0, 10);
-    $('#lv-rank', el).innerHTML = top.length ? top.map(({ s, sec }, i) => `
-      <li class="${i < 3 ? 'top' : ''}"><span class="lv-no">${i + 1}</span><b>${esc(s.name)}</b><small>${esc(s.grade)}</small><span class="lv-sec">${dur(sec)}</span></li>`).join('')
-      : '<li class="bd-muted">기록이 없습니다.</li>';
+    // 오른쪽 카드: 15초마다 순공 TOP 10 → 이번 달 학습왕(몰입 시간) → 월별 우수자
+    const view = Math.floor(Date.now() / 15000) % 3;
+    $$('#lv-dots i', el).forEach((d, i) => d.classList.toggle('on', i === view));
+    const li = (i, name, grade, val) => `<li class="${i < 3 ? 'top' : ''}"><span class="lv-no">${i + 1}</span><b>${esc(name)}</b><small>${esc(grade || '')}</small><span class="lv-sec">${val}</span></li>`;
+    if (view === 1) {
+      $('#lv-rh', el).textContent = `${kst().getMonth() + 1}월 학습왕 · 몰입 시간`;
+      $('#lv-rank', el).innerHTML = (data.king || []).slice(0, 10).map((r, i) => li(i, r.name, r.grade, hmin(r.minutes))).join('') || '<li class="bd-muted">기록이 없습니다.</li>';
+    } else if (view === 2) {
+      $('#lv-rh', el).textContent = '월별 우수자';
+      const ms = [...new Set((data.hon || []).map((h) => h.month))].sort().reverse().slice(0, 4);
+      $('#lv-rank', el).innerHTML = ms.map((m) => `<li class="lv-hon"><span class="lv-no">${Number(m.slice(5))}월</span><b>${(data.hon || []).filter((h) => h.month === m).sort((a, b) => a.rank - b.rank).map((h) => `${['🥇', '🥈', '🥉'][h.rank - 1] || ''}${esc(h.name)}`).join('  ')}</b></li>`).join('') || '<li class="bd-muted">기록이 없습니다.</li>';
+    } else {
+      $('#lv-rh', el).textContent = '이번 주 순공 TOP 10';
+      $('#lv-rank', el).innerHTML = top.length ? top.map(({ s, sec }, i) => li(i, s.name, s.grade, dur(sec))).join('') : '<li class="bd-muted">기록이 없습니다.</li>';
+    }
   }
 
   // 학생 수에 맞춰 카드 크기 결정: 스크롤 없이 전부 보이게 (열을 늘려 가며 카드 높이가 충분한 첫 배치)
@@ -151,11 +164,12 @@ export async function openLive() {
   }
   window.addEventListener('resize', () => { if (alive && data) paint(); });
 
-  let lastMin = -1;
+  let lastMin = -1, lastView = -1;
   function tick() {
     const n = kst(), m = n.getHours() * 60 + n.getMinutes();
     $('#lv-date', el).textContent = `${n.getMonth() + 1}월 ${n.getDate()}일 (${DOW[isoDow(today())]}) ${pad(n.getHours())}:${pad(n.getMinutes())}`;
-    if (m !== lastMin) { lastMin = m; paint(); return; }   // 분이 바뀌면 전체(학원·학교 시간 등) 다시
+    const vw = Math.floor(Date.now() / 15000) % 3;
+    if (m !== lastMin || vw !== lastView) { lastMin = m; lastView = vw; paint(); return; }   // 분이 바뀌면 전체(학원·학교 시간 등) 다시
     // 매초: 몰입 중 경과 시간만
     el.querySelectorAll('.lv-run').forEach((sp) => {
       const a = data?.sessions.find((x) => x.student_id === sp.dataset.sid && !x.ended_at);
@@ -163,7 +177,10 @@ export async function openLive() {
     });
   }
   async function refresh() {
-    try { data = await loadLive(); } catch (e) { $('#lv-grid', el).innerHTML = `<p class="bd-muted">불러오기 실패: ${esc(e.message)}</p>`; return; }
+    try {
+      data = await loadLive();
+      [data.king, data.hon] = await Promise.all([moliRank().catch(() => []), loadHonorees().catch(() => [])]);
+    } catch (e) { $('#lv-grid', el).innerHTML = `<p class="bd-muted">불러오기 실패: ${esc(e.message)}</p>`; return; }
     lastMin = -1; tick();
   }
 

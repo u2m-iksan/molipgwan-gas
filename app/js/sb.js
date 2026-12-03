@@ -235,7 +235,7 @@ async function run(q) {
 /* ---------- sb.rpc(...) ---------- */
 // 서버에서 해야 하는 것 (로그인 확인 · 등원 코드 · 선생님 계정)
 const SERVER_RPC = new Set(['family_code_exists', 'parent_lookup', 'check_in', 'current_checkin_code', 'admin_update_teacher',
-  'admin_delete_teacher', 'admin_create_teacher', 'housekeeping', 'promote_grades']);
+  'admin_delete_teacher', 'admin_create_teacher', 'housekeeping', 'promote_grades', 'spin', 'moli_rank', 'king_settle', 'honor_recalc']);
 async function rpc(name, args = {}) {
   try {
     if (name === 'parent_mode' || name === 'claim_parent' || name === 'purge_old_messages') return { data: true, error: null };

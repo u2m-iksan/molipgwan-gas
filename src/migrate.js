@@ -116,6 +116,35 @@ function migrate() {
       auto: /자동/.test(r.내용 || ''), created_at: now });
   });
 
+  // 콩 · 코인 · 룰렛 · 월별 우수자
+  var beans = [], coins = [], lucky = [], prizes = [], hon = [];
+  mRead_(old, '콩').forEach(function (b) {
+    if (!sidOf[b.학생ID] || String(b.지급) !== 'Y') return;
+    beans.push({ id: mid_('bean', b.콩ID), student_id: sidOf[b.학생ID], on_date: String(b.날짜 || '').slice(0, 10), kind: '이전', ref: null, note: b.종류 || null, by: null, created_at: now });
+  });
+  // 코인: 지금 코인 · 누적 코인이 맞도록 (+누적, -쓴 만큼) 두 줄
+  students.forEach(function (s) {
+    if (s.coin_total > 0) coins.push({ id: mid_('coin+', s.old_id), student_id: s.id, on_date: today_(), delta: s.coin_total, reason: '이전', ref: null, note: '이전 앱 누적', by: null, created_at: now });
+    var used = s.coin_total - s.coin;
+    if (used) coins.push({ id: mid_('coin-', s.old_id), student_id: s.id, on_date: today_(), delta: -used, reason: '이전', ref: null, note: '이전 앱에서 쓴 코인', by: null, created_at: now });
+  });
+  old.getSheets().forEach(function (sh) {
+    if (!/^럭키내역/.test(sh.getName())) return;
+    mRead_(old, sh.getName()).forEach(function (l) {
+      if (!sidOf[l.학생ID] || !l.선물) return;
+      lucky.push({ id: mid_('lucky', l.내역ID + '|' + sh.getName()), student_id: sidOf[l.학생ID], on_date: String(l.날짜 || '').slice(0, 10), prize: l.선물, given_at: now, created_at: now });
+    });
+  });
+  mRead_(old, '룰렛상품').forEach(function (r, i) {
+    if (!r.상품) return;
+    prizes.push({ id: mid_('prize', r.상품), name: String(r.상품), kind: r.종류 || '간식', emoji: r.이모지 || '🎁', weight: Number(r.가중치) || 1, stock: Number(r.잔여) || 0, sort_order: i, created_at: now });
+  });
+  var byName = {}; students.forEach(function (s) { byName[s.name] = s.id; });
+  mRead_(old, '월별우수자').forEach(function (h) {
+    var m = String(h.월 || '').slice(0, 7); if (!m || !h.이름) return;
+    hon.push({ id: mid_('hon', m + '|' + h.순위), month: m, rank: Number(h.순위) || 0, student_id: byName[h.이름] || null, name: h.이름, minutes: Number(h.누적분) || 0, created_at: now });
+  });
+
   // 쓰기 (한 번에)
   var ids = students.map(function (s) { return s.id; });
   var lock = LockService.getScriptLock(); lock.waitLock(30000);
@@ -128,12 +157,19 @@ function migrate() {
     applyOp_(me, { table: 'student_private', mode: 'upsert', keys: ['student_id'], rows: sprivate });
     var S = load_('schedules'); S.rows = S.rows.filter(function (r) { return ids.indexOf(r.student_id) < 0; }).concat(sched);
     applyOp_(me, { table: 'attendance', mode: 'upsert', keys: ['id'], rows: att });
-    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance'];
+    // 콩 · 코인 · 룰렛 기록은 다시 돌려도 겹치지 않게 (같은 id 는 바꿔 씀)
+    applyOp_(me, { table: 'beans', mode: 'upsert', keys: ['id'], rows: beans });
+    applyOp_(me, { table: 'coins', mode: 'upsert', keys: ['id'], rows: coins });
+    applyOp_(me, { table: 'lucky_log', mode: 'upsert', keys: ['id'], rows: lucky });
+    if (!load_('prizes').rows.length) applyOp_(me, { table: 'prizes', mode: 'upsert', keys: ['id'], rows: prizes });
+    applyOp_(me, { table: 'honorees', mode: 'upsert', keys: ['id'], rows: hon });
+    var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance', 'beans', 'coins', 'lucky_log', 'prizes', 'honorees'];
     list.forEach(writeAll_);
     SpreadsheetApp.flush();
     bump_(list);
   } finally { lock.releaseLock(); }
   log.push('학생 ' + students.length + '명 (가족 ' + families.length + ') · 시간표 ' + sched.length + '줄 · 이번 달 출결 ' + att.length + '건');
+  log.push('콩 ' + beans.length + '개 · 코인 기록 ' + coins.length + '줄 · 룰렛 당첨 ' + lucky.length + '건 · 상품 ' + prizes.length + '개 · 월별 우수자 ' + hon.length + '명');
   students.forEach(function (s) {
     log.push(s.name + ' ' + s.grade + ' · ' + (s.school || '학교 없음') + ' · 일정 ' + sched.filter(function (x) { return x.student_id === s.id; }).length +
       ' · ' + (s.coaching ? '코칭' : '코칭 안 함') + ' · 로그인 ' + (fprivate.filter(function (f) { return f.family_id === s.family_id; })[0].login_code || '없음'));
