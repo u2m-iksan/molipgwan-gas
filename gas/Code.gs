@@ -1,4 +1,4 @@
-var SERVER_VER = '12/04 01:01';
+var SERVER_VER = '12/04 01:20';
 /*************************************************************
  * 몰입관 2.0 — Apps Script 서버
  *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
@@ -41,7 +41,9 @@ function doGet(e) {
     '<script>window.MOLIP_VER=' + JSON.stringify({ app: gv.at, server: SERVER_VER }) + ';window.MOLIP_ROLE=' + JSON.stringify(r) + ';window.MOLIP_ROOT=' + JSON.stringify(base) + ';window.MOLIP_GAS=true;' +
     'window.MOLIP_BASE=' + JSON.stringify(url) + ';window.MOLIP_URL=' + JSON.stringify(url + (r ? '?r=' + e.parameter.r : '')) + ';</script>' +
     // 화면이 안 뜨면(파일을 못 받음 · 오류) 15초 뒤 '다시 불러오기'
-    '<script>window.molipFail=function(){var a=document.getElementById("app");if(!a||window.__failShown)return;window.__failShown=1;' +
+    '<script>window.molipFail=function(){var a=document.getElementById("app");if(!a||window.__failShown)return;' +
+    'if(!a.querySelector(".splash")&&a.innerText.replace(/\\s/g,"").length>2)return;' +   // 이미 화면이 있으면 그대로
+    'window.__failShown=1;' +
     'a.innerHTML=\'<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Pretendard,sans-serif;color:#4E5968"><b style="font-size:17px">화면을 불러오지 못했어요</b><button id="rl" style="height:48px;padding:0 28px;border:0;border-radius:14px;background:#3182F6;color:#fff;font-size:16px;font-weight:700">다시 불러오기</button></div>\';' +
     'document.getElementById("rl").onclick=function(){window.open(window.MOLIP_URL,"_top");};};' +
     'setTimeout(function(){if(!window.__booted)window.molipFail();},15000);</script>' +
@@ -66,6 +68,16 @@ function ghVer_() {
       v = { sha: j.sha, at: Utilities.formatDate(new Date(j.commit.committer.date), TZ, 'MM/dd HH:mm') };
     }
   } catch (e) { /* GitHub 연결 실패 */ }
+  if (!v) {
+    // API 가 막혔을 때(구글 서버 IP 공유로 시간당 60회 제한에 자주 걸림): 커밋 피드(atom)에서 최신 커밋
+    try {
+      var a = UrlFetchApp.fetch('https://github.com/' + GH + '/commits/main.atom', { muteHttpExceptions: true });
+      if (a.getResponseCode() === 200) {
+        var x = a.getContentText(), m = /Commit\/([0-9a-f]{40})/.exec(x), u = /<entry>[\s\S]*?<updated>([^<]+)<\/updated>/.exec(x);
+        if (m) v = { sha: m[1], at: u ? Utilities.formatDate(new Date(u[1]), TZ, 'MM/dd HH:mm') : '' };
+      }
+    } catch (e) { /* 피드도 실패 */ }
+  }
   var P = PropertiesService.getScriptProperties();
   if (!v) { try { v = JSON.parse(P.getProperty('last_ver')); } catch (e) { v = null; } v = v || { sha: P.getProperty('last_sha') || 'main', at: '' }; }
   else P.setProperty('last_ver', JSON.stringify(v));
