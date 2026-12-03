@@ -9,7 +9,7 @@ import {
 
 const MED = ['🥇', '🥈', '🥉'];
 const md = (d) => short(d).replace(/\(.\)/, '');
-const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점' };
+const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점', 차감: '코인 차감' };
 const GR = ['중1', '중2', '중3', '고1', '고2', '고3'];
 const gi = (g) => { const k = GR.indexOf(g); return k < 0 ? 9 : k; };
 
@@ -43,7 +43,7 @@ export async function renderRewards(body, { me } = {}) {
   function drawStudents() {
     const box = $('#rw-st');
     const rows = st.students.map((s) => ({ s, w: walletOf(s.id, st.w) }));
-    box.innerHTML = `<div class="set-h"><h3>학생 코인</h3><span>이름을 누르면 코인 주기 · 상점 · 룰렛</span></div>
+    box.innerHTML = `<div class="set-h"><h3>학생 코인</h3><span>이름을 누르면 코인 주기 · 차감 · 룰렛</span></div>
       <div class="rw-list">${rows.map(({ s, w }) => `<button type="button" class="rw-row" data-sid="${esc(s.id)}">
         <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ' · 휴원' : ''}</small></span>
         <span class="rw-v"><small>코인</small><b>${w.coin}</b></span><em>›</em></button>`).join('') || '<div class="empty">학생이 없습니다</div>'}</div>`;
@@ -62,10 +62,9 @@ export async function renderRewards(body, { me } = {}) {
         <div class="mr-wal rw-wal two"><div><span>지금 코인</span><b>${w.coin}</b></div><div><span>지금까지 받은 코인</span><b>${w.total}</b></div></div>
         <div class="rw-acts">
           <button type="button" class="rw-a" data-bean><b>코인 주기</b><small>코인 +1</small></button>
-          <button type="button" class="rw-a" data-shop${w.coin < 1 ? ' disabled' : ''}><b>상점 사용</b><small>코인 <span class="rw-cost">${st.cost}</span>개 빼기</small></button>
+          <button type="button" class="rw-a" data-shop${w.coin < 1 ? ' disabled' : ''}><b>코인 차감</b><small>몇 개 뺄지 골라요</small></button>
           <button type="button" class="rw-a spin" data-spin${w.coin < SPIN_COST ? ' disabled' : ''}><b>룰렛</b><small>코인 ${SPIN_COST}개</small></button>
         </div>
-        <div class="rw-shopc">상점 한 번에 <span class="rw-seg">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-cost="${n}" class="${n === st.cost ? 'on' : ''}">${n}</button>`).join('')}</span> 개</div>
         <h4 class="rw-h4">코인 기록</h4>
         <ul class="rw-log">${coins.slice(0, 12).map((c) => `<li data-c="${esc(c.id)}"><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ' · ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em>
           ${c.reason !== '이전' && c.reason !== '룰렛' ? `<button type="button" class="icon-btn sm" data-rm aria-label="기록 지우기" title="잘못된 기록 지우기">${X}</button>` : ''}</li>`).join('') || '<li class="rw-none">없음</li>'}${coins.length > 12 ? `<li class="rw-none">그 전 ${coins.length - 12}건</li>` : ''}</ul>
@@ -76,22 +75,29 @@ export async function renderRewards(body, { me } = {}) {
       try { await giveCoin(s.id, { kind: '선생님', by: me?.email }); toast(`${s.name} 코인 +1`); reopen(); }
       catch (ex) { toast('실패: ' + ex.message, 'bad'); }
     });
-    $('[data-shop]', m).addEventListener('click', async (e) => {
-      const b = e.currentTarget;
-      if (walletOf(s.id, st.w).coin < st.cost) return toast('코인이 부족합니다', 'bad');
-      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.querySelector('small').textContent = '한 번 더 누르면 빠져요'; return; }
-      b.disabled = true;
-      try { await addCoins(s.id, -st.cost, '상점', null, me?.email); toast(`${s.name} 코인 ${st.cost}개 사용`); reopen(); }
-      catch (ex) { toast('실패: ' + ex.message, 'bad'); b.disabled = false; }
+    // 코인 차감: 몇 개 → [빼기]
+    $('[data-shop]', m).addEventListener('click', () => {
+      const have = walletOf(s.id, st.w).coin;
+      let n = Math.min(1, have);
+      const d = sheet(`<div class="modal modal-s cd" role="dialog" aria-label="코인 차감">
+        <div class="drawer-head"><h3>${esc(s.name)} 코인 차감</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+        <div class="drawer-body"><p class="cd-have">지금 코인 <b>${have}</b>개</p>
+          <div class="cd-grid">${[1, 2, 3, 4, 5, 10].map((v) => `<button type="button" data-n="${v}"${v > have ? ' disabled' : ''} class="${v === n ? 'on' : ''}">${v}개</button>`).join('')}</div>
+          <button type="button" class="btn btn-primary btn-block cd-go" id="cd-go">코인 ${n}개 빼기</button></div></div>`, 'center');
+      $('.cd-grid', d).addEventListener('click', (e) => {
+        const b = e.target.closest('[data-n]'); if (!b || b.disabled) return;
+        n = Number(b.dataset.n);
+        $$('.cd-grid button', d).forEach((x) => x.classList.toggle('on', x === b));
+        $('#cd-go', d).textContent = `코인 ${n}개 빼기`;
+      });
+      $('#cd-go', d).addEventListener('click', async (e) => {
+        if (!n) return;
+        e.currentTarget.disabled = true;
+        try { await addCoins(s.id, -n, '차감', null, me?.email); d.close(); toast(`${s.name} 코인 ${n}개 뺐어요`); reopen(); }
+        catch (ex) { toast('실패: ' + ex.message, 'bad'); e.currentTarget.disabled = false; }
+      });
     });
     $('[data-spin]', m).addEventListener('click', () => { m.close(); openSpin(s); });
-    $('.rw-shopc', m).addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-cost]'); if (!b) return;
-      st.cost = Number(b.dataset.cost);
-      $$('.rw-shopc [data-cost]', m).forEach((x) => x.classList.toggle('on', x === b));
-      $('.rw-cost', m).textContent = st.cost;
-      try { await setShopCost(st.cost); } catch (ex) { toast('저장 실패: ' + ex.message, 'bad'); }
-    });
     $$('[data-rm]', m).forEach((btn) => btn.addEventListener('click', async () => {
       if (!btn.classList.contains('arm')) { btn.classList.add('arm'); btn.title = '한 번 더 누르면 빠짐'; return; }
       const row = coins.find((x) => x.id === btn.closest('[data-c]').dataset.c);

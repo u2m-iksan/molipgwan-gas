@@ -1,8 +1,8 @@
-// 보고서 전송 (3단계 · 선택): 공개 → 안내 문자 복사 → 전송 완료 표시
+// 보고서 보내기 (카카오톡 채널): ① 보고서 이미지 저장 → ② 채널로 보내고 [보냈어요]
 //  상담 화면 3단계와 학부모 안내 탭(보고서 칸)에서 같이 씀
-import { kickPush } from '../push.js';
-import { $, esc, toast, flashDone, celebrate } from '../ui.js';
-import { saveReport, noticeText } from '../data/coaching.js';
+import { saveReportImage } from './report-image.js';
+import { $, celebrate } from '../ui.js';
+import { saveReport } from '../data/coaching.js';
 
 const kst = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString();
 const stamp = (iso) => kst(iso).slice(5, 16).replace('-', '/').replace('T', ' ');
@@ -23,41 +23,31 @@ export function mountSend(el, { report, student, getReport, beforePublish, onCha
   const r = report;
   function draw() {
     const s = sendState(r);
-    const steps = [
-      ['pub', '공개', r.published_at ? stamp(r.published_at) : ''],
-      ['copy', '안내 문자 보내기', ''],
-      ['sent', '전송 완료 표시', r.sent_at ? stamp(r.sent_at) : ''],
-    ];
-    const doneN = s === 'sent' ? 3 : s === 'pub' ? 1 : 0;
+    const saved = !!r.published_at;
     el.innerHTML = `
       <div class="sd${compact ? ' compact' : ''}">
-        <ol class="sd-flow">${steps.map(([k, label, at], i) => `<li class="${i < doneN ? 'done' : i === doneN ? 'cur' : ''}"><i>${i < doneN ? '✓' : i + 1}</i><span>${label}${at ? `<small>${at}</small>` : ''}</span></li>`).join('')}</ol>
-        <div class="sd-msg"><div class="sd-msg-h"><span>학부모 안내 문자</span><button type="button" class="link-s" id="sd-copy">복사</button></div>
-          <p>${esc(noticeText(student, r))}</p></div>
-        ${r.published_at ? `<p class="sd-read">${r.read_at ? `<b class="ok">학부모 읽음</b> · ${stamp(r.read_at)}` : '<b>학부모 아직 안 읽음</b>'}</p>` : ''}
+        <ol class="sd-flow"><li class="${saved ? 'done' : 'cur'}"><i>${saved ? '✓' : 1}</i><span>보고서 이미지 저장${saved ? `<small>${stamp(r.published_at)}</small>` : ''}</span></li>
+          <li class="${s === 'sent' ? 'done' : saved ? 'cur' : ''}"><i>${s === 'sent' ? '✓' : 2}</i><span>카톡 채널로 보내기${r.sent_at ? `<small>${stamp(r.sent_at)}</small>` : ''}</span></li></ol>
         <p class="err" id="sd-err" role="alert"></p>
         <div class="sd-acts">
-          ${s === 'draft' ? '<button type="button" class="btn btn-primary btn-sm" id="sd-pub">공개하기</button>'
-            : s === 'pub' ? '<button type="button" class="btn btn-primary btn-sm" id="sd-copy2">안내 문자 복사</button><button type="button" class="btn btn-gray btn-sm" id="sd-sent">전송 완료로 표시</button>'
-              : '<button type="button" class="btn btn-gray btn-sm" id="sd-copy2">안내 문자 다시 복사</button>'}
+          <button type="button" class="btn ${s === 'sent' ? 'btn-gray' : 'btn-primary'} btn-sm" id="sd-img">${saved ? '이미지 다시 저장' : '보고서 이미지 저장'}</button>
+          ${saved && s !== 'sent' ? '<button type="button" class="btn btn-gray btn-sm" id="sd-sent">보냈어요</button>' : ''}
         </div>
-        ${s !== 'sent' ? '<p class="sd-hint">① 공개하면 학부모 앱에 보고서가 열립니다. ② 안내 문자를 복사해 카톡·문자로 보내고 ③ 전송 완료로 표시하세요.</p>' : ''}
+        ${s !== 'sent' ? '<p class="sd-hint">이미지를 저장해서 카카오톡 채널로 보낸 뒤 [보냈어요]를 누르세요.</p>' : ''}
       </div>`;
-    const doCopy = async (b) => { if (await copyText(noticeText(student, r))) { flashDone(b); toast('안내 문자를 복사했습니다'); } else toast('복사 실패'); };
-    $('#sd-copy', el).addEventListener('click', (e) => doCopy(e.currentTarget));
-    $('#sd-copy2', el)?.addEventListener('click', (e) => doCopy(e.currentTarget));
-    $('#sd-pub', el)?.addEventListener('click', async (e) => {
+    $('#sd-img', el).addEventListener('click', async (e) => {
       const btn = e.currentTarget, err = $('#sd-err', el); err.textContent = '';
       const cur = getReport ? getReport() : r;
       if (!cur.summary && !(cur.subject_feedback || []).length && !cur.is_absent) return (err.textContent = '2단계에서 피드백이나 총평을 먼저 작성하세요.');
       btn.disabled = true;
       try {
-        const patch = { ...(beforePublish ? beforePublish() : {}), published_at: new Date().toISOString() };
-        Object.assign(r, await saveReport(r.coaching_id, patch));
-        kickPush();   // 학부모에게 '보고서 올라왔어요' 알림
-        celebrate('', '', 950);
+        if (!r.published_at) {
+          const patch = { ...(beforePublish ? beforePublish() : {}), published_at: new Date().toISOString() };
+          Object.assign(r, await saveReport(r.coaching_id, patch));
+        }
+        await saveReportImage({ ...r, ...cur, published_at: r.published_at }, student);
         draw(); onChange?.(r);
-      } catch (x) { err.textContent = '공개 실패: ' + x.message; btn.disabled = false; }
+      } catch (x) { err.textContent = '이미지 만들기 실패: ' + x.message; btn.disabled = false; }
     });
     $('#sd-sent', el)?.addEventListener('click', async (e) => {
       const btn = e.currentTarget; btn.disabled = true;

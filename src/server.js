@@ -39,11 +39,16 @@ function doGet(e) {
     '<link rel="stylesheet" href="' + base + 'css/polish.css">' +
     '<script>window.MOLIP_VER=' + JSON.stringify({ app: gv.at, server: SERVER_VER }) + ';window.MOLIP_ROLE=' + JSON.stringify(r) + ';window.MOLIP_ROOT=' + JSON.stringify(base) + ';window.MOLIP_GAS=true;' +
     'window.MOLIP_BASE=' + JSON.stringify(url) + ';window.MOLIP_URL=' + JSON.stringify(url + (r ? '?r=' + e.parameter.r : '')) + ';</script>' +
-    '<script type="module" src="' + base + 'js/app.js"></script>' +
+    // 화면이 안 뜨면(파일을 못 받음 · 오류) 15초 뒤 '다시 불러오기'
+    '<script>window.molipFail=function(){var a=document.getElementById("app");if(!a||window.__failShown)return;window.__failShown=1;' +
+    'a.innerHTML=\'<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:Pretendard,sans-serif;color:#4E5968"><b style="font-size:17px">화면을 불러오지 못했어요</b><button id="rl" style="height:48px;padding:0 28px;border:0;border-radius:14px;background:#3182F6;color:#fff;font-size:16px;font-weight:700">다시 불러오기</button></div>\';' +
+    'document.getElementById("rl").onclick=function(){window.open(window.MOLIP_URL,"_top");};};' +
+    'setTimeout(function(){if(!window.__booted)window.molipFail();},15000);</script>' +
+    '<script type="module" src="' + base + 'js/app.js" onerror="window.molipFail()"></script>' +
     '</head><body><div id="app"><div class="splash">불러오는 중…</div></div></body></html>';
   return HtmlService.createHtmlOutput(html)
-    .setTitle(r === 'teacher' ? '몰입관 선생님' : r === 'parent' ? '몰입관 학부모' : 'U2M 몰입관')
-    .setFaviconUrl(base + 'icons/' + (r === 'teacher' ? 't' : r === 'parent' ? 'p' : 's') + '-fav.png')
+    .setTitle('U2M 학습관리')
+    .setFaviconUrl(base + 'icons/u-fav.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

@@ -5,15 +5,15 @@ import { loadWallet, walletOf, moliRank, loadHonorees, loadLucky, monthOf, hmin 
 
 const MED = ['🥇', '🥈', '🥉'];
 const md = (d) => short(d).replace(/\(.\)/, '');
-const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점' };
+const KIND = { 등원: '제시간 등원', 상담: '상담 이행도 90%+', 학습왕: '학습왕', 이전: '이전 앱', 선생님: '선생님', 룰렛: '룰렛', 상점: '상점', 차감: '코인 차감' };
 
 export async function openMyRewards(student, { onLogout } = {}) {
-  const m = sheet(`<div class="modal modal-m mr" role="dialog" aria-label="내 정보">
-    <div class="drawer-head"><h3>${esc(student.name)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+  const m = sheet(`<div class="modal modal-m mr" role="dialog" aria-label="내 코인">
+    <div class="drawer-head"><h3>내 코인</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
     <div class="drawer-body" id="mr-b"><div class="empty">불러오는 중</div></div>
-    <div class="mr-foot"><button type="button" class="btn btn-gray" id="mr-out">로그아웃</button></div>
+    ${onLogout ? '<div class="mr-foot"><button type="button" class="btn btn-gray" id="mr-out">로그아웃</button></div>' : ''}
   </div>`, 'center');
-  $('#mr-out', m).addEventListener('click', () => {
+  $('#mr-out', m)?.addEventListener('click', () => {
     const b = $('#mr-out', m);
     if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '한 번 더 누르면 로그아웃'; setTimeout(() => { b.classList.remove('arm'); b.textContent = '로그아웃'; }, 3000); return; }
     m.close(); onLogout?.();

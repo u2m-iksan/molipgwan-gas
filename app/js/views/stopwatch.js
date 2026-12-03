@@ -18,7 +18,7 @@ export async function openStopwatch(student, { items = [], pick = null, onChange
   try { await el.requestFullscreen?.(); } catch {}
 
   let s = null, doneSec = 0, byKey = new Map(), busy = false, timer = null;
-  const opts = items.filter((i) => !i.academy);
+  const opts = items;   // 학원 숙제도 고를 수 있음
   // 고른 것: { key, item?, subject, memo }
   let sel = pick ? { key: pick.id, item: pick, subject: pick.subject } : opts[0] ? { key: opts[0].id, item: opts[0], subject: opts[0].subject } : { key: '기타', subject: '수학', memo: '' };
   try {

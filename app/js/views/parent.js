@@ -5,11 +5,8 @@ import { mount, $, $$, esc, BRAND } from '../ui.js';
 import { sb } from '../sb.js';
 import { short, today, mondayOf, DOW, hm, isoDow } from '../date.js';
 import { openReportViewer } from './report-viewer.js';
-import { segBar } from './progress-bar.js';
-import { academyStat } from '../data/academy.js';
 import { loadOpenPlan } from '../data/student.js';
 import { getKakao } from '../data/chat.js';
-import { openHistory } from './history.js';
 import { mountPushCard } from './push-card.js';
 import { PREVIEW } from '../app-role.js';
 import { weekGrid } from '../teacher/schedule-editor.js';
@@ -89,16 +86,13 @@ export async function renderParentHome({ students, onLogout }) {
     root.innerHTML = `
       <section class="pa-kids2">${students.map(statusHtml).join('')}</section>
       <div id="pa-push"></div>
-      ${nc ? '' : '<section class="card pa-report" id="pa-report"></section>'}
       ${st.kakao ? `<a class="pa-kakao" href="${esc(st.kakao)}" target="_blank" rel="noopener">${KAKAO}<div><b>학습 문의</b><span>카카오톡 채널로 연결돼요</span></div><em>›</em></a>` : ''}
-      ${nc ? '' : `<section class="card pa-plan" id="pa-plan"><div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span id="pa-plan-p"></span></div><div class="pa-empty">불러오는 중</div></section>
-      <button type="button" class="pa-histbar" id="pa-hist"><span>지난 계획 기록</span><small>최근 8주 이행도</small><em aria-hidden="true">›</em></button>`}
+      ${nc ? '' : `<section class="card pa-plan" id="pa-plan"><div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span id="pa-plan-p"></span></div><div class="pa-empty">불러오는 중</div></section>`}
       <section class="card pa-tt"><div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 시간표</h3><span>${md(mondayOf(today()))} 주</span></div>
         <div class="pa-coach" id="pa-coach" hidden></div>
         <div id="pa-grid"><div class="pa-empty">불러오는 중</div></div></section>`;
-    $('#pa-hist')?.addEventListener('click', () => openHistory(kid()));
     if (!PREVIEW.on) mountPushCard($('#pa-push'), 'parent');
-    if (!nc) { drawReport(); drawPlan(); }
+    if (!nc) drawPlan();
     $$('.pa-kid', root).forEach((b) => b.addEventListener('click', () => { st.cur = Number(b.dataset.k); drawHome(); }));
     try {
       const rows = await loadSched(kid());
@@ -122,18 +116,12 @@ export async function renderParentHome({ students, onLogout }) {
       const [{ plan, items, progress }, rows] = await Promise.all([loadOpenPlan(k.id), loadSched(k)]);
       if (!$('#pa-plan') || kid() !== k) return;
       if (!plan || !items.length) { box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3></div><p class="pa-none">진행 중인 계획이 없습니다.</p>`; return; }
-      const its = items.map((i) => {
-        const h = progress.get(i.id) || [];
-        if (i.academy) { const a = academyStat(i, plan, rows, h); return { i, h, a, pct: a.rate }; }
-        return { i, h, pct: h.length ? h[h.length - 1].pct : 0 };
-      });
-      const vals = its.map((x) => x.pct).filter((v) => v != null);
-      const avg = vals.length ? Math.round(vals.reduce((a, v) => a + v, 0) / vals.length) : null;
-      box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span>${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}${avg != null ? ` · 평균 <b class="cu">${avg}%</b>` : ''}</span></div>
-        <ul class="pa-its">${its.map((x) => `<li>
-          <span class="pa-sub">${esc(x.i.subject)}${x.i.subject_detail ? `<small>${esc(x.i.subject_detail)}</small>` : ''}</span>
-          <div class="pa-it-t"><p>${esc(x.i.title)}${x.i.academy && x.i.title.trim() !== '학원 숙제' ? '<em>학원 숙제</em>' : ''}</p>${x.i.academy ? '' : segBar(x.h, { legend: false })}</div>
-          <b>${x.i.academy ? (x.a.total ? `${x.a.done}/${x.a.total}회` : '-') : `${x.pct}%`}</b></li>`).join('')}</ul>`;
+      // 계획 목록만 (학생이 적은 진행률은 보이지 않음)
+      void progress; void rows;
+      box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span>${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}</span></div>
+        <ul class="pa-its pa-its-l">${items.map((i) => `<li>
+          <span class="pa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
+          <div class="pa-it-t"><p>${esc(i.title)}${i.academy && i.title.trim() !== '학원 숙제' ? '<em>학원 숙제</em>' : ''}</p>${i.detail ? `<small class="pa-det">${esc(i.detail)}</small>` : ''}</div></li>`).join('')}</ul>`;
     } catch (e) { box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3></div><p class="pa-none">불러오기 실패: ${esc(e.message)}</p>`; }
   }
 
@@ -160,19 +148,15 @@ export async function renderParentHome({ students, onLogout }) {
     $('#pa-old', box)?.addEventListener('change', (e) => { cur = list[Number(e.target.value)]; show(cur); });
   }
 
-  await Promise.all([loadLive(), loadReports(), getKakao().then((u) => { st.kakao = u || ''; }).catch(() => {})]);
-  const firstNew = students.findIndex((x) => (st.reps.get(x.id) || [])[0] && !(st.reps.get(x.id) || [])[0].read_at);
-  if (firstNew > 0) st.cur = firstNew;
+  await Promise.all([loadLive(), getKakao().then((u) => { st.kakao = u || ''; }).catch(() => {})]);
   drawHome();
   // 상태는 1분마다 새로 (메인에 있을 때만 다시 그림)
   const t = setInterval(async () => {
     if (root._view !== token || !document.body.contains(root)) return clearInterval(t);
-    const had = (st.reps.get(kid().id) || [])[0]?.id;
-    await Promise.all([loadLive(), loadReports()]);
+    await loadLive();
     if (st.view === 'home') {
       $$('.pa-kid', root).forEach((b) => { b.outerHTML = statusHtml(students[Number(b.dataset.k)]); });
       $$('.pa-kid', root).forEach((b) => b.addEventListener('click', () => { st.cur = Number(b.dataset.k); drawHome(); }));
-      if ((st.reps.get(kid().id) || [])[0]?.id !== had) drawReport();
     }
   }, 60000);
 }

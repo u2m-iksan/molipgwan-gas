@@ -58,6 +58,7 @@ async function route() {
   let me;
   try { me = await whoAmI(); }
   catch {
+    if (window.molipFail) { window.__failShown = 0; return window.molipFail(); }
     document.getElementById('app').innerHTML =
       '<div class="splash">연결 오류가 발생했습니다. 새로고침하세요.</div>';
     return;
@@ -137,5 +138,12 @@ const topHash = () => new Promise((res) => {
   try { window.google.script.url.getLocation((l) => { if (l && l.hash && !location.hash) history.replaceState(null, '', '#' + l.hash); res(); }); setTimeout(res, 1500); }
   catch { res(); }
 });
-if (GAS) topHash().then(route);              // 알림이 없어서 앱 안 브라우저(카톡 등)도 그대로 씀
+// 하얀 화면 막기: 첫 화면이 그려지면 표시 · 오류가 나서 화면이 비면 '다시 불러오기'
+const blank = () => { const a = document.getElementById('app'); return !a || (!a.children.length || !a.innerText.trim()) && !document.querySelector('.sheet, .modal, .drawer, .kiosk, .lv, .bd'); };
+const guard = (why) => { if (blank()) (window.molipFail || (() => { document.getElementById('app').innerHTML = '<div class="splash">화면을 불러오지 못했어요. 새로고침하세요.</div>'; }))(why); };
+addEventListener('error', () => setTimeout(() => guard('error'), 300));
+addEventListener('unhandledrejection', () => setTimeout(() => guard('promise'), 300));
+setInterval(() => { if (window.__booted) guard('watch'); }, 5000);
+const boot = (p) => p.then(() => { window.__booted = 1; }, (e) => { window.__booted = 1; console.error(e); guard('route'); });
+if (GAS) topHash().then(() => boot(route()));              // 알림이 없어서 앱 안 브라우저(카톡 등)도 그대로 씀
 else if (!inAppGate()) route();   // 카톡 등 앱 안 브라우저면 크롬 · 사파리로 열게

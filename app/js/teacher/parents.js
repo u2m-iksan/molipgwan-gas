@@ -1,6 +1,6 @@
 // 학부모 안내 (시트 버전: 채팅 없음) — 2단
 //  ① 학생: 주간 보고 현황(누르면 거르기) + 학생 목록(보고 상태)
-//  ② 이번 주 보고서: 공개(학부모 앱에 자동으로 뜸) → 카톡 안내 문자 복사 → 전송 완료 표시 · 미리보기
+//  ② 이번 주 보고서: 이미지 저장 → 카톡 채널로 보내고 [보냈어요] · 미리보기
 import { $, $$, esc, sheet, X } from '../ui.js';
 import { today, mondayOf, addDays, short, DOW, hm, slotOver } from '../date.js';
 import { loadWeekReports } from '../data/coaching.js';
@@ -17,15 +17,15 @@ const CHEV_L = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 
 const CHEV_R = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 const EXPAND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>';
 const STATE = {
-  // draft = 보고서를 아직 학부모 앱에 안 보냄 · pub = 보고서는 보냈는데 안내 문자(카톡)는 아직
-  wait: ['상담 전', 'pill-gray'], miss: ['보강 필요', 'pill-red'], draft: ['보고서 미전송', 'pill-orange'],
-  pub: ['안내 미전송', 'pill-red'], sent: ['전송 완료', 'pill-green'], none: ['', ''],
+  // draft = 보고서 이미지 아직 안 만듦 · pub = 이미지는 저장했는데 카톡 채널로 보냈다고 표시 안 함
+  wait: ['상담 전', 'pill-gray'], miss: ['보강 필요', 'pill-red'], draft: ['보고서 저장 전', 'pill-orange'],
+  pub: ['카톡 전송 전', 'pill-red'], sent: ['전송 완료', 'pill-green'], none: ['', ''],
 };
 const ORDER = { miss: 0, draft: 1, pub: 2, wait: 3, sent: 4, none: 5 };
 const TILES = [
   ['done', '상담 완료', (x) => !!x.c, ''],
-  ['draft', '보고서 미전송', (x) => x.state === 'draft', 'hot-o'],
-  ['pub', '안내 미전송', (x) => x.state === 'pub', 'hot-r'],
+  ['draft', '보고서 저장 전', (x) => x.state === 'draft', 'hot-o'],
+  ['pub', '카톡 전송 전', (x) => x.state === 'pub', 'hot-r'],
   ['sent', '전송 완료', (x) => x.state === 'sent', ''],
 ];
 
@@ -34,7 +34,7 @@ export async function renderParents(body) {
   const st = { mon: thisMon, students: [], week: null, rows: [], cur: null, q: '', f: null };
   const token = {}; body._view = token;
   body.innerHTML = `
-    <div class="t-head"><h2>학부모 안내</h2><span class="count">보고서를 공개하면 학부모 화면에 바로 떠요</span></div>
+    <div class="t-head"><h2>학부모 안내</h2><span class="count">보고서 이미지를 저장해서 카카오톡 채널로 보내요</span></div>
     <div class="pg3 pg2">
       <aside class="card pg-col pg-list">
         <div class="wk-nav pg-wk"><button type="button" class="icon-btn sm" id="pg-prev" aria-label="이전 주">${CHEV_L}</button>
@@ -128,7 +128,6 @@ export async function renderParents(body) {
       main = `<dl class="pg-meta">
           <div><dt>상담일</dt><dd>${md(x.on)}(${dow(x.on)}) · ${esc(x.c.kind || '')}</dd></div>
           <div><dt>평균 이행도</dt><dd>${avg != null ? `<b class="${avg >= 90 ? 'g' : avg < 50 ? 'r' : ''}">${avg}%</b>` : '-'}</dd></div>
-          <div><dt>학부모</dt><dd>${x.r.published_at ? (x.r.read_at ? `<span class="rp-read">읽음 <small>${stamp(x.r.read_at)}</small></span>` : '<span class="rp-unread">안 읽음</span>') : '<span class="sub">공개 전</span>'}</dd></div>
           ${badges.length ? `<div><dt>배지</dt><dd>${badges.map((b) => `<span class="rp-bd">${esc(b)}</span>`).join('')}</dd></div>` : ''}
         </dl>
         <div class="pg-send" id="pg-send"></div>

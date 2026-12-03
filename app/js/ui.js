@@ -24,7 +24,9 @@ export function mount(html) {
   }
   app.innerHTML = html;
   window.scrollTo(0, 0);
-  app.firstElementChild?.classList.add('enter');
+  const nw = app.firstElementChild;
+  nw?.classList.add('enter');
+  setTimeout(() => nw?.classList.remove('enter'), 900);   // 애니메이션이 멈춰도(백그라운드 등) 화면이 투명하게 남지 않게
   return app;
 }
 

@@ -16,7 +16,7 @@ const CAT_PILL = { 학교: 'pill-gray', 학원: 'pill-blue', 기타: 'pill-orang
 const DAY_START = 8 * 60, DAY_END = 23 * 60, HOUR_PX = 40;
 
 // student: 학생 화면용 — 학원 일정만 추가·변경·삭제, 바꿀 때마다 선생님 확인 목록(schedule_requests)에 기록
-export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null } = {}) {
+export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null, adding = false } = {}) {
   const keepScroll = $('.drawer-body', root)?.scrollTop || 0;   // 다시 그릴 때 스크롤 위치 유지
   if (!root.firstElementChild) root.innerHTML = '<div class="drawer-body"><div class="empty">불러오는 중</div></div>';
   let rows, cfg = null, allSlots = new Map(), vac = [];
@@ -62,7 +62,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
 
   root.innerHTML = `
     <div class="drawer-body">
-      <section class="wk">
+      <section class="wk"${student ? ' hidden' : ''}>
         <div class="wk-head">
           <h4>주간 시간표</h4>
           <div class="wk-nav2">
@@ -134,28 +134,40 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
         </div>
 
-        <div class="sched-add">
-          <h4>${editing ? `${editing.category} 일정 변경` : student ? '학원 일정 추가' : '일정 추가'}</h4>
+        ${!editing && !adding ? `<div class="sched-add se-start">
+          <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 · 바뀐 시간</span></button>
+          <p class="sub-s">시간이 바뀐 학원은 왼쪽 목록에서 연필을, 그만 다니면 휴지통을 누르세요.${student ? ' 바꾸면 바로 반영되고 선생님께 알림이 가요.' : ''}</p>
+        </div>` : ''}
+        <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
+          <div class="st-h"><h4>${editing ? `${esc(editing.title)} 변경` : student ? '학원 일정 추가' : '일정 추가'}</h4><span class="st-n" id="st-n">1 / 3</span></div>
+          <div class="st-dots" id="st-dots"><i class="on"></i><i></i><i></i></div>
+          <div data-step="1">
           ${student ? '' : `<div class="field"><span class="lbl">구분</span><div class="seg seg-wide" id="a-cat">${CATS.map((c) => `<button type="button" data-v="${c}">${c}</button>`).join('')}</div></div>`}
           <div class="field"><label for="a-title">이름</label><div class="input"><input id="a-title" placeholder="예: 수학학원" autocomplete="off" value="${esc(editing?.title || '')}"></div></div>
           <div class="field" id="a-subw"><span class="lbl">과목 <span class="opt">학원 숙제 이행률에 사용 · 세부 과목은 선택</span></span>
             <div class="chips" id="a-sub">${[...SUBJECTS.filter((x) => x !== '기타'), '기타'].map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div>
             <div class="chips sub-det" id="a-det" hidden></div></div>
-          <div class="field"><span class="lbl">요일 <span class="opt">복수 선택</span></span>
+          </div>
+          <div data-step="2" hidden>
+          <div class="field"><span class="lbl">요일 <span class="opt">여러 개 골라도 돼요</span></span>
             <div class="chips days" id="a-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" class="chip-t" data-v="${d}">${DOW[d]}</button>`).join('')}</div></div>
           <div class="field"><span class="lbl">시간<button type="button" class="link-s t-mode" id="a-same" hidden></button></span>
             <div id="a-times"></div></div>
-          <div class="field"><span class="lbl">기간</span>
+          </div>
+          <div data-step="3" hidden>
+          <div class="field"><span class="lbl">언제까지</span>
             <div class="seg seg-wide" id="a-period"><button type="button" data-v="always">계속</button><button type="button" data-v="week">이번 주만</button><button type="button" data-v="range">기간 지정</button></div></div>
           <div class="row2" id="a-range" hidden>
             <div class="field"><label for="a-from">시작일</label><div class="input"><input id="a-from" type="date" value="${t}"></div></div>
             <div class="field"><label for="a-to">종료일</label><div class="input"><input id="a-to" type="date" value="${addDays(addMonths(t, 1), -1)}"></div></div>
           </div>
-          <div class="field"><span class="lbl">적용 <span class="opt">학사일정의 방학 기준</span></span>
+          <div class="field"><span class="lbl">학기 · 방학 <span class="opt">잘 모르면 '항상'</span></span>
             <div class="seg seg-wide" id="a-term"><button type="button" data-v="">항상</button><button type="button" data-v="학기">학기 중</button><button type="button" data-v="방학">방학 중</button></div></div>
+          </div>
           <p class="err" id="a-err" role="alert"></p>
-          <div class="sched-btns">${editing ? '<button type="button" class="btn btn-gray btn-sm" id="a-cancel">취소</button>' : ''}
-          <button type="button" class="btn btn-primary btn-sm" id="a-go">${editing ? '변경' : '추가'}</button></div>
+          <div class="sched-btns"><button type="button" class="btn btn-gray" id="a-back">취소</button>
+          <button type="button" class="btn btn-primary" id="a-next">다음</button>
+          <button type="button" class="btn btn-primary" id="a-go" hidden>${editing ? '변경' : '추가'}</button></div>
         </div>
       </div>
     </div>`;
@@ -164,7 +176,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   $('#wkPrev', root).addEventListener('click', () => again({ week: addDays(mon, -7) }));
   $('#wkNext', root).addEventListener('click', () => again({ week: addDays(mon, 7) }));
   // 시간표 블럭 · 빈 칸 눌러서 휴강 · 보강
-  if (mon >= thisMon) wireGridEdit($('.wk', root), { rows, stu, isStudent: student, onChanged: () => again() });   // 지난 주는 잠금
+  if (mon >= thisMon && !student) wireGridEdit($('.wk', root), { rows, stu, isStudent: student, onChanged: () => again() });   // 지난 주는 잠금
 
   /* ---------- 코칭 타임 배정 ---------- */
   if (canCoach) {
@@ -219,7 +231,33 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     const b = e.target.closest('button'); if (!b) return;
     f.detail = f.detail === b.dataset.v ? null : b.dataset.v; paint();
   });
-  $('#a-cancel', root)?.addEventListener('click', () => again({ editIdx: null }));
+  // 단계: 1 이름·과목 → 2 요일·시간 → 3 언제까지 (기본값 그대로 추가 가능)
+  let step = 1;
+  const showStep = () => {
+    $$('[data-step]', root).forEach((x) => { x.hidden = Number(x.dataset.step) !== step; });
+    $$('#st-dots i', root).forEach((x, i) => x.classList.toggle('on', i < step));
+    $('#st-n', root).textContent = `${step} / 3`;
+    $('#a-back', root).textContent = step === 1 ? '취소' : '이전';
+    $('#a-next', root).hidden = step === 3; $('#a-go', root).hidden = step !== 3;
+    $('#a-err', root).textContent = '';
+  };
+  const stepOk = () => {
+    const err = $('#a-err', root);
+    if (step === 1) {
+      if (!$('#a-title', root).value.trim()) return (err.textContent = '이름을 입력하세요.', false);
+      if (f.category === '학원' && !f.subject) return (err.textContent = '과목을 고르세요.', false);
+    }
+    if (step === 2) {
+      if (!f.weekdays.length) return (err.textContent = '요일을 고르세요.', false);
+      const bad = f.weekdays.some((d) => { const v = tOf(d); return !v.start || !v.end || toMin(v.end) <= toMin(v.start); });
+      if (bad) return (err.textContent = '시간을 확인하세요.', false);
+    }
+    return true;
+  };
+  $('#a-open', root)?.addEventListener('click', () => { $('.se-start', root).hidden = true; $('.se-steps', root).hidden = false; step = 1; showStep(); $('#a-title', root).focus(); });
+  $('#a-next', root).addEventListener('click', () => { if (stepOk()) { step++; showStep(); } });
+  $('#a-back', root).addEventListener('click', () => { if (step > 1) { step--; showStep(); } else again({ editIdx: null }); });
+  showStep();
   $$('[data-edit]', root).forEach((b) => b.addEventListener('click', () => again({ editIdx: Number(b.dataset.edit) })));
   $('#a-cat', root)?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.category = b.dataset.v; paint(); } });
   $('#a-term', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.term = b.dataset.v; paint(); } });

@@ -3,7 +3,7 @@
 import { mount, $, esc, BRAND, toast, celebrate } from '../ui.js';
 import { sb, teacherEmail } from '../sb.js';
 import { today } from '../date.js';
-import { reloadApp } from '../app-role.js';
+import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
 
 const KEY = 'molip-kiosk';
@@ -14,7 +14,25 @@ const clock = () => new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seo
 const GRADE = ['초', '중1', '중2', '중3', '고1', '고2', '고3', 'N수'];
 const gIdx = (g) => { const k = GRADE.findIndex((x) => String(g || '').startsWith(x)); return k < 0 ? 99 : k; };
 
+// 화면 꺼짐 막기: 되면 Wake Lock, 안 되면(앱 안 화면 등) 소리 없는 짧은 영상을 계속 재생
+let wake = null, vid = null;
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); return; } } catch { /* 막힘 → 영상 */ }
+  if (vid) { vid.play().catch(() => {}); return; }
+  vid = document.createElement('video');
+  Object.assign(vid, { muted: true, loop: true, playsInline: true, src: `${ROOT}media/keep.mp4` });
+  vid.setAttribute('playsinline', ''); vid.setAttribute('muted', '');
+  Object.assign(vid.style, { position: 'fixed', width: '1px', height: '1px', opacity: '0.01', pointerEvents: 'none', bottom: '0', left: '0' });
+  document.body.appendChild(vid);
+  vid.play().catch(() => {});
+}
+function stopAwake() { try { wake?.release(); } catch { /* */ } wake = null; if (vid) { vid.pause(); vid.remove(); vid = null; } }
+
 export async function renderKiosk({ me }) {
+  keepAwake();
+  // 자동 재생이 막힌 기기: 처음 화면을 누를 때 다시 / 다른 앱 갔다 오면 다시
+  addEventListener('pointerdown', keepAwake, { once: true });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.querySelector('.kiosk')) keepAwake(); });
   mount(`
     <main class="kiosk kiosk-list">
       <header class="kl-h">${BRAND}<div><h1>등원 체크</h1><p>내 이름을 누르세요</p></div><span class="kiosk-clock" id="k-clock">${clock()}</span></header>
@@ -72,7 +90,7 @@ export async function renderKiosk({ me }) {
     if (!pw) return;
     const { error } = await sb.auth.signInWithPassword({ email: me.email, password: pw });
     if (error) return toast('비밀번호가 맞지 않습니다', 'bad');
-    setKiosk(false); reloadApp('');
+    stopAwake(); setKiosk(false); reloadApp('');
   });
 }
 export { teacherEmail };
