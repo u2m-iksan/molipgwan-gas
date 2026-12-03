@@ -11,7 +11,6 @@ import { academyStat, dayLabel, AC_MARK, AC_CLS, AC_PCT, acOf } from '../data/ac
 import { segBar } from './progress-bar.js';
 import { openStopwatch, clock } from './stopwatch.js';
 import { openSelfPlan } from './self-plan.js';
-import { applyTheme, themeNow, cachedTheme, loadTheme, saveTheme } from './theme.js';
 import { purgeOld } from '../data/chat.js';
 import { pushGate } from './push-gate.js';
 import { heartbeat } from '../device.js';
@@ -62,26 +61,15 @@ ${SUM}
     </main>
   </div>`);
   const root = $('#sa'); root._view = token;
-  applyTheme(cachedTheme(student.id));
-  loadTheme(student.id).then((t) => { if (t !== themeNow() && root._view === token) applyTheme(t); }).catch(() => {});
   // 이름 · 코인 칩 → 내 정보 (코인 · 학습왕 · 로그아웃)
   // 코인 칩 → 내 코인 창 / 이름 → 로그아웃
   $('#wal').addEventListener('click', () => openMyRewards(student));
-  // 이름 → 테마 고르기 + 로그아웃 (테마는 겉모습 · 말투만 바뀜)
+  // 이름 → 로그아웃
   $('#me').addEventListener('click', () => {
-    const opt = (t, sub) => `<button type="button" class="th-opt${themeNow() === t ? ' on' : ''}" data-th="${t}"><i class="th-sw th-${t === '병맛' ? 'fun' : 'basic'}" aria-hidden="true"></i><b>${t}</b><small>${sub}</small></button>`;
-    const m = sheet(`<div class="modal modal-s th-pick" role="dialog" aria-label="내 설정">
-      <div class="drawer-head"><h3 class="no-fun">${esc(student.name)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-      <div class="drawer-body"><p class="th-l no-fun">테마</p><div class="th-opts no-fun">${opt('기본', '깔끔하게')}${opt('병맛', '공부가 좀 웃겨짐')}</div>
-        <button type="button" class="btn btn-gray btn-block" id="lo-go">로그아웃</button></div></div>`, 'center');
-    $('.th-opts', m).addEventListener('click', async (e) => {
-      const b = e.target.closest('[data-th]'); if (!b || b.dataset.th === themeNow()) return;
-      $$('.th-opt', m).forEach((x) => x.classList.toggle('on', x === b));
-      applyTheme(b.dataset.th);
-      if (PREVIEW.on) return;   // 선생님 미리보기: 보기만 바뀌고 저장 안 함
-      try { await saveTheme(student.id, b.dataset.th); } catch (x) { toast('저장 실패: ' + x.message); }
-    });
-    $('#lo-go', m).addEventListener('click', () => { m.close(); clearInterval(hb); applyTheme('기본'); onLogout(); });
+    const m = sheet(`<div class="modal modal-s" role="dialog" aria-label="로그아웃">
+      <div class="drawer-head"><h3>${esc(student.name)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-body"><p class="desc-s">이 기기에서 로그아웃할까요?</p><button type="button" class="btn btn-gray btn-block" id="lo-go">로그아웃</button></div></div>`, 'center');
+    $('#lo-go', m).addEventListener('click', () => { m.close(); clearInterval(hb); onLogout(); });
   });
   $('#rq').addEventListener('click', () => openRequests(student));
   async function loadWallet_() {

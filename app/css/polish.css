@@ -51,7 +51,6 @@
 @keyframes chipOn{0%{transform:scale(.94)}100%{transform:none}}
 .t-tab{transition:background-color var(--t),color var(--t),transform var(--t-fast) var(--ease-spring)}
 
-
 /* ---------- 입력창: 빈칸이 튀지 않게 ---------- */
 .input,.textarea,.search{background:var(--field-bg);border-color:var(--field-line);
   transition:background-color var(--t-fast),border-color var(--t-fast),box-shadow var(--t)}
@@ -85,8 +84,6 @@ select{cursor:pointer}
   .pa-rep:hover,.sa-today:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,27,55,.16)}
   .sum-wk:hover{border-color:#D5D9DE;box-shadow:var(--lift)}
 }
-
-
 
 /* ---------- 표 ---------- */
 .tbl th{padding:12px 16px}
@@ -135,7 +132,6 @@ li.is-skel::before,.pa-empty.is-skel::before,.sa-empty.is-skel::before,.ct-empty
 
 /* ---------- 체크박스 ---------- */
 .check input{transition:transform var(--t-fast) var(--ease-spring)}
-
 
 /* ---------- 키보드 이동 표시 ---------- */
 select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,.chip-t:focus-visible,.seg button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
@@ -269,8 +265,6 @@ select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,.chip-t:foc
 
 /* 누르는 모든 것: 색은 부드럽게 바뀌고, 누르면 살짝 들어감 */
 button,a,.chip,[role=button]{transition:background-color .2s ease,color .2s ease,border-color .2s ease,box-shadow .25s ease,opacity .2s ease,transform .18s var(--ease-spring)}
-
-
 
 @media (pointer:coarse){
   button,a,.chip,[role=button],.ov-card,.pa-kid,.ch-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -2092,144 +2086,37 @@ button:disabled{cursor:default}
 /* 이행도 카드: 계획 없음도 오른쪽 위 같은 자리 */
 .pl-avg-none{font-size:14px!important;font-weight:700!important;color:var(--red)!important;line-height:32px}
 
-/* ======================= 병맛 테마 = 공부하니 디자인 (학생 · 기능은 그대로) =======================
-   흰 카드 + 아주 옅은 테두리 + 큰 둥근 모서리 / 회색 작은 이름표 + 굵은 큰 숫자 + 회색 단위
-   주황 #F0855A · 파랑 #5B7CF5 · 민트 #5CC6A4 / 선택 = 주황 밑줄 / 1등 = 크림 / 나 = 민트 테두리 */
-body[data-theme=fun]{--fp:#F0855A;--fp-s:#FDEEE6;--fp-t:#E2703F;--fb:#5B7CF5;--fb-s:#ECF0FE;--fm:#5CC6A4;--fm-s:#E7F7F1;--fc:#FFF8E1;--fline:#EEF0F3;background:#F9FAFB}
-body[data-theme=fun] .sa{background:#F9FAFB}
-body[data-theme=fun] .card,body[data-theme=fun] .sa-main>.card,body[data-theme=fun] .sa-col>.card{border-radius:24px!important;border:1px solid var(--fline)!important;box-shadow:none!important;background:#fff}
-body[data-theme=fun] .modal{border-radius:24px!important}
-/* 위 머리: 흰 바탕, 버튼은 회색 사각 · 등원 체크만 주황(초대 버튼처럼) */
-body[data-theme=fun] .sa .top{background:#F9FAFB!important;border-bottom:0!important}
-body[data-theme=fun] .sa .top .chip{background:#F2F4F6!important;border:0!important;color:#333D4B!important;border-radius:12px!important;font-weight:700!important}
-body[data-theme=fun] .sa-att .att-btn{background:var(--fp-s)!important;color:var(--fp-t)!important;border:0!important;border-radius:12px!important;font-weight:800!important;box-shadow:none!important}
-/* 오늘 공부시간: 흰 카드 · 회색 이름표 · 굵은 큰 숫자 */
-body[data-theme=fun] .sa-today{background:#fff!important;color:#191F28!important;border:1px solid var(--fline)!important;border-radius:24px!important;padding:18px 22px!important;box-shadow:none!important}
-body[data-theme=fun] .sa-today-l{color:#6B7684!important;font-size:15px!important}
-body[data-theme=fun] .sa-today-l i{background:#D1D6DB!important}
-body[data-theme=fun] .sa-today.on .sa-today-l i{background:var(--fm)!important}
-body[data-theme=fun] .sa-today b{color:#191F28!important;font-size:30px!important;font-weight:800!important;letter-spacing:-.02em}
-body[data-theme=fun] .sa-today.on b{color:#191F28!important}
-body[data-theme=fun] .sa-today em{color:#B0B8C1!important}
-/* 요약 세 칸 */
-body[data-theme=fun] .sa-sum>*{background:#fff!important;border:1px solid var(--fline)!important;border-radius:20px!important;padding:14px 16px!important}
-body[data-theme=fun] .sa-sum span{color:#6B7684!important;font-size:14px!important;font-weight:600}
-body[data-theme=fun] .sa-sum b{color:#191F28!important;font-size:22px!important;font-weight:800!important}
-body[data-theme=fun] .sa-sum .sum-coach{color:var(--fp)!important}
-/* 계획: 막대는 주황 · 파랑 · 민트 돌아가며, % 버튼은 초대 버튼색 */
-body[data-theme=fun] .sa-h h3{font-size:20px!important;font-weight:800!important}
-body[data-theme=fun] .sa-bar2{height:8px!important;border-radius:4px!important;background:#F2F4F6!important}
-body[data-theme=fun] .sa-bar2 i{border-radius:4px!important;background:var(--fp)!important}
-body[data-theme=fun] .sa-item:nth-of-type(3n+2) .sa-bar2 i{background:var(--fb)!important}
-body[data-theme=fun] .sa-item:nth-of-type(3n) .sa-bar2 i{background:var(--fm)!important}
-body[data-theme=fun] .sa-pctb{background:var(--fp-s)!important;border-radius:14px!important}
-body[data-theme=fun] .sa-pctb b{color:var(--fp-t)!important;font-weight:800!important}
-body[data-theme=fun] .sa-pctb small{color:#E9946C!important}
-body[data-theme=fun] .sa-pctb.full{background:var(--fm-s)!important}
-body[data-theme=fun] .sa-pctb.full b,body[data-theme=fun] .sa-pctb.full small{color:#2E9C78!important}
-/* 폰 위 탭: 글자 탭 + 주황 밑줄 (순위 · 과목별 진도처럼) */
-body[data-theme=fun] .sa-pg{background:none!important;padding:0 4px!important;display:flex!important;gap:20px!important;height:auto!important}
-body[data-theme=fun] .sa-pg-ind{display:none!important}
-body[data-theme=fun] .sa-pg button{flex:none!important;background:none!important;box-shadow:none!important;height:40px!important;padding:0!important;font-size:19px!important;font-weight:800!important;color:#B0B8C1!important;position:relative}
-body[data-theme=fun] .sa-pg button.on{color:#191F28!important}
-body[data-theme=fun] .sa-pg button.on::after{content:"";position:absolute;left:0;bottom:-2px;width:24px;height:3px;border-radius:2px;background:var(--fp)}
-/* 시간표: 오늘은 채우지 않고 굵은 글자 + 주황 점 */
-body[data-theme=fun] .wk-col.today-col .wk-day{background:transparent!important;color:#191F28!important;font-weight:800!important;position:relative}
-body[data-theme=fun] .wk-col.today-col .wk-day::after{content:"";position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--fp)}
-body[data-theme=fun] .wk-col.today-col .wk-body{background:rgba(240,133,90,.035)!important}
-body[data-theme=fun] .blk-학교{--bg:#F4F5F7;--bd:#E9EBEE;--fg:#4E5968}
-body[data-theme=fun] .blk-학원{--bg:var(--fb-s);--bd:#D9E1FD;--fg:#3550C4}
-body[data-theme=fun] .blk-기타{--bg:var(--fp-s);--bd:#F8D8C8;--fg:#B55426}
-body[data-theme=fun] .blk-코칭{--bg:var(--fm-s);--bd:#CDEEE2;--fg:#237E61}
-body[data-theme=fun] .btn-mk,body[data-theme=fun] .btn-pen{background:#F2F4F6!important;border:0!important;border-radius:12px!important}
-/* 스톱워치: 시작 버튼만 주황 */
-body[data-theme=fun] .sw-b.go{background:var(--fp)!important;color:#fff!important}
-/* 내 코인 창: 1등 크림 + 왕관 · 나는 민트 테두리 */
-body[data-theme=fun] .mr-wal>div{border-radius:20px!important;background:#F9FAFB!important;border:1px solid var(--fline)}
-body[data-theme=fun] .mr-wal>div:first-child{background:linear-gradient(180deg,#FFF6DA,#FFFDF5)!important;border-color:#F6EBC6}
-body[data-theme=fun] .mr-wal b{color:#191F28!important;font-size:28px!important}
-body[data-theme=fun] .rk li{height:56px!important;border-radius:16px!important}
-body[data-theme=fun] .rk li.first{background:linear-gradient(180deg,#FFF6DA,#FFFCF2)!important}
-body[data-theme=fun] .rk li.first b::after{content:" 👑"}
-body[data-theme=fun] .rk li.me{background:#fff!important;box-shadow:inset 0 0 0 2px #8ADBC1!important}
-body[data-theme=fun] .rk li.me b::after{content:" 나";color:#2E9C78;font-size:13px;font-weight:800;margin-left:2px}
-body[data-theme=fun] .rk li.first.me b::after{content:" 👑 나"}
-body[data-theme=fun] .mr-mine{background:#fff!important;border:1px solid var(--fline)!important;border-radius:20px!important}
-body[data-theme=fun] .mr-mine b{font-size:28px!important}
-body[data-theme=fun] .hn-r span:nth-child(2) b::after{content:" 👑";font-size:13px}
-/* 신청 창: 흰 카드 + 왼쪽 파스텔 네모 아이콘 (배지 칸처럼) */
-body[data-theme=fun] .rq-pick button{background:#fff!important;border:1px solid var(--fline)!important;border-radius:20px!important;grid-template-columns:52px 1fr 16px!important;column-gap:14px}
-body[data-theme=fun] .rq-pick button::before{content:"";grid-column:1;grid-row:1/4;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px}
-body[data-theme=fun] .rq-pick [data-k="결석"]::before{content:"🛌";background:var(--fp-s)}
-body[data-theme=fun] .rq-pick [data-k="외출"]::before{content:"🚶";background:var(--fb-s)}
-body[data-theme=fun] .rq-pick [data-k="코칭 변경"]::before{content:"💬";background:var(--fm-s)}
-body[data-theme=fun] .rq-pick b,body[data-theme=fun] .rq-pick span,body[data-theme=fun] .rq-pick small{grid-column:2!important}
-body[data-theme=fun] .rq-pick .se-chev{grid-column:3!important}
-body[data-theme=fun] .btn-primary{background:var(--fp)!important;color:#fff!important}
-body[data-theme=fun] .btn-primary:hover{background:var(--fp-t)!important}
-@media (max-width:820px){
-  body[data-theme=fun] .sa-today b{font-size:24px!important}
-  body[data-theme=fun] .sa-sum b{font-size:18px!important}
-  body[data-theme=fun] .sa-sum>*{padding:10px 12px!important;border-radius:16px!important}
-}
-/* ===== 테마 고르기 (이름 누르면) ===== */
-.th-l{font-size:13px;font-weight:700;color:var(--mute);margin:0 0 8px}
-.th-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
-.th-opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border:1px solid var(--hair);border-radius:14px;background:#fff;text-align:left;transition:border-color .15s,transform .12s}
-.th-opt:active{transform:scale(.97)}
-.th-opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.th-opt b{font-size:15px;font-weight:800;color:var(--ink);margin-top:8px;font-family:inherit!important}
-.th-opt small{font-size:12.5px;color:var(--mute)}
-.th-sw{display:block;width:100%;height:44px;border-radius:10px}
-.th-basic{background:linear-gradient(90deg,#191F28 0 34%,#F2F4F6 34% 100%)}
-.th-fun{background:linear-gradient(90deg,#F0855A 0 40%,#fff 40% 41%,#5B7CF5 41% 72%,#fff 72% 73%,#5CC6A4 73%)}
-body[data-theme=fun] .th-opt.on{border-color:var(--fp);box-shadow:inset 0 0 0 1px var(--fp)}
-
-
-body[data-theme=fun] .wk-col.today-col .wk-day span{color:#8B95A1!important}
-body[data-theme=fun] .wk-now{background:var(--fp)!important;border-color:var(--fp)!important}
-body[data-theme=fun] .wk-now::before,body[data-theme=fun] .wk-now::after{background:var(--fp)!important;border-color:var(--fp)!important}
 /* 진행률 버튼: 숫자만 */
 .sa-pctb{height:40px!important;min-height:0!important}
 .sa-pctb b{font-size:16px!important}
 
-/* ===== 병맛 테마 · 발랄하게: 공부하니의 파스텔 네모 아이콘 · 이모지 · 통통 튀는 반응 ===== */
-body[data-theme=fun]{background:#F8F9FB}
-/* 파스텔 네모 아이콘 (그룹 로켓 · 배지 칸처럼) */
-body[data-theme=fun] .sa-today-l i{display:none!important}
-body[data-theme=fun] .sa-today-l::before{content:"🚀";display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#E8EEFF;font-size:22px;flex:none}
-body[data-theme=fun] .sa-today.on .sa-today-l::before{content:"🔥";background:#FFE9E1;animation:funBob 1.6s ease-in-out infinite}
-body[data-theme=fun] .sa-today-l{gap:12px!important}
-body[data-theme=fun] .sa-sum span::before{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:9px;font-size:14px;margin-right:8px;vertical-align:middle}
-body[data-theme=fun] .sa-sum>*:nth-child(1) span::before{content:"🎯";background:var(--fp-s)}
-body[data-theme=fun] .sa-sum>*:nth-child(2) span::before{content:"⏱️";background:var(--fb-s)}
-body[data-theme=fun] .sa-sum>*:nth-child(3) span::before{content:"🗓️";background:var(--fm-s)}
-body[data-theme=fun] .sa-sum b{margin-top:6px}
-body[data-theme=fun] .sa-h h3::before{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:11px;font-size:17px;margin-right:10px;vertical-align:middle}
-body[data-theme=fun] .sa-plan .sa-h h3::before{content:"📝";background:var(--fp-s)}
-body[data-theme=fun] .sa-tt .sa-h h3::before{content:"📅";background:var(--fb-s)}
-/* 머리 버튼에 이모지 */
-body[data-theme=fun] .sa-att .att-btn::before{content:"👋";margin-right:5px}
-body[data-theme=fun] .sa-rq::before{content:"🙏";margin-right:5px}
-body[data-theme=fun] .sa-wal::before{content:"🪙";margin-right:5px}
-body[data-theme=fun] .sa-me::before{content:"👀";margin-right:5px}
-/* 다 한 항목은 민트 + 축하 */
-body[data-theme=fun] .sa-pctb.full b::after{content:" 🎉"}
-/* 통통 튀는 반응 */
-body[data-theme=fun] .sa-today,body[data-theme=fun] .sa-sum>*,body[data-theme=fun] .sa-pctb,body[data-theme=fun] .sa .top .chip,body[data-theme=fun] .sa-att .att-btn,body[data-theme=fun] .rq-pick button,body[data-theme=fun] .th-opt{transition:transform .35s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,background-color .2s!important}
-body[data-theme=fun] .sa-today:hover,body[data-theme=fun] .sa-sum>button:hover,body[data-theme=fun] .rq-pick button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(25,31,40,.06)!important}
-body[data-theme=fun] .sa-today:active,body[data-theme=fun] .sa-sum>*:active,body[data-theme=fun] .sa-pctb:active,body[data-theme=fun] .sa .top .chip:active,body[data-theme=fun] .sa-att .att-btn:active,body[data-theme=fun] .rq-pick button:active{transform:scale(.95)!important}
-@keyframes funBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
-@media (prefers-reduced-motion:reduce){body[data-theme=fun] .sa-today.on .sa-today-l::before{animation:none}}
-@media (max-width:820px){
-  body[data-theme=fun] .sa-today-l::before{width:36px;height:36px;font-size:18px;border-radius:12px}
-  body[data-theme=fun] .sa-sum span::before{width:22px;height:22px;font-size:12px;margin-right:5px;border-radius:7px}
-  body[data-theme=fun] .sa-rq::before,body[data-theme=fun] .sa-me::before{content:none}
-  body[data-theme=fun] .sa-h h3::before{width:28px;height:28px;font-size:15px;margin-right:8px}
-}
-@media (max-width:820px){
-  body[data-theme=fun] .sa-sum span{display:block!important;font-size:13px!important;white-space:nowrap}
-  body[data-theme=fun] .sa-sum span::before{display:grid!important;margin:0 0 6px!important}
-  body[data-theme=fun] .sa-sum span em{display:none}
-  body[data-theme=fun] .sa-wal::before{content:none}
-}
+
+/* ===== v4 · 흑백 위에 초록 · 빨강을 아주 살짝 (좋은 것 = 초록, 확인할 것 = 빨강) ===== */
+:root{--ok:#2A9D68;--ok-s:#EEF8F2;--ok-t:#1E7B4C;--warn:#E05A5F;--warn-s:#FDF0F0;--warn-t:#C8323F}
+/* 진행 막대: 검정 대신 차분한 초록 */
+.sa-bar2 i,.sb-track i{background:var(--ok)!important}
+.sa-bar2,.sb-track{background:#EEF1F3!important}
+/* 이행도 숫자: 90% 이상 초록 · 50% 미만 빨강 */
+.pl-avg.g,.pl-pct.g{color:var(--ok-t)!important}
+.pl-avg.r,.pl-pct.r{color:var(--warn-t)!important}
+/* 학생 % 버튼: 다 하면 초록 바탕 */
+.sa-pctb.full{background:var(--ok-s)!important}.sa-pctb.full b{color:var(--ok-t)!important}
+/* 전체 현황 출결: 등원은 초록 · 미등원은 빨강 (외출 · 학원은 회색 그대로) */
+.oc .pill-green{background:var(--ok-s)!important;color:var(--ok-t)!important}
+.oc .pill-red{background:var(--warn-s)!important;color:var(--warn-t)!important}
+/* 코칭 완료 체크 */
+.stu .ok-ic{background:var(--ok)!important}
+/* 코인: 지금 코인 숫자 · 학습왕 1등 줄 */
+.mr-wal>div:first-child b,.rw-v b{color:var(--ok-t)!important}
+.rk li.first{background:var(--ok-s)!important}
+.rk li.first .rk-n{color:var(--ok-t)!important}
+/* 학생 머리: 등원 체크 전에는 빨간 점 하나 */
+.sa-att .att-btn.need{position:relative}
+.sa-att .att-btn.need::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 2px #fff}
+/* 오늘 공부시간 카드: 몰입 중이면 숫자 초록 */
+.sa-today.on b{color:#5FD69A!important}
+.pill-orange{background:#F2F4F6!important;color:var(--ink3)!important}
+.pill-green{background:var(--ok-s)!important;color:var(--ok-t)!important}
+.pill-red{background:var(--warn-s)!important;color:var(--warn-t)!important}
+/* 빨강은 카드마다 한 번만: 항목별 % 는 검정, 오른쪽 위 평균만 빨강 */
+.pl-pct.r{color:var(--ink)!important}
