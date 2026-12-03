@@ -1,7 +1,7 @@
 // 학생 일정 편집 (선생님 학생 관리에서 사용, 학생 화면에서도 재사용 예정)
 //   맨 위: 월~일 주간 시간표(08~23시)  →  아래: 코칭 타임 · 일정 목록 | 일정 추가
 //   반복 일정: 학교 / 학원 / 기타 × 요일 × 시간 × 기간(계속 · 이번 주만 · 기간 지정)
-import { $, $$, esc, toast, fadeOut } from '../ui.js';
+import { $, $$, esc, toast, fadeOut, sheet, X } from '../ui.js';
 import { DOW, today, addMonths, addDays, mondayOf, isoDow, short, hm, toMin } from '../date.js';
 import {
   loadStudentSchedules, groupSchedules, addSchedule, endSchedule, periodLabel,
@@ -60,9 +60,38 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   const summary = (title, days, start, end) => `${title} ${days.map((d) => DOW[d]).join('·')} ${hm(start)}~${hm(end)}`;
   const log = (action, text) => (student ? logScheduleRequest(stu.id, action, text).catch(() => {}) : null);
 
+  // 같은 이름끼리 한 줄: 이름(과목) | 요일 · 시간 줄들 | ›   (학기만 · 방학만이면 작게 표시)
+  function listHtml() {
+    const vis = groups.map((g, i) => [g, i]).filter(([g]) => g.category !== '코칭');
+    const blocks = new Map();
+    for (const [g, i] of vis) {
+      const k = `${g.category}|${g.title}`;
+      if (!blocks.has(k)) blocks.set(k, []);
+      // 학기 · 방학 둘 다 같은 시간이면 한 번만
+      const dup = blocks.get(k).find(([x]) => x.start_time === g.start_time && x.end_time === g.end_time && x.weekdays.join() === g.weekdays.join());
+      if (!dup) blocks.get(k).push([g, i]);
+    }
+    const ORD = { 학교: 0, 학원: 1, 기타: 2 };
+    const list = [...blocks.values()].sort((a, b) => (ORD[a[0][0].category] - ORD[b[0][0].category]) || a[0][0].title.localeCompare(b[0][0].title, 'ko'));
+    if (!list.length) return '<p class="se-none">아직 등록된 일정이 없어요</p>';
+    const termTxt = (g) => (g.category === '학교' ? '' : g.term === '학기' ? '학기 중' : g.term === '방학' ? '방학 중' : '');
+    return `<div class="se-list">${list.map((bl) => {
+      const g0 = bl[0][0], ro = !mine(g0);
+      // 지금(학기/방학)에 해당하는 줄 먼저 · 아닌 줄은 흐리게 아래로
+      const now = (g) => (!g.term || g.term === curTerm || g.category === '학교' ? 0 : 1);
+      bl.sort((a, b) => now(a[0]) - now(b[0]) || a[0].weekdays[0] - b[0].weekdays[0] || (a[0].start_time < b[0].start_time ? -1 : 1));
+      const sub = g0.category === '학원' ? (g0.subject ? subjectLabel(g0) : '') : g0.category === '기타' ? '기타' : '';
+      return `<div class="se-row${ro ? ' ro' : ''}">
+        <div class="se-name"><b>${esc(g0.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+        <div class="se-lines">${bl.map(([g, i]) => { const tl = [termTxt(g), limitLabel(g)].filter(Boolean).join(' · '); return `<button type="button" class="se-line${now(g) ? ' later' : ''}" data-pick="${i}"${ro ? ' disabled' : ''}>
+          <span class="se-d">${dayRun(g.weekdays)}</span><span class="se-t">${hm(g.start_time)} – ${hm(g.end_time)}</span>${tl ? `<span class="se-x">${esc(tl)}</span>` : '<span class="se-x"></span>'}${ro ? '' : '<i class="se-chev" aria-hidden="true"></i>'}</button>`; }).join('')}</div>
+      </div>`;
+    }).join('')}</div>`;
+  }
+
   root.innerHTML = `
     <div class="drawer-body">
-      <section class="wk"${student ? ' hidden' : ''}>
+      <section class="wk"${student || editing || adding ? ' hidden' : ''}>
         <div class="wk-head">
           <h4>주간 시간표</h4>
           <div class="wk-nav2">
@@ -78,7 +107,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
         <div class="wk-scroll">${weekGrid(rows, mon, t, HOUR_PX, { fitH: Math.round(Math.min(520, Math.max(300, innerHeight * 0.46))), squeezeSchool: true })}</div>
       </section>
 
-      <div class="sched-cols">
+      <div class="sched-cols${editing || adding ? ' focus' : ''}">
         <div>
           <div class="sched-sec">
             <h4>코칭</h4>
@@ -95,48 +124,15 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
             </div>` : ''}
           </div>
 
-          <div class="sched-sec">
-            <h4>학교 · 학원 일정</h4>${student ? '<p class="sub-s">학원 일정은 바꾸면 바로 반영되고 선생님께 알림이 갑니다.</p>' : ''}
-            ${['학기', '방학'].map((tm) => {
-              const list = groups.map((g, i) => [g, i]).filter(([g]) => (g.category === '학교' ? tm === '학기' : !g.term || g.term === tm));
-              return `<div class="sched-term"><h5>${tm === '학기' ? '학기 중' : '방학 중'}${curTerm === tm ? '<em>지금</em>' : ''}</h5>
-              ${(() => {
-                if (!list.length) return '<p class="sub-s">등록된 일정이 없습니다.</p>';
-                // 같은 학원(이름 · 과목)끼리 한 덩어리로: 왼쪽 이름 고정 · 오른쪽에 요일 · 시간 줄
-                const blocks = new Map();
-                for (const [g, i] of list) {
-                  const k = `${g.category}|${g.title}|${g.subject || ''}|${g.subject_detail || ''}`;
-                  if (!blocks.has(k)) blocks.set(k, []);
-                  blocks.get(k).push([g, i]);
-                }
-                const CAT_ORDER = { 학교: 0, 학원: 1, 기타: 2 };
-                return [...blocks.values()].sort((a, b) => (CAT_ORDER[a[0][0].category] - CAT_ORDER[b[0][0].category]) || (a[0][0].weekdays[0] - b[0][0].weekdays[0]))
-                  .map((bl) => {
-                    const g0 = bl[0][0];
-                    bl.sort((a, b) => a[0].weekdays[0] - b[0].weekdays[0] || (a[0].start_time < b[0].start_time ? -1 : 1));
-                    return `<div class="sg">
-                      <span class="pill ${CAT_PILL[g0.category]}">${esc(g0.category)}</span>
-                      <div class="sg-name"><b>${esc(g0.title)}</b>${g0.category === '학원' ? (g0.subject ? `<em class="sched-sub">${esc(subjectLabel(g0))}</em>` : g0.subject === '' ? '' : '<em class="sched-sub none">과목 미지정</em>') : ''}</div>
-                      <div class="sg-lines">${bl.map(([g, i]) => {
-                        const both = g.category !== '학교' && !g.term;   // 학기 · 방학 둘 다 있는 일정
-                        const lim = limitLabel(g);
-                        return `<div class="sg-line${editIdx === i ? ' on' : ''}">
-                          <span class="sg-d">${dayRun(g.weekdays)}</span>
-                          <span class="sg-t">${hm(g.start_time)}~${hm(g.end_time)}</span>
-                          <span class="sched-tags">${lim ? `<span class="tg tg-lim">${esc(lim)}</span>` : ''}${both && !lim ? '<span class="tg tg-all">학기·방학</span>' : ''}</span>
-                          <span class="sched-acts">${mine(g) ? `<button type="button" class="icon-btn sm${editIdx === i ? ' on' : ''}" data-edit="${i}" aria-label="일정 변경">${PEN}</button><button type="button" class="icon-btn sm" data-del="${i}" aria-label="일정 삭제">${TRASH}</button>` : ''}</span>
-                        </div>`;
-                      }).join('')}</div>
-                    </div>`;
-                  }).join('');
-              })()}</div>`;
-            }).join('')}
+          <div class="sched-sec se-sec">
+            <h4>${student ? '내 학원' : '학교 · 학원 · 기타'}</h4>
+            ${listHtml()}
           </div>
         </div>
 
         ${!editing && !adding ? `<div class="sched-add se-start">
           <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 · 바뀐 시간</span></button>
-          <p class="sub-s">시간이 바뀐 학원은 왼쪽 목록에서 연필을, 그만 다니면 휴지통을 누르세요.${student ? ' 바꾸면 바로 반영되고 선생님께 알림이 가요.' : ''}</p>
+          <p class="sub-s">시간이 바뀌었거나 그만 다니면 목록에서 그 학원을 누르세요.</p>
         </div>` : ''}
         <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
           <div class="st-h"><h4>${editing ? `${esc(editing.title)} 변경` : student ? '학원 일정 추가' : '일정 추가'}</h4><span class="st-n" id="st-n">1 / 3</span></div>
@@ -254,7 +250,8 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     }
     return true;
   };
-  $('#a-open', root)?.addEventListener('click', () => { $('.se-start', root).hidden = true; $('.se-steps', root).hidden = false; step = 1; showStep(); $('#a-title', root).focus(); });
+  $('#a-open', root)?.addEventListener('click', () => again({ adding: true }));
+  if (adding || editing) setTimeout(() => $('#a-title', root)?.focus(), 50);
   $('#a-next', root).addEventListener('click', () => { if (stepOk()) { step++; showStep(); } });
   $('#a-back', root).addEventListener('click', () => { if (step > 1) { step--; showStep(); } else again({ editIdx: null }); });
   showStep();
@@ -312,6 +309,25 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
       toast(editing ? '일정이 변경되었습니다' : '일정이 추가되었습니다'); again({ editIdx: null });
     } catch (e) { err.textContent = '저장 실패: ' + e.message; btn.disabled = false; }
   });
+
+  // 일정 줄을 누르면 할 일을 하나씩
+  $$('[data-pick]', root).forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.pick), g = groups[i];
+    const m = sheet(`<div class="modal modal-s se-act" role="dialog" aria-label="${esc(g.title)}">
+      <div class="drawer-head"><h3>${esc(g.title)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-body"><p class="se-act-w">${dayRun(g.weekdays)} · ${hm(g.start_time)} – ${hm(g.end_time)}</p>
+        <button type="button" class="se-big" id="sx-edit"><b>시간 · 요일 바꾸기</b><span>바뀐 시간으로 다시 정해요</span></button>
+        <button type="button" class="se-big warn" id="sx-del"><b>그만 다녀요</b><span>오늘부터 시간표에서 빠져요</span></button>
+      </div></div>`, 'center');
+    $('#sx-edit', m).addEventListener('click', () => { m.close(); again({ editIdx: i }); });
+    $('#sx-del', m).addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      if (!btn.classList.contains('arm')) { btn.classList.add('arm'); btn.querySelector('span').textContent = '한 번 더 누르면 빠져요'; return; }
+      btn.disabled = true;
+      try { await endSchedule(g); await log('삭제', summary(g.title, g.weekdays, g.start_time, g.end_time)); m.close(); toast(`${g.title}을(를) 뺐어요`); again({ editIdx: null }); }
+      catch (x) { toast('삭제 실패: ' + x.message); btn.disabled = false; }
+    });
+  }));
 
   // 삭제: 두 번 눌러 확인 (이미 시작된 일정은 어제까지로 종료되어 기록 보존)
   $$('[data-del]', root).forEach((b) => {

@@ -1771,3 +1771,46 @@ button.wl-c:hover{background:var(--surface)}
 .cd-go{height:52px;margin-top:14px;font-size:16px}
 .sched-add[hidden],.se-steps [data-step][hidden],.wk[hidden]{display:none!important}
 @media (max-width:860px){.sched-cols .se-start,.sched-cols .se-steps{order:-1;margin-top:0}}
+
+/* ===== 정돈 · 반응성 (12/04) ===== */
+/* 누르면 바로 반응: 모든 버튼 공통 */
+button,a,[role="button"],.chip,label.chip-t{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:not(:disabled),[role="button"],.btn{transition:transform .12s cubic-bezier(.3,1.4,.5,1),background-color .15s,color .15s,box-shadow .15s,opacity .15s}
+button:not(:disabled):active,[role="button"]:active,.btn:not(:disabled):active{transform:scale(.97)}
+.icon-btn:not(:disabled):active{transform:scale(.9)}
+button:disabled{cursor:default}
+/* 파란 글자 줄이기: 글자 버튼은 진한 회색 · 강조는 굵기로 */
+.link-s{color:#4E5968;font-weight:700}
+.link-s:hover{color:var(--text,#191F28);opacity:1}
+.pill-blue{background:#F2F4F6;color:#4E5968}
+
+/* 학원 일정: 한 줄 = 이름 | 요일 · 시간 | › (위치 고정) */
+.sched-cols.focus{grid-template-columns:minmax(0,560px)!important;justify-content:center}
+.sched-cols.focus>div:first-child{display:none}
+.se-sec h4{font-size:15px;font-weight:800;margin:0 0 10px}
+.se-list{border-top:1px solid var(--line,#E5E8EB)}
+.se-row{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:start;border-bottom:1px solid var(--line,#E5E8EB);padding:6px 0}
+.se-name{display:flex;flex-direction:column;gap:2px;padding:12px 0 0 2px;min-width:0}
+.se-name b{font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.se-name small{font-size:12.5px;color:var(--sub);font-weight:600}
+.se-lines{display:flex;flex-direction:column}
+.se-line{display:grid;grid-template-columns:72px 116px minmax(0,1fr) 16px;align-items:center;gap:6px;height:46px;padding:0 10px;border-radius:12px;text-align:left;width:100%}
+.se-line:not(:disabled):hover{background:#F7F8FA}
+.se-line:not(:disabled):active{background:#F2F4F6;transform:scale(.985)}
+.se-d{font-size:15px;font-weight:700}
+.se-t{font-size:15px;color:#333D4B;font-feature-settings:"tnum"}
+.se-x{font-size:12px;color:var(--sub);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.se-chev{width:8px;height:8px;border-right:2px solid #B0B8C1;border-top:2px solid #B0B8C1;transform:rotate(45deg);justify-self:end}
+.se-row.ro .se-name b,.se-row.ro .se-d,.se-row.ro .se-t{color:#8B95A1}
+.se-line:disabled{cursor:default}
+.se-none{color:var(--sub);font-size:14px;padding:18px 0}
+@media (max-width:640px){.se-row{grid-template-columns:1fr}.se-name{padding:10px 2px 2px}.se-line{grid-template-columns:64px 112px minmax(0,1fr) 14px;padding:0 6px}}
+.se-act .drawer-body{display:flex;flex-direction:column;gap:8px}
+.se-act-w{font-size:15px;font-weight:700;color:#333D4B;margin:0 0 6px;font-feature-settings:"tnum"}
+.se-big{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px 18px;border-radius:16px;background:#F2F4F6;text-align:left;width:100%}
+.se-big b{font-size:16px;font-weight:800;color:var(--text,#191F28)}
+.se-big span{font-size:13px;color:var(--sub)}
+.se-big.warn.arm{background:#FDECEC}.se-big.warn.arm b,.se-big.warn.arm span{color:#D92D20}
+.sa-big{background:#191F28}.sa-big b{color:#fff}.sa-big span{color:#B0B8C1}
+.se-line.later .se-d,.se-line.later .se-t{color:#B0B8C1;font-weight:600}
+.sched-add.se-start{background:none;border:0;padding:0}
