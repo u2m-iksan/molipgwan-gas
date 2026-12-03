@@ -48,6 +48,12 @@ function groupFamilies(students) {
   return [...map.entries()].map(([id, kids]) => ({ id, kids }));
 }
 
+// 버전 표시 (오른쪽 아래 작게): 화면 = GitHub 에 올린 시각 · 서버 = 붙여넣은 Code.gs 시각
+if (window.MOLIP_VER && !document.getElementById('ver-tag')) {
+  const v = window.MOLIP_VER, el = document.createElement('div');
+  el.id = 'ver-tag'; el.textContent = `화면 ${v.app || '-'} · 서버 ${v.server || '-'}`;
+  document.body.appendChild(el);
+}
 async function route() {
   let me;
   try { me = await whoAmI(); }

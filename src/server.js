@@ -28,7 +28,7 @@ var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_ov
 
 /* ============ 진입 ============ */
 function doGet(e) {
-  var sha = ghSha_();
+  var gv = ghVer_(), sha = gv.sha;
   var r = { s: 'student', p: 'parent', t: 'teacher' }[(e && e.parameter && e.parameter.r) || ''] || null;
   var url = ScriptApp.getService().getUrl();
   var base = 'https://cdn.jsdelivr.net/gh/' + GH + '@' + sha + '/app/';
@@ -37,7 +37,7 @@ function doGet(e) {
     '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">' +
     '<link rel="stylesheet" href="' + base + 'css/app.css">' +
     '<link rel="stylesheet" href="' + base + 'css/polish.css">' +
-    '<script>window.MOLIP_ROLE=' + JSON.stringify(r) + ';window.MOLIP_ROOT=' + JSON.stringify(base) + ';window.MOLIP_GAS=true;' +
+    '<script>window.MOLIP_VER=' + JSON.stringify({ app: gv.at, server: SERVER_VER }) + ';window.MOLIP_ROLE=' + JSON.stringify(r) + ';window.MOLIP_ROOT=' + JSON.stringify(base) + ';window.MOLIP_GAS=true;' +
     'window.MOLIP_BASE=' + JSON.stringify(url) + ';window.MOLIP_URL=' + JSON.stringify(url + (r ? '?r=' + e.parameter.r : '')) + ';</script>' +
     '<script type="module" src="' + base + 'js/app.js"></script>' +
     '</head><body><div id="app"><div class="splash">불러오는 중…</div></div></body></html>';
@@ -47,21 +47,28 @@ function doGet(e) {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
-// GitHub 최신 커밋 (10분 캐시) → 그 커밋의 파일을 jsDelivr 에서 (같은 주소면 브라우저가 저장해 둔 것 사용)
-function ghSha_() {
-  var c = CacheService.getScriptCache(), sha = c.get('sha');
-  if (sha) return sha;
+// GitHub 최신 커밋 (1분 반 캐시) → 그 커밋의 파일을 jsDelivr 에서 (같은 주소면 브라우저가 저장해 둔 것 사용)
+//  { sha, at: 'MM/DD HH:mm' } — 앱 화면 아래에 '화면 버전'으로 표시
+function ghVer_() {
+  var c = CacheService.getScriptCache(), hit = c.get('ghv');
+  if (hit) return JSON.parse(hit);
+  var v = null;
   try {
-    var r = UrlFetchApp.fetch('https://api.github.com/repos/' + GH + '/commits/main', { headers: { Accept: 'application/vnd.github.sha' }, muteHttpExceptions: true });
-    if (r.getResponseCode() === 200) sha = r.getContentText().trim().slice(0, 40);
+    var r = UrlFetchApp.fetch('https://api.github.com/repos/' + GH + '/commits/main', { headers: { Accept: 'application/vnd.github+json' }, muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      var j = JSON.parse(r.getContentText());
+      v = { sha: j.sha, at: Utilities.formatDate(new Date(j.commit.committer.date), TZ, 'MM/dd HH:mm') };
+    }
   } catch (e) { /* GitHub 연결 실패 */ }
-  if (!sha) sha = PropertiesService.getScriptProperties().getProperty('last_sha') || 'main';
-  else PropertiesService.getScriptProperties().setProperty('last_sha', sha);
-  c.put('sha', sha, 600);
-  return sha;
+  var P = PropertiesService.getScriptProperties();
+  if (!v) { try { v = JSON.parse(P.getProperty('last_ver')); } catch (e) { v = null; } v = v || { sha: P.getProperty('last_sha') || 'main', at: '' }; }
+  else P.setProperty('last_ver', JSON.stringify(v));
+  c.put('ghv', JSON.stringify(v), 90);
+  return v;
 }
+function ghSha_() { return ghVer_().sha; }
 // 코드를 올린 직후 바로 반영하고 싶을 때 편집기에서 실행
-function refreshCode() { CacheService.getScriptCache().remove('sha'); return ghSha_(); }
+function refreshCode() { CacheService.getScriptCache().remove('ghv'); return ghVer_(); }
 
 /* ============ 앱이 부르는 단 하나의 입구 ============ */
 function api(fn, token, args) {
