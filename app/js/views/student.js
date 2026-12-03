@@ -381,7 +381,7 @@ ${SUM}
               <span class="sa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
               <span class="sa-title">${esc(i.title)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${run || sec ? `<small class="sa-tm">${run ? '<i class="sa-run"></i>공부 중 ' : ''}${sec ? dur(sec) : ''}</small>` : ''}</span>
             </button>
-            <button type="button" class="sa-pctb${pc >= 100 ? ' full' : ''}" data-pct="${esc(i.id)}" aria-label="얼마나 했는지 입력"><b>${pc}%</b><small>했어요</small></button>
+            <button type="button" class="sa-pctb${pc >= 100 ? ' full' : ''}" data-pct="${esc(i.id)}" aria-label="얼마나 했는지 입력"><b>${pc}%</b></button>
           </div>
           <div class="sa-bar2"><i style="width:${Math.min(100, pc)}%"></i></div>
         </li>`;
