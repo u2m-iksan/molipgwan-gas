@@ -197,9 +197,9 @@ export async function renderRewards(body, { me } = {}) {
 
   /* ---------- 룰렛 상품 ---------- */
   function drawPrizes() {
-    $('#rw-prize').innerHTML = `<div class="set-h"><h3>룰렛 상품</h3><span>가중치가 클수록 잘 나와요</span></div>
-      <div class="rw-pz"><div class="rw-pr rw-th"><span></span><span>상품</span><span>가중치</span><span>잔여</span><span></span></div>
-      ${st.prizes.map((p, i) => row(p, i)).join('')}</div>
+    $('#rw-prize').innerHTML = `<div class="set-h"><h3>룰렛 상품</h3><span>숫자가 클수록 잘 나와요</span></div>
+      ${st.prizes.length ? `<div class="rw-pz"><div class="rw-pr rw-th"><span></span><span>상품</span><span>가중치</span><span>잔여</span><span></span></div>
+      ${st.prizes.map((p, i) => row(p, i)).join('')}</div>` : '<p class="rw-none rw-pz-none">아직 상품이 없어요</p>'}
       <div class="rw-pf"><button type="button" class="link-s" id="pz-add">+ 상품 추가</button><button type="button" class="btn btn-primary btn-sm" id="pz-save">저장</button></div>`;
     function row(p, i) {
       const tw = st.prizes.filter((x) => Number(x.stock) > 0).reduce((a, x) => a + (Number(x.weight) || 0), 0);

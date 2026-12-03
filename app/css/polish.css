@@ -1814,3 +1814,105 @@ button:disabled{cursor:default}
 .sa-big{background:#191F28}.sa-big b{color:#fff}.sa-big span{color:#B0B8C1}
 .se-line.later .se-d,.se-line.later .se-t{color:#B0B8C1;font-weight:600}
 .sched-add.se-start{background:none;border:0;padding:0}
+
+/* ===== 정돈 v2: 색은 아껴 쓰고, 자리는 고정 ===== */
+:root{--ink:#191F28;--ink2:#333D4B;--ink3:#4E5968;--mute:#8B95A1;--hair:#E5E8EB;--fill:#F2F4F6}
+/* 폭 맞추기: 머리줄과 본문을 같은 폭 · 같은 여백 */
+.sa-main{max-width:1280px;padding:16px 20px 20px}
+/* 학생 머리줄: 버튼은 모두 같은 회색 알약, 할 일(등원 체크)만 검정 */
+.sa-rq,.sa-wal,.sa-me{background:var(--fill)!important;color:var(--ink2)!important;font-weight:700}
+.sa-wal b{color:var(--ink)}
+.att-btn{background:var(--fill);color:var(--ink2)}
+.att-btn.need{background:var(--ink);color:#fff;animation:none;box-shadow:0 0 0 0 rgba(25,31,40,.35);animation:needPulse 2s ease-out infinite}
+@keyframes needPulse{0%{box-shadow:0 0 0 0 rgba(25,31,40,.28)}70%{box-shadow:0 0 0 8px rgba(25,31,40,0)}100%{box-shadow:0 0 0 0 rgba(25,31,40,0)}}
+/* 카드: 테두리는 한 가지 색, 상태는 이름 앞 점으로만 */
+.ov-card.oc,.ov-card.oc.red,.ov-card.oc.orange,.ov-card.oc.green{border:1px solid var(--hair);background:#fff}
+.ov-card.oc .oc-name{position:relative;padding-left:14px}
+.ov-card.oc .oc-name::before{content:"";position:absolute;left:0;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:#D1D6DB}
+.ov-card.oc.red .oc-name::before{background:#F04452}
+.ov-card.oc.orange .oc-name::before{background:#FF9F1C}
+.ov-card.oc.green .oc-name::before{background:#1FB264}
+.oc-iss li{color:var(--ink3)!important}
+.pl-card,.pl-card.red,.pl-card.orange{border:1px solid var(--hair)!important;background:#fff}
+.pl-card.red:hover{border-color:#D1D6DB!important}
+/* 시간표 블럭: 글자는 진하게, 색은 배경 · 왼쪽 줄로만 */
+.blk{border-width:0 0 0 3px;border-radius:6px}
+.blk-학교{--bg:#F4F5F7;--bd:#C9CED4;--fg:#4E5968}
+.blk-학원{--bg:#EEF3FB;--bd:#7FA6E6;--fg:#24324A}
+.blk-기타{--bg:#FDF5EA;--bd:#E9B46A;--fg:#4A3418}
+.blk-코칭{--bg:#ECF7F1;--bd:#5CC08A;--fg:#173B28}
+/* 제목 줄: 항상 [제목 · 보조 글자 · (오른쪽) 버튼] 자리 고정 */
+.t-head{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:16px}
+.t-head h2{margin:0}
+.t-head .count,.set-h span,.sa-h span{color:var(--mute);font-weight:600}
+.set-h{display:flex;align-items:center;gap:10px}
+.set-h h3{margin:0;font-size:16px;font-weight:800}
+.set-h>span{margin-left:auto;font-size:12.5px}
+.set-h>.link-s,.set-h>button{margin-left:auto}
+.set-h>span+button,.set-h>span+.link-s{margin-left:10px}
+/* 설정: 한 묶음씩 · 가운데 한 줄 */
+.set-one{max-width:760px;display:flex;flex-direction:column;gap:16px}
+.set-one>[hidden]{display:none!important}
+/* 알약: 채도 낮춤 */
+.pill-green{background:#EAF6EF;color:#1E7B4C}
+.pill-orange{background:#FFF3E2;color:#B25E00}
+.pill-red{background:#FDECEE;color:#C8323F}
+/* 숫자 강조는 굵기와 진한 글자로 (파랑 대신) */
+.sa-pctb b{color:var(--ink)}
+.sa-pctb.full b{color:#1E7B4C}
+.sa-bar2 i{background:var(--ink2)}
+.mr-mine{background:var(--fill)}.mr-mine span,.mr-mine b,.mr-mine em{color:var(--ink)}
+.ac-pick em{color:var(--ink)}
+.rq-kinds button.on,.rw-tabs button.on{background:var(--ink);color:#fff}
+.pp-grid button.on{background:var(--ink)}
+.sa-big{background:var(--ink)}
+/* 빈 상태 문구 통일 */
+.empty,.rw-none,.ib-none,.rq-none,.se-none,.pa-none{color:var(--mute)!important;font-size:14px}
+.btn-mk{background:var(--fill);color:var(--ink2)}
+/* 섹션 머리: 제목 바로 옆에 날짜, 오른쪽 끝에 버튼 */
+.sa-h{justify-content:flex-start;gap:8px;align-items:center}
+.sa-h h3{margin:0}
+.sa-h>span{font-size:13px}
+.sa-h>.link-s,.sa-h>.tt-acts{margin-left:auto}
+.pg-item.on{background:var(--fill)}.pg-item.on b{color:var(--ink)}
+.xs-tile.good .xs-subs b,.xs-tile.weak .xs-subs b,.xs-tile .xs-subs b{color:var(--ink)!important}
+.xs-tile.good h4::before,.xs-tile.weak h4::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle;background:#1FB264}
+.xs-tile.weak h4::before{background:#F04452}
+.tag{background:var(--fill);color:var(--ink3);border-color:transparent}
+.wl-num.ok,.st-free b{color:var(--ink)}
+.rq .drawer-head{gap:6px}
+.rq .drawer-head h3{flex:1}
+.rq-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rq-back[hidden]{display:none}
+.rq-pick{display:flex;flex-direction:column;gap:8px}
+.rq-pick button{display:grid;grid-template-columns:1fr 16px;grid-template-rows:auto auto auto;align-items:center;text-align:left;padding:16px 18px;border-radius:16px;background:var(--fill);row-gap:2px}
+.rq-pick b{font-size:16px;font-weight:800;color:var(--ink)}
+.rq-pick span{grid-column:1;font-size:14px;color:var(--ink2)}
+.rq-pick small{grid-column:1;font-size:12.5px;color:var(--mute)}
+.rq-pick .se-chev{grid-column:2;grid-row:1/4}
+.rq-f{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+.rq-pick{animation:fadeIn .2s ease}
+.now-card.cur{border:1.5px solid var(--ink);background:#fff;box-shadow:0 6px 20px rgba(25,31,40,.06)}
+.now-card.cur .now-tag{background:var(--ink)}
+.now-card.next .now-tag{background:var(--fill);color:var(--ink2)}
+/* 시간표 블럭: 왼쪽 굵은 줄 없이 얇은 테두리 한 겹 */
+.blk{border-width:1px!important;border-style:solid;border-radius:8px}
+.blk-학교{--bg:#F4F5F7;--bd:#E1E4E8;--fg:#4E5968}
+.blk-학원{--bg:#EEF3FB;--bd:#D5E1F5;--fg:#24324A}
+.blk-기타{--bg:#FDF5EA;--bd:#F1DEC2;--fg:#4A3418}
+.blk-코칭{--bg:#ECF7F1;--bd:#CBE9D8;--fg:#173B28}
+.rw-pz-none{padding:14px 0;text-align:center}
+/* 오늘 칸: 파랑 대신 검정 */
+.wk-col.today-col .wk-day,.wk-col.today-col.vac .wk-day{background:var(--ink)!important;color:#fff}
+.wk-col.today-col .wk-body{background:rgba(25,31,40,.025)}
+/* 학부모: 고른 아이는 검정 테두리 · 몰입 중은 초록 점만 */
+.pa-kids2 .pa-kid,.pa-kids2 .pa-kid.on{border-color:var(--hair)!important}
+.pa-kids2:not(:has(.pa-kid:only-child)) .pa-kid.cur{box-shadow:none!important;border-color:var(--ink)!important;border-width:1.5px}
+.pa-kids2 .pa-kid:not(.cur){opacity:.6}
+.pa-coach{background:var(--fill)}.pa-coach span{color:var(--ink3)}.pa-coach b{color:var(--ink)}
+.today{background:var(--ink)}
+/* 진행 막대: 요일 색 대신 한 가지 진한 색 · 숫자는 검정 (90% 이상만 초록) */
+.sb-track i{background:var(--ink2)!important}
+.sb-lg{display:none}
+.pl-avg.r,.pl-pct.r{color:var(--ink)}
+.pl-avg.g,.pl-pct.g{color:#1E7B4C}

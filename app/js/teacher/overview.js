@@ -26,11 +26,10 @@ export async function renderOverview(body, { me } = {}) {
       <div class="seg" id="ov-f"></div>
       <div class="seg" id="ov-l">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
       <div class="spacer"></div>
-      <span class="ov-rule">빨강: 계획 없음 · 스톱워치 2일 공백 &nbsp;·&nbsp; 주황: 최근 2일 순공 2시간 미만</span>
     </div>
     <div id="ov-ret"></div>
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
-    <div id="ov-stu" class="ov-stu"></div>`;
+    <div id="ov-stu" class="ov-stu" hidden></div>`;   // 학생 목록은 '학생' 메뉴로 (여기선 카드 → 학생 창만)
   // 학생 관리: 현황 카드 아래 전체 학생 목록 (카드 누르면 학생 정보 열기)
   const stuApi = renderStudents($('#ov-stu'));
 

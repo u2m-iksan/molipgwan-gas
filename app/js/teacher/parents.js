@@ -23,10 +23,10 @@ const STATE = {
 };
 const ORDER = { miss: 0, draft: 1, pub: 2, wait: 3, sent: 4, none: 5 };
 const TILES = [
-  ['done', '상담 완료', (x) => !!x.c, ''],
-  ['draft', '보고서 저장 전', (x) => x.state === 'draft', 'hot-o'],
-  ['pub', '카톡 전송 전', (x) => x.state === 'pub', 'hot-r'],
-  ['sent', '전송 완료', (x) => x.state === 'sent', ''],
+  ['done', '상담함', (x) => !!x.c, ''],
+  ['draft', '저장 전', (x) => x.state === 'draft', 'hot-o'],
+  ['pub', '보낼 것', (x) => x.state === 'pub', 'hot-r'],
+  ['sent', '보냄', (x) => x.state === 'sent', ''],
 ];
 
 export async function renderParents(body) {

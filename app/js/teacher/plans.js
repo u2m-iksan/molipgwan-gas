@@ -62,8 +62,8 @@ export async function renderPlans(body) {
     const avg = vals.length ? Math.round(vals.reduce((a, v) => a + v, 0) / vals.length) : null;
     const state = !plan ? 'none' : plan.due_date && plan.due_date < t ? 'over' : 'ok';
     // 진행률 최근 2일 미입력 (계획 시작 이후 날짜만 · 학원 숙제 항목 제외)
-    let miss = 0;
-    if (plan) {
+    let miss = 0;   // (시트 버전) 매일 진행률 입력이 없어서 쓰지 않음
+    if (false) {
       const days = win.filter((x) => x >= plan.start_date);
       const normal = its.filter((i) => !i.academy);
       if (days.length && normal.length && !normal.some((i) => i.h.some((p) => days.includes(p.on_date)))) miss = days.length;

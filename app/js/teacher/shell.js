@@ -12,11 +12,13 @@ import { renderSettings } from './settings.js';
 import { renderPlans } from './plans.js';
 import { renderParents } from './parents.js';
 import { renderRewards } from './rewards.js';
+import { renderStudents } from './students.js';
 import { openInbox, countInbox } from './inbox.js';
 import { purgeOld } from '../data/chat.js';
 
 const TABS = [
   { id: 'overview', label: '전체 현황' },
+  { id: 'students', label: '학생' },
   { id: 'plans', label: '이행도 관리' },
   { id: 'coaching', label: '코칭' },
   { id: 'parents', label: '학부모 안내' },
@@ -24,8 +26,8 @@ const TABS = [
   { id: 'rewards', label: '코인' },
   { id: 'settings', label: '설정' },
 ];
-const READY = { students: renderOverview, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
-const PARENT = { consult: 'coaching', students: 'overview', reports: 'parents', chat: 'parents' };   // 하위 화면 → 메뉴 강조
+const READY = { students: renderStudents, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
+const PARENT = { consult: 'coaching', reports: 'parents', chat: 'parents' };   // 하위 화면 → 메뉴 강조
 const DEFAULT_TAB = 'overview';
 
 export function renderTeacher({ me, onLogout }) {
