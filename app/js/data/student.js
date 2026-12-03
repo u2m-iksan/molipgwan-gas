@@ -163,7 +163,7 @@ export async function loadWeekDone(studentId) {
   return { weekDone: sum(rows), todayDone: sum(today_), weekBySub: bySubject(rows), todayBySub: bySubject(today_) };
 }
 
-/* ---------- 학생 자율 계획 (보강 대상 · 계획 없음) ---------- */
+/* ---------- 학생 자율 계획 (보강 대상 계획 없음) ---------- */
 // 이번 주 상담일이 지났는데 새 계획이 없으면 보강 대상 → 다음 상담일까지 직접 계획
 //  반환: null(필요 없음) | { reason: 'makeup' | 'none', due, scheduled }
 export function selfPlanNeed(plan, sched, t = today()) {

@@ -14,7 +14,7 @@ export function deviceLabel() {
     : /Android/.test(u) ? (/Mobile/.test(u) ? 'Android 폰' : 'Android 태블릿') : /Mac/.test(u) ? 'Mac' : /Windows/.test(u) ? 'Windows' : '기기';
   const br = /Edg\//.test(u) ? 'Edge' : /SamsungBrowser/.test(u) ? '삼성 인터넷' : /CriOS|Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : '';
   const app = matchMedia('(display-mode: standalone)').matches || navigator.standalone ? '홈 화면 앱' : br;
-  return [os, app].filter(Boolean).join(' · ');
+  return [os, app].filter(Boolean).join(' ');
 }
 
 // 살아 있음 기록 + 선생님이 로그아웃 요청했는지 → true 면 로그아웃해야 함

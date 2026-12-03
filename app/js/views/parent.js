@@ -76,8 +76,8 @@ export async function renderParentHome({ students, onLogout }) {
     void sat;
     return `<button type="button" class="pa-kid${on ? ' on' : ''}${out ? ' out' : ''}${students[st.cur] === s ? ' cur' : ''}" data-k="${students.indexOf(s)}">
       <div class="pa-kid-h"><b>${esc(s.name)}</b><span>${esc(s.grade || '')}</span></div>
-      <div class="pa-st"><i></i>${on ? (a && !a.paused_at ? `${esc(a.subject)} 몰입 중` : '몰입 중') : out ? `외출 · ${esc(out.name)}` : blk ? `${esc(blk.name)}${blk.moving ? ' 끝 · 이동 중' : ''}` : closed || at?.kind === '하원' ? '하원' : '아직 등원 전'}</div>
-      ${out ? `<div class="pa-ret">${out.moving ? '이동 중 · ' : ''}${out.back ? `${out.back} 복귀 예정` : '복귀 시간 미정'}</div>` : ''}
+      <div class="pa-st"><i></i>${on ? (a && !a.paused_at ? `${esc(a.subject)} 몰입 중` : '몰입 중') : out ? `외출 ${esc(out.name)}` : blk ? `${esc(blk.name)}${blk.moving ? ' 끝 이동 중' : ''}` : closed || at?.kind === '하원' ? '하원' : '아직 등원 전'}</div>
+      ${out ? `<div class="pa-ret">${out.moving ? '이동 중 ' : ''}${out.back ? `${out.back} 복귀 예정` : '복귀 시간 미정'}</div>` : ''}
     </button>`;
   };
   async function drawHome() {
@@ -129,7 +129,7 @@ export async function renderParentHome({ students, onLogout }) {
   function drawReport() {
     const box = $('#pa-report'); if (!box) return;
     const list = st.reps.get(kid().id) || [], r = list[0];
-    const head = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}상담 보고서</h3>${r ? `<span>${md(r.period_end || r.published_at?.slice(0, 10))} 상담${r.read_at ? '' : ' · <b class="pa-new">새 보고서</b>'}</span>` : ''}</div>`;
+    const head = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}상담 보고서</h3>${r ? `<span>${md(r.period_end || r.published_at?.slice(0, 10))} 상담${r.read_at ? '' : ' <b class="pa-new">새 보고서</b>'}</span>` : ''}</div>`;
     if (!r) { box.innerHTML = `${head}<p class="pa-none">아직 공개된 보고서가 없습니다.</p>`; return; }
     box.innerHTML = `${head}<button type="button" class="pa-paper" id="pa-paper" aria-label="보고서 크게 보기"></button>
       <div class="pa-rep-f"><button type="button" class="btn btn-primary" id="pa-open">크게 보기</button>

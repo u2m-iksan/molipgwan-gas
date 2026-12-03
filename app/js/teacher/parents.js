@@ -117,7 +117,7 @@ export async function renderParents(body) {
   function drawReport() {
     const x = rowOf(st.cur.id), el = $('#pg-rep');
     const [lbl, cls] = STATE[x.state];
-    const head = `<div class="pg-h"><button type="button" class="icon-btn pg-back" id="pg-back" aria-label="목록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b>${esc(x.s.name)} · 이번 주 보고서</b><small>${md(st.mon)} – ${md(addDays(st.mon, 6))}</small></div>
+    const head = `<div class="pg-h"><button type="button" class="icon-btn pg-back" id="pg-back" aria-label="목록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b>${esc(x.s.name)} 이번 주 보고서</b><small>${md(st.mon)} – ${md(addDays(st.mon, 6))}</small></div>
       ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>`;
     const consult = x.on ? `<a class="btn btn-sm ${x.c ? 'btn-gray' : 'btn-primary'}" href="#/consult?sid=${esc(x.s.id)}&on=${x.on}">${x.c ? '상담 열기' : '상담 시작'}</a>` : '';
     let main;
@@ -126,7 +126,7 @@ export async function renderParents(body) {
       const rates = (x.r.rates || []).filter((r) => r.rate != null);
       const avg = rates.length ? Math.round(rates.reduce((a, r) => a + r.rate, 0) / rates.length) : null;
       main = `<dl class="pg-meta">
-          <div><dt>상담일</dt><dd>${md(x.on)}(${dow(x.on)}) · ${esc(x.c.kind || '')}</dd></div>
+          <div><dt>상담일</dt><dd>${md(x.on)}(${dow(x.on)}) ${esc(x.c.kind || '')}</dd></div>
           <div><dt>평균 이행도</dt><dd>${avg != null ? `<b class="${avg >= 90 ? 'g' : avg < 50 ? 'r' : ''}">${avg}%</b>` : '-'}</dd></div>
           ${badges.length ? `<div><dt>배지</dt><dd>${badges.map((b) => `<span class="rp-bd">${esc(b)}</span>`).join('')}</dd></div>` : ''}
         </dl>

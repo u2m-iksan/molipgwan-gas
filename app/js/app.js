@@ -51,7 +51,7 @@ function groupFamilies(students) {
 // 버전 표시 (오른쪽 아래 작게): 화면 = GitHub 에 올린 시각 · 서버 = 붙여넣은 Code.gs 시각
 if (window.MOLIP_VER && !document.getElementById('ver-tag')) {
   const v = window.MOLIP_VER, el = document.createElement('div');
-  el.id = 'ver-tag'; el.textContent = `화면 ${v.app || '-'} · 서버 ${v.server || '-'}`;
+  el.id = 'ver-tag'; el.textContent = `화면 ${v.app || '-'} 서버 ${v.server || '-'}`;
   document.body.appendChild(el);
 }
 async function route() {
@@ -108,14 +108,14 @@ async function route() {
     title: '자녀 선택',
     items: fams.map((f) => ({
       id: f.id, initial: f.kids[0].name.slice(-1),
-      label: f.kids.map((k) => k.name).join(' · '),
-      sub: f.kids.map((k) => k.grade).join(' · '),
+      label: f.kids.map((k) => k.name).join(' '),
+      sub: f.kids.map((k) => k.grade).join(' '),
     })),
     onPick: choose, onLogout: logout,
   });
 }
 
-/* 선생님: 학생 · 학부모 화면 그대로 열어보기 (#/as/s/학생id · #/as/p/가족id) */
+/* 선생님: 학생 학부모 화면 그대로 열어보기 (#/as/s/학생id #/as/p/가족id) */
 async function renderPreview(kind, id) {
   const back = () => {
     let h = '';
@@ -129,7 +129,7 @@ async function renderPreview(kind, id) {
   if (kind === 's') await renderStudentHome({ student: data[0], onLogout: back });
   else await renderParentHome({ students: data, onLogout: back });
   document.body.classList.add('is-preview');
-  document.body.insertAdjacentHTML('beforeend', `<div class="pv-bar" role="status"><span><b>${esc(data.map((s) => s.name).join(' · '))}</b> ${kind === 's' ? '학생' : '학부모'} 화면</span><button type="button" id="pv-x">선생님 화면으로</button></div>`);
+  document.body.insertAdjacentHTML('beforeend', `<div class="pv-bar" role="status"><span><b>${esc(data.map((s) => s.name).join(' '))}</b> ${kind === 's' ? '학생' : '학부모'} 화면</span><button type="button" id="pv-x">선생님 화면으로</button></div>`);
   document.getElementById('pv-x').addEventListener('click', back);
 }
 

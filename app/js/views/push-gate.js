@@ -28,7 +28,7 @@ export async function pushGate(studentId) {
       <ol class="pg-steps"><li>아래 <b>공유 버튼</b>(네모에 위 화살표)을 눌러요</li><li><b>홈 화면에 추가</b>를 눌러요</li><li>홈 화면의 <b>몰입관</b> 아이콘으로 다시 열어요</li></ol>`;
     if (s === 'denied') return `
       <b class="pg-t">알림이 꺼져 있어요</b>
-      <p class="pg-d">등원 시간 · 공부 시간 알림을 받아야 앱을 쓸 수 있어요.</p>
+      <p class="pg-d">등원 시간 공부 시간 알림을 받아야 앱을 쓸 수 있어요.</p>
       <ol class="pg-steps">${isAndroid()
         ? '<li>주소창 왼쪽 <b>자물쇠(설정) 아이콘</b> → <b>권한</b> → <b>알림 허용</b></li><li>또는 휴대폰 설정 → 앱 → Chrome → 알림 켜기</li>'
         : '<li>휴대폰 <b>설정</b> → <b>알림</b> → <b>몰입관</b></li><li><b>알림 허용</b>을 켜요</li>'}
@@ -36,7 +36,7 @@ export async function pushGate(studentId) {
       <button type="button" class="btn btn-primary pg-btn" data-g="re">다시 확인</button>`;
     return `
       <b class="pg-t">알림을 켜 주세요</b>
-      <p class="pg-d">등원 시간 · 스톱워치 1시간마다 · 이행도 입력 시간을 알려 드려요. 알림을 켜야 앱을 쓸 수 있어요.</p>
+      <p class="pg-d">등원 시간 스톱워치 1시간마다 이행도 입력 시간을 알려 드려요. 알림을 켜야 앱을 쓸 수 있어요.</p>
       <button type="button" class="btn btn-primary pg-btn" data-g="on">알림 켜기</button>`;
   };
   const draw = () => {

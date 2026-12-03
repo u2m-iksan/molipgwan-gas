@@ -30,15 +30,15 @@ export function openInbox({ me, onChange } = {}) {
     $('#ib-b', m).innerHTML = `
       <section class="ib-sec"><h4>학생 신청 ${pend.length ? `<span class="ib-n">${pend.length}</span>` : ''}</h4>
         <ul class="ib-list">${pend.map((r) => `<li data-rq="${esc(r.id)}"><span class="pill ${KP[r.kind] || 'pill-gray'}">${esc(r.kind)}</span>
-          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(reqWhen(r))}${r.reason ? ` · ${esc(r.reason)}` : ''}</span></div>
+          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(reqWhen(r))}${r.reason ? ` ${esc(r.reason)}` : ''}</span></div>
           <span class="ib-b"><button type="button" class="btn btn-sm btn-gray" data-no>반려</button><button type="button" class="btn btn-sm btn-primary" data-ok>승인</button></span></li>`).join('')
           || '<li class="ib-none">새 신청이 없습니다</li>'}
         ${done.map((r) => `<li class="done" data-rq="${esc(r.id)}"><span class="pill pill-gray">${esc(r.kind)}</span>
-          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(reqWhen(r))} · <em class="${r.status === '승인' ? 'ok' : 'no'}">${esc(r.status)}</em>${r.kind === '코칭 변경' && r.status === '승인' ? ' · 코칭 탭에서 옮겨 주세요' : ''}</span></div>
+          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(reqWhen(r))} <em class="${r.status === '승인' ? 'ok' : 'no'}">${esc(r.status)}</em>${r.kind === '코칭 변경' && r.status === '승인' ? ' 코칭 탭에서 옮겨 주세요' : ''}</span></div>
           <button type="button" class="link-s" data-undo>되돌리기</button></li>`).join('')}</ul></section>
       <section class="ib-sec"><h4>학원 일정 변경 ${acad.length ? `<span class="ib-n">${acad.length}</span>` : ''}${acad.length > 1 ? '<button type="button" class="link-s" id="ib-all">모두 확인</button>' : ''}</h4>
         <ul class="ib-list">${acad.map((r) => `<li data-ac="${esc(r.id)}"><span class="pill ${/취소|삭제/.test(r.action) ? 'pill-red' : r.action === '변경' || r.action === '휴강' ? 'pill-orange' : 'pill-blue'}">${esc(r.action)}</span>
-          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(r.summary)} · ${when(r.created_at)}</span></div>
+          <div class="ib-t"><b>${nm(r.student_id)}</b><span>${esc(r.summary)} ${when(r.created_at)}</span></div>
           <button type="button" class="btn btn-sm btn-gray" data-chk>확인</button></li>`).join('') || '<li class="ib-none">새 변경이 없습니다</li>'}</ul></section>`;
     const all = [...pend, ...done];
     $('#ib-b', m).querySelectorAll('[data-rq] button').forEach((b) => b.addEventListener('click', async () => {

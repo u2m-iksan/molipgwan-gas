@@ -18,7 +18,6 @@ import { purgeOld } from '../data/chat.js';
 
 const TABS = [
   { id: 'overview', label: '전체 현황' },
-  { id: 'students', label: '학생' },
   { id: 'plans', label: '이행도 관리' },
   { id: 'coaching', label: '코칭' },
   { id: 'parents', label: '학부모 안내' },
@@ -26,7 +25,7 @@ const TABS = [
   { id: 'rewards', label: '코인' },
   { id: 'settings', label: '설정' },
 ];
-const READY = { students: renderStudents, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
+const READY = { students: renderOverview, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
 const PARENT = { consult: 'coaching', reports: 'parents', chat: 'parents' };   // 하위 화면 → 메뉴 강조
 const DEFAULT_TAB = 'overview';
 
@@ -48,7 +47,7 @@ export function renderTeacher({ me, onLogout }) {
         <div class="spacer"></div>
         <button type="button" class="t-board" id="board" aria-label="전자칠판" title="전자칠판"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8 20h8M12 16.5V20"/></svg></button>
         <button type="button" class="t-board" id="live" aria-label="현황판" title="현황판"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></button>
-        <button type="button" class="t-board t-bell" id="bell" aria-label="알림" title="학생 신청 · 학원 일정 변경"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="t-bell-n" id="bell-n" hidden></i></button>
+        <button type="button" class="t-board t-bell" id="bell" aria-label="알림" title="학생 신청 학원 일정 변경"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="t-bell-n" id="bell-n" hidden></i></button>
         <span class="chip t-me">${esc(me.name)} 선생님</span>
         <button type="button" class="chip muted" id="lo">로그아웃</button>
       </div></header>

@@ -83,7 +83,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
       const sub = g0.category === '학원' ? (g0.subject ? subjectLabel(g0) : '') : g0.category === '기타' ? '기타' : '';
       return `<div class="se-row${ro ? ' ro' : ''}">
         <div class="se-name"><b>${esc(g0.title)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-        <div class="se-lines">${bl.map(([g, i]) => { const tl = [termTxt(g), limitLabel(g)].filter(Boolean).join(' · '); return `<button type="button" class="se-line${now(g) ? ' later' : ''}" data-pick="${i}"${ro ? ' disabled' : ''}>
+        <div class="se-lines">${bl.map(([g, i]) => { const tl = [termTxt(g), limitLabel(g)].filter(Boolean).join(' '); return `<button type="button" class="se-line${now(g) ? ' later' : ''}" data-pick="${i}"${ro ? ' disabled' : ''}>
           <span class="se-d">${dayRun(g.weekdays)}</span><span class="se-t">${hm(g.start_time)} – ${hm(g.end_time)}</span>${tl ? `<span class="se-x">${esc(tl)}</span>` : '<span class="se-x"></span>'}${ro ? '' : '<i class="se-chev" aria-hidden="true"></i>'}</button>`; }).join('')}</div>
       </div>`;
     }).join('')}</div>`;
@@ -102,7 +102,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
           <div class="spacer"></div>
           <div class="wk-legend">${['학교', '학원', '기타', '코칭'].map((c) => `<span class="lg lg-${c}">${c}</span>`).join('')}</div>
-          ${mon >= thisMon ? `<button type="button" class="btn-mk" data-makeup="${mon === thisMon ? t : mon}">+ 보강·일정</button>` : '<span class="wk-lock">지난 주 · 보기만</span>'}
+          ${mon >= thisMon ? `<button type="button" class="btn-mk" data-makeup="${mon === thisMon ? t : mon}">+ 이번 주 일정</button>` : '<span class="wk-lock">지난 주 보기만</span>'}
         </div>
         <div class="wk-scroll">${weekGrid(rows, mon, t, HOUR_PX, { fitH: Math.round(Math.min(520, Math.max(300, innerHeight * 0.46))), squeezeSchool: true })}</div>
       </section>
@@ -125,13 +125,13 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
 
           <div class="sched-sec se-sec">
-            <h4>${student ? '내 학원' : '학교 · 학원 · 기타'}</h4>
+            <h4>${student ? '내 학원' : '학교 학원 기타'}</h4>
             ${listHtml()}
           </div>
         </div>
 
         ${!editing && !adding ? `<div class="sched-add se-start">
-          <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 · 바뀐 시간</span></button>
+          <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 바뀐 시간</span></button>
           <p class="sub-s">시간이 바뀌었거나 그만 다니면 목록에서 그 학원을 누르세요.</p>
         </div>` : ''}
         <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
@@ -140,7 +140,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           <div data-step="1">
           ${student ? '' : `<div class="field"><span class="lbl">구분</span><div class="seg seg-wide" id="a-cat">${CATS.map((c) => `<button type="button" data-v="${c}">${c}</button>`).join('')}</div></div>`}
           <div class="field"><label for="a-title">이름</label><div class="input"><input id="a-title" placeholder="예: 수학학원" autocomplete="off" value="${esc(editing?.title || '')}"></div></div>
-          <div class="field" id="a-subw"><span class="lbl">과목 <span class="opt">학원 숙제 이행률에 사용 · 세부 과목은 선택</span></span>
+          <div class="field" id="a-subw"><span class="lbl">과목 <span class="opt">학원 숙제 이행률에 사용 세부 과목은 선택</span></span>
             <div class="chips" id="a-sub">${[...SUBJECTS.filter((x) => x !== '기타'), '기타'].map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div>
             <div class="chips sub-det" id="a-det" hidden></div></div>
           </div>
@@ -157,7 +157,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
             <div class="field"><label for="a-from">시작일</label><div class="input"><input id="a-from" type="date" value="${t}"></div></div>
             <div class="field"><label for="a-to">종료일</label><div class="input"><input id="a-to" type="date" value="${addDays(addMonths(t, 1), -1)}"></div></div>
           </div>
-          <div class="field"><span class="lbl">학기 · 방학 <span class="opt">잘 모르면 '항상'</span></span>
+          <div class="field"><span class="lbl">학기 방학 <span class="opt">잘 모르면 '항상'</span></span>
             <div class="seg seg-wide" id="a-term"><button type="button" data-v="">항상</button><button type="button" data-v="학기">학기 중</button><button type="button" data-v="방학">방학 중</button></div></div>
           </div>
           <p class="err" id="a-err" role="alert"></p>
@@ -184,7 +184,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
       $$('#c-day button', root).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === pick.day));
       $('#c-time', root).innerHTML = slotTimes(cfg).map((tm) => {
         const n = count(pick.day, tm), c = clash(pick.day, tm);
-        return `<option value="${tm}"${tm === pick.time ? ' selected' : ''}>${tm}${n ? ` · ${n}명` : ''}${c ? ` · ${c.title} 겹침` : ''}</option>`;
+        return `<option value="${tm}"${tm === pick.time ? ' selected' : ''}>${tm}${n ? ` ${n}명` : ''}${c ? ` ${c.title} 겹침` : ''}</option>`;
       }).join('');
       if (!pick.time || !slotTimes(cfg).includes(pick.time)) pick.time = $('#c-time', root).value;
       const c = clash(pick.day, pick.time);
@@ -315,8 +315,8 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     const i = Number(b.dataset.pick), g = groups[i];
     const m = sheet(`<div class="modal modal-s se-act" role="dialog" aria-label="${esc(g.title)}">
       <div class="drawer-head"><h3>${esc(g.title)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-      <div class="drawer-body"><p class="se-act-w">${dayRun(g.weekdays)} · ${hm(g.start_time)} – ${hm(g.end_time)}</p>
-        <button type="button" class="se-big" id="sx-edit"><b>시간 · 요일 바꾸기</b><span>바뀐 시간으로 다시 정해요</span></button>
+      <div class="drawer-body"><p class="se-act-w">${dayRun(g.weekdays)} ${hm(g.start_time)} – ${hm(g.end_time)}</p>
+        <button type="button" class="se-big" id="sx-edit"><b>시간 요일 바꾸기</b><span>바뀐 시간으로 다시 정해요</span></button>
         <button type="button" class="se-big warn" id="sx-del"><b>그만 다녀요</b><span>오늘부터 시간표에서 빠져요</span></button>
       </div></div>`, 'center');
     $('#sx-edit', m).addEventListener('click', () => { m.close(); again({ editIdx: i }); });

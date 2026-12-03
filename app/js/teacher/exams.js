@@ -18,7 +18,7 @@ const subName = (s) => `${s.subject}${s.subject_detail ? ` ${s.subject_detail}` 
 // 점수 한 칸: "92 · 2등급" / "88 · A" / "84 · 91%"
 function scoreText(s, type) {
   const v = isMock(type) ? (s.percentile != null ? `${s.percentile}%` : '') : (s.grade_level ?? s.achievement ?? '');
-  return [s.raw_score ?? '', v].filter((x) => x !== '').join(' · ') || '-';
+  return [s.raw_score ?? '', v].filter((x) => x !== '').join(' ') || '-';
 }
 
 export async function renderExams(body) {
@@ -85,13 +85,13 @@ export async function renderExams(body) {
       const sum = summarize(exams);
       return `<article class="card xc${sum ? '' : ' none'}" data-id="${esc(s.id)}" tabindex="0" aria-label="${esc(s.name)} 성적 자세히">
         <div class="xc-h">
-          <div class="xc-name"><b>${esc(s.name)}</b><small>${esc(s.grade)}${s.school ? ` · ${esc(s.school)}` : ''}</small></div>
+          <div class="xc-name"><b>${esc(s.name)}</b><small>${esc(s.grade)}${s.school ? ` ${esc(s.school)}` : ''}</small></div>
           <div class="xc-acts">
             ${sum ? `<button type="button" class="icon-btn" data-zoom aria-label="자세히 보기" title="자세히 보기">${ZOOM}</button>` : ''}
-            <button type="button" class="icon-btn" data-edit aria-label="성적 입력 · 수정" title="성적 입력 · 수정">${PEN}</button>
+            <button type="button" class="icon-btn" data-edit aria-label="성적 입력 수정" title="성적 입력 수정">${PEN}</button>
           </div>
         </div>
-        ${sum ? `<p class="xc-latest"><b>${esc(examName(sum.latest))}</b>${sum.prev ? ` · ${esc(examName(sum.prev))} 대비` : ''}</p>
+        ${sum ? `<p class="xc-latest"><b>${esc(examName(sum.latest))}</b>${sum.prev ? ` ${esc(examName(sum.prev))} 대비` : ''}</p>
           ${summaryCard(sum, { compact: true })}`
         : `<div class="xc-empty"><p>입력된 성적이 없습니다.</p><button type="button" class="btn btn-sm btn-gray" data-edit>성적 입력</button></div>`}
       </article>`;
@@ -143,7 +143,7 @@ export async function renderExams(body) {
       (!st.q || s.name.includes(st.q)));
     const byStu = new Map(st.round.map((e) => [e.student_id, e]));
     const done = list.filter((s) => byStu.get(s.id)?.scores.length).length;
-    $('#cnt').textContent = `${st.year} ${st.type} · 입력 ${done} / ${list.length}`;
+    $('#cnt').textContent = `${st.year} ${st.type} 입력 ${done} / ${list.length}`;
     if (!list.length) { el.innerHTML = '<div class="empty">조건에 맞는 학생이 없습니다.</div>'; return; }
     el.innerHTML = `<table class="tbl ex-tbl">
       <thead><tr><th>이름</th><th>학년</th><th>과목별 성적</th><th>총평</th></tr></thead>
@@ -174,14 +174,14 @@ const SAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></
 const valLabel = (s, type) => isMock(type) ? (s.percentile != null ? `백분위 ${s.percentile}` : '')
   : s.grade_level != null ? `${s.grade_level}등급` : s.achievement ? `성취도 ${s.achievement}` : '';
 
-/* ---------- 자세히 보기 (돋보기): 시험 고르기 → 과목별 점수 · 변화 · 피드백 · 총평 + 전체 기록 ---------- */
+/* ---------- 자세히 보기 (돋보기): 시험 고르기 → 과목별 점수 변화 피드백 총평 + 전체 기록 ---------- */
 function openDetail(stu, exams, allMap, onChanged) {
   const list = [...exams].filter((e) => e.scores.length || e.feedback).sort(examOrder).reverse();   // 최신 먼저
   let cur = list[0]?.id;
   const m = sheet(`
     <div class="modal modal-xd" role="dialog" aria-label="${esc(stu.name)} 성적">
-      <div class="drawer-head"><h3>${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}${stu.school ? ` · ${esc(stu.school)}` : ''}</span></h3>
-        <button type="button" class="icon-btn" id="xd-edit" aria-label="성적 입력 · 수정" title="성적 입력 · 수정">${PEN}</button>
+      <div class="drawer-head"><h3>${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}${stu.school ? ` ${esc(stu.school)}` : ''}</span></h3>
+        <button type="button" class="icon-btn" id="xd-edit" aria-label="성적 입력 수정" title="성적 입력 수정">${PEN}</button>
         <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body" id="xd-body"></div>
     </div>`, 'center');
@@ -192,7 +192,7 @@ function openDetail(stu, exams, allMap, onChanged) {
     const mock = title === '모의고사';
     const subs = [...new Set(l.flatMap((e) => e.scores.map(subName)))];
     const asc = [...l].sort(examOrder);
-    return `<section class="xd-sec"><div class="xd-sec-h"><h4>${title} 기록</h4><span>${mock ? '원점수 · 백분위' : '원점수 · 등급(성취도)'}</span></div>
+    return `<section class="xd-sec"><div class="xd-sec-h"><h4>${title} 기록</h4><span>${mock ? '원점수 백분위' : '원점수 등급(성취도)'}</span></div>
       <div class="table-wrap"><table class="tbl tbl-s ex-hist">
         <thead><tr><th>시험</th>${subs.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead>
         <tbody>${asc.map((e) => `<tr data-ex="${esc(e.id)}"${e.id === cur ? ' class="on"' : ''}>
@@ -220,7 +220,7 @@ function openDetail(stu, exams, allMap, onChanged) {
     bodyEl.innerHTML = `
       <div class="xd-chips" role="tablist">${list.map((x) => `<button type="button" role="tab" class="chip-t${x.id === cur ? ' on' : ''}" data-ex="${esc(x.id)}" aria-selected="${x.id === cur}">${x.school_year !== list[0].school_year || x.school_year !== schoolYear() ? `${String(x.school_year).slice(2)}년 ` : ''}${esc(x.exam_type)}</button>`).join('')}</div>
       <section class="xd-exam">
-        <div class="xd-exam-h"><div><h4>${esc(examName(e))}</h4><span>${esc(e.grade)}${prev ? ` · ${esc(examName(prev))} 대비` : ''}</span></div>
+        <div class="xd-exam-h"><div><h4>${esc(examName(e))}</h4><span>${esc(e.grade)}${prev ? ` ${esc(examName(prev))} 대비` : ''}</span></div>
           <button type="button" class="btn btn-sm btn-gray" id="xd-fix">${PEN}수정</button></div>
         ${e.scores.length ? `<ul class="xd-list">${rows}</ul>` : '<p class="ex-none">과목 성적이 없습니다.</p>'}
         <div class="xd-fb"><h5>시험 총평</h5>${e.feedback ? `<p>${esc(e.feedback)}</p>` : '<p class="sub">작성된 총평이 없습니다.</p>'}</div>
@@ -243,13 +243,13 @@ function openDetail(stu, exams, allMap, onChanged) {
   $('#xd-edit', m).addEventListener('click', () => { m.close(); openPicker(stu, exams, allMap, onChanged); });
 }
 
-/* ---------- 성적 입력 · 수정 (연필): 시험 고르기 (기본 4개 + 추가한 시험) → 입력 창 ---------- */
+/* ---------- 성적 입력 수정 (연필): 시험 고르기 (기본 4개 + 추가한 시험) → 입력 창 ---------- */
 function openPicker(stu, exams, allMap, onChanged) {
   const sy = schoolYear();
   let year = sy, adding = false, kind = '내신';
   const m = sheet(`
     <div class="modal modal-xp" role="dialog" aria-label="성적 입력">
-      <div class="drawer-head"><h3>성적 입력 <span class="h-sub">${esc(stu.name)} · ${esc(stu.grade)}</span></h3>
+      <div class="drawer-head"><h3>성적 입력 <span class="h-sub">${esc(stu.name)} ${esc(stu.grade)}</span></h3>
         <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body" id="xp-body"></div>
     </div>`, 'center');
@@ -266,7 +266,7 @@ function openPicker(stu, exams, allMap, onChanged) {
         const tags = `${year === sy && t === now ? '<em class="xp-now">이번 시험</em>' : ''}${BASIC.includes(t) ? '' : `<em class="xp-tag">${isMock(t) ? '모의형' : '추가'}</em>`}`;
         return `<li><button type="button" data-t="${esc(t)}" class="${e ? 'done' : ''}">
           <span class="xp-name">${esc(t)}${tags}</span>
-          <span class="xp-st">${e ? `입력됨 · ${n}과목` : '미입력'}</span>
+          <span class="xp-st">${e ? `입력됨 ${n}과목` : '미입력'}</span>
           <span class="xp-go">${e ? '수정' : '입력'}</span>
         </button></li>`;
       }).join('')}</ul>
@@ -275,12 +275,12 @@ function openPicker(stu, exams, allMap, onChanged) {
             <div class="input"><input id="xp-name" maxlength="20" placeholder="예: 3월 모의, 단원평가, 수행평가" autocomplete="off"></div></div>
           <div class="xp-add-row">
             <div class="field"><label>입력 방식</label>
-              <div class="seg" id="xp-kind"><button type="button" data-k="내신" class="${kind === '내신' ? 'on' : ''}">등급 · 성취도</button><button type="button" data-k="모의" class="${kind === '모의' ? 'on' : ''}">백분위 (모의)</button></div></div>
-            <div class="field"><label for="xp-date">시험일 <small>(순서 정렬용 · 선택)</small></label>
+              <div class="seg" id="xp-kind"><button type="button" data-k="내신" class="${kind === '내신' ? 'on' : ''}">등급 성취도</button><button type="button" data-k="모의" class="${kind === '모의' ? 'on' : ''}">백분위 (모의)</button></div></div>
+            <div class="field"><label for="xp-date">시험일 <small>(순서 정렬용 선택)</small></label>
               <div class="input"><input id="xp-date" type="date"></div></div>
           </div>
           <p class="err" id="xp-err" role="alert"></p>
-          <div class="xp-add-acts"><button type="button" class="btn btn-gray btn-sm" id="xp-cancel">취소</button><button type="button" class="btn btn-primary btn-sm" id="xp-go">다음 · 성적 입력</button></div>
+          <div class="xp-add-acts"><button type="button" class="btn btn-gray btn-sm" id="xp-cancel">취소</button><button type="button" class="btn btn-primary btn-sm" id="xp-go">다음 성적 입력</button></div>
         </div>`
       : '<button type="button" class="xp-more" id="xp-open"><span>+</span>시험 추가</button>'}`;
     if (adding) $('#xp-name', bodyEl).focus({ preventScroll: true });
@@ -322,7 +322,7 @@ async function openEditor(stu, year, type, exam, onSaved, { takenOn } = {}) {
 
   const panel = sheet(`
     <div class="modal modal-ex" role="dialog" aria-label="성적 입력">
-      <div class="drawer-head"><h3>${esc(stu.name)} <span class="h-sub">${esc(stu.grade)} · ${year} ${esc(type)}</span></h3>
+      <div class="drawer-head"><h3>${esc(stu.name)} <span class="h-sub">${esc(stu.grade)} ${year} ${esc(type)}</span></h3>
         <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body" id="ee-body"></div>
       <div class="drawer-foot">

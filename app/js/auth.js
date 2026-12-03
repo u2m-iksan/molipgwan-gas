@@ -41,7 +41,7 @@ export async function signInFamily(code) {
   return { ok: true };
 }
 
-/* ---------- 학부모: 4자리 → (가족 여럿이면 고르기) → 바로 로그인 · 처음이면 계정 자동 생성 (SQL 27) ---------- */
+/* ---------- 학부모: 4자리 → (가족 여럿이면 고르기) → 바로 로그인 처음이면 계정 자동 생성 (SQL 27) ---------- */
 // null = SQL 21 전(예전 방식으로) · [] = 없는 번호 · [{ family_id, kids, has_pin }]
 export async function parentLookup(code) {
   if (lockedFor()) return { locked: true };

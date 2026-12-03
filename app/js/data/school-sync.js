@@ -31,9 +31,9 @@ export async function runSync() {
   const cfg = await getSync();
   let res;
   try { res = await fetch(cfg.url + (cfg.url.includes('?') ? '&' : '?') + 'json=1'); }
-  catch { throw new Error('학사일정 앱이 아직 예전 화면만 줘요 · doGet 수정 후 "새 버전"으로 배포했는지 확인'); }
+  catch { throw new Error('학사일정 앱이 아직 예전 화면만 줘요 doGet 수정 후 "새 버전"으로 배포했는지 확인'); }
   let data = null; try { data = await res.json(); } catch { /* html */ }
-  if (!data) throw new Error('학사일정 앱이 아직 json 을 안 줍니다 (MolipSync 추가 · 새 버전 배포 확인)');
+  if (!data) throw new Error('학사일정 앱이 아직 json 을 안 줍니다 (MolipSync 추가 새 버전 배포 확인)');
   if (!data.ok) throw new Error('학사일정 앱 오류: ' + (data.error || ''));
 
   // 학사일정 앱에 있는 학교 전부 (이름은 짧게: 익산고등학교 → 익산고)
@@ -75,7 +75,7 @@ export async function runSync() {
       }
       out.push({ ...v });
     }
-    out.forEach((v) => rows.push({ school, kind: '방학', title: `${v.joined ? '겨울·봄방학' : SEASON(v.sea)} · ${v.tag}`, start_date: v.a, end_date: v.b, source: 'sync' }));
+    out.forEach((v) => rows.push({ school, kind: '방학', title: `${v.joined ? '겨울·봄방학' : SEASON(v.sea)} ${v.tag}`, start_date: v.a, end_date: v.b, source: 'sync' }));
     result.push({ school, full: sc.n, vac: out.length });
   }
 
@@ -108,7 +108,7 @@ export async function autoSync() {
   } catch { /* 다음에 */ }
 }
 
-/* ---------- 학교 목록 (학생 등록 · 수정 때 고르기) ---------- */
+/* ---------- 학교 목록 (학생 등록 수정 때 고르기) ---------- */
 // [{ k: '익산고', n: '익산고등학교', auto: true }] + 직접 추가한 학교 [{ k, n: k, auto: false }]
 export async function schoolList() {
   const v = await getSync();

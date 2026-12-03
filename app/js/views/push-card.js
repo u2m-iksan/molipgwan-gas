@@ -7,9 +7,9 @@ import { sb } from '../sb.js';
 const BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 4.5 1.5 6 2 6.5H4c.5-.5 2-2 2-6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 const HIDE_KEY = 'molip-push-hide';   // + 학생은 학생별
 const TEXT = {
-  parent: '선생님 답장 · 주간 보고서가 오면 바로 알려드려요',
+  parent: '선생님 답장 주간 보고서가 오면 바로 알려드려요',
   teacher: '학부모 문의가 오면 이 기기로 알려드려요',
-  student: '등원 시간 · 공부 1시간마다 알려드려요',
+  student: '등원 시간 공부 1시간마다 알려드려요',
 };
 
 export async function mountPushCard(el, who, studentId = null) {

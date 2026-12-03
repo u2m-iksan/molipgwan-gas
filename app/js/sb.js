@@ -38,7 +38,7 @@ function saveLocal() {
 }
 loadLocal();
 
-/* ---------- 처음 받기 · 새로 받기 ---------- */
+/* ---------- 처음 받기 새로 받기 ---------- */
 let ready = null;            // 화면이 쓸 데이터가 준비됐는지
 let fresh = null;            // 서버 최신본 받은 뒤
 function setSnapshot(snap) {

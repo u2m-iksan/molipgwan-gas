@@ -29,7 +29,7 @@ export async function renderStudents(body) {
       <div class="seg" id="segStatus">${['재원', '휴원', '퇴원', '전체', '대기'].map((s) => `<button type="button" data-v="${s}"${s === '대기' ? ' hidden' : ''}>${s}</button>`).join('')}</div>
       <div class="seg" id="segLevel">${['전체', '중등', '고등'].map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div>
             <div class="seg" id="segSort" hidden></div>
-      <div class="search"><input id="q" type="search" placeholder="이름 · 학교 · 번호 검색" aria-label="검색"></div>
+      <div class="search"><input id="q" type="search" placeholder="이름 학교 번호 검색" aria-label="검색"></div>
     </div>
     <div class="card table-card"><div class="table-wrap" id="tbl"><div class="empty">불러오는 중</div></div></div>`;
 
@@ -65,7 +65,7 @@ export async function renderStudents(body) {
     return String(a.seat_no || '').localeCompare(String(b.seat_no || ''), 'ko', { numeric: true }) || a.name.localeCompare(b.name, 'ko');
   };
 
-  /* ---------- 정원 · 대기 요약 ---------- */
+  /* ---------- 정원 대기 요약 ---------- */
   function paintSum() {
     const active = state.list.filter((x) => x.status === '재원').length;
     const free = state.cap - active, wl = state.wl;
@@ -111,7 +111,7 @@ export async function renderStudents(body) {
     const head = '<thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">학생 번호</th><th>신청일</th><th class="m-hide">메모</th><th>상태</th></tr></thead>';
     $('#tbl').innerHTML = (open.length ? `<table class="tbl wl-tbl">${head}<tbody>${open.map((x, k) => row(x, k)).join('')}</tbody></table>`
       : `<div class="empty">${wl.open.length ? '조건에 맞는 대기자가 없습니다.' : '<b>대기자가 없습니다</b>오른쪽 위 [대기 등록]으로 추가하세요.'}</div>`)
-      + (done.length ? `<details class="wl-done"><summary>등록 · 포기 ${done.length}명</summary><table class="tbl wl-tbl">${head}<tbody>${done.map((x) => row(x, null)).join('')}</tbody></table></details>` : '');
+      + (done.length ? `<details class="wl-done"><summary>등록 포기 ${done.length}명</summary><table class="tbl wl-tbl">${head}<tbody>${done.map((x) => row(x, null)).join('')}</tbody></table></details>` : '');
     $$('#tbl tr[data-wid]').forEach((tr) => {
       const x = [...wl.open, ...wl.done].find((w) => w.id === tr.dataset.wid);
       tr.addEventListener('click', async (e) => {
@@ -150,7 +150,7 @@ export async function renderStudents(body) {
             <div class="field"><label for="w-sp">학생 연락처 <span class="opt">선택</span></label><div class="input"><input id="w-sp" inputmode="tel" value="${esc(f.student_phone || '')}"></div></div>
           </div>
           <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="w-status">${WL_STATUS.map((x) => `<button type="button" data-v="${x}">${x}</button>`).join('')}</div></div>
-          <div class="field"><label for="w-memo">메모 <span class="opt">희망 시작 시기 · 연락 기록 등</span></label><textarea id="w-memo" class="textarea" rows="3">${esc(f.memo || '')}</textarea></div>
+          <div class="field"><label for="w-memo">메모 <span class="opt">희망 시작 시기 연락 기록 등</span></label><textarea id="w-memo" class="textarea" rows="3">${esc(f.memo || '')}</textarea></div>
           <p class="err" id="w-err"></p>
         </div>
         <div class="drawer-foot">
@@ -241,7 +241,7 @@ export async function renderStudents(body) {
     });
   }
 
-  /* ---------- 등록 · 수정 패널 ---------- */
+  /* ---------- 등록 수정 패널 ---------- */
   let lastTab = 'sched';
   function openEditor(stu, swap = null, from = null) {
     const f = stu ? { ...stu, traits: [...(stu.traits || [])] }
@@ -263,15 +263,15 @@ export async function renderStudents(body) {
               <p class="hint" id="f-seat-hint"></p></div>
           </div>
           <div class="field"><span class="lbl">학년</span><div class="seg seg-wide" id="f-grade">${GRADES.map((g) => `<button type="button" data-v="${g}">${g}</button>`).join('')}</div></div>
-          <div class="field"><label for="f-school">학교</label><div class="input"><input id="f-school" value="${esc(f.school || '')}" autocomplete="off" placeholder="학교 검색 · 없으면 새로 추가"></div></div>
+          <div class="field"><label for="f-school">학교</label><div class="input"><input id="f-school" value="${esc(f.school || '')}" autocomplete="off" placeholder="학교 검색 없으면 새로 추가"></div></div>
           <div class="field"><label for="f-pp">학부모 휴대폰</label><div class="input"><input id="f-pp" inputmode="numeric" value="${esc(f.parent_phone)}" autocomplete="off" placeholder="010-0000-0000"></div>
             <p class="hint" id="f-pp-hint"></p>
             ${stu ? '<div class="devs" id="f-devs" hidden></div>' : ''}</div>
           <div class="field"><label for="f-sp">학생 휴대폰 <span class="opt">선택</span></label><div class="input"><input id="f-sp" inputmode="numeric" value="${esc(f.student_phone || '')}" autocomplete="off"></div></div>
           <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="f-status">${STATUSES.map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div></div>
           <div class="field" id="f-ret-wrap"><label for="f-ret">복귀 예정일 <span class="opt">휴원</span></label><div class="input"><input id="f-ret" type="date" value="${esc(f.return_on || '')}"></div></div>
-          <div class="field"><span class="lbl">개인 코칭 <span class="opt">안 하면 학생 · 학부모 화면에 계획 · 리포트 없이 시간표 · 타이머 · 채팅만</span></span><div class="seg seg-wide" id="f-coach"><button type="button" data-v="y">코칭 함</button><button type="button" data-v="n">코칭 안 함</button></div></div>
-          <div class="field"><label for="f-sat">토요일 등원 기준 시각 <span class="opt">비우면 08:00 · 오전 학원은 끝 + 20분 자동</span></label><div class="input"><input id="f-sat" type="time" step="600" data-t10 value="${esc((f.sat_arrive || '').slice(0, 5))}"></div></div>
+          <div class="field"><span class="lbl">개인 코칭 <span class="opt">안 하면 학생 학부모 화면에 계획 리포트 없이 시간표 타이머 채팅만</span></span><div class="seg seg-wide" id="f-coach"><button type="button" data-v="y">코칭 함</button><button type="button" data-v="n">코칭 안 함</button></div></div>
+          <div class="field"><label for="f-sat">토요일 등원 기준 시각 <span class="opt">비우면 08:00 오전 학원은 끝 + 20분 자동</span></label><div class="input"><input id="f-sat" type="time" step="600" data-t10 value="${esc((f.sat_arrive || '').slice(0, 5))}"></div></div>
           <div class="field"><span class="lbl">학생 특성 <span class="opt">복수 선택</span></span>
             <div class="chips" id="f-traits">${TRAITS.map((t) => `<button type="button" class="chip-t" data-v="${t}">${t}</button>`).join('')}</div></div>
           <div class="field" id="f-avoid-wrap"><label for="f-avoid">회피 과목</label>
@@ -384,8 +384,8 @@ export async function renderStudents(body) {
       const sibs = state.list.filter((s) => digits(s.parent_phone) === d && (!stu || s.id !== stu.id)).map((s) => s.name);
       const shared = new Set(state.list.filter((s) => s.login_code === d.slice(-4) && digits(s.parent_phone) !== d).map((s) => s.family_id)).size;
       hint.innerHTML = `로그인 번호 <b>${d.slice(-4)}</b>` +
-        (sibs.length ? ` · 형제로 연결: ${esc(sibs.join(', '))}` : '') +
-        (shared ? ` · 같은 로그인 번호 사용 가족 ${shared}곳` : '');
+        (sibs.length ? ` 형제로 연결: ${esc(sibs.join(', '))}` : '') +
+        (shared ? ` 같은 로그인 번호 사용 가족 ${shared}곳` : '');
     };
     const autoFormat = (inp) => inp.addEventListener('blur', () => { if (digits(inp.value)) inp.value = fmtPhone(inp.value); });
     autoFormat(pp); autoFormat($('#f-sp', panel));
@@ -502,7 +502,7 @@ export async function renderStudents(body) {
         <tbody>${parsed.map((p) => `<tr class="${p.state === 'new' ? '' : 'dim'}"><td>${esc(p.seat_no || '')}</td><td>${esc(p.name)}</td><td>${esc(p.grade)}</td><td>${esc(p.school)}</td>
           <td>${esc(fmtPhone(p.parent_phone))}</td><td>${esc(p.status)}</td>
           <td><span class="pill ${label[p.state][1]}">${p.problem ? esc(p.problem) : label[p.state][0]}</span></td></tr>`).join('')}</tbody></table></div>`;
-      $('#im-sum', panel).textContent = `신규 ${n.length}명 · ${fams}가족`;
+      $('#im-sum', panel).textContent = `신규 ${n.length}명 ${fams}가족`;
       go.disabled = !n.length;
       go.textContent = n.length ? `${n.length}명 가져오기` : '가져오기';
     }

@@ -30,7 +30,7 @@ export async function saveReportImage(r, student) {
   const mobile = matchMedia('(pointer: coarse)').matches;
   let done = false;
   if (mobile && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: name }); done = true; } catch { /* 취소 · 막힘 */ }
+    try { await navigator.share({ files: [file], title: name }); done = true; } catch { /* 취소 막힘 */ }
   }
   if (!done) {
     try { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); } catch { /* 막힘 */ }

@@ -51,7 +51,7 @@ function ring(avg) {
 const acLine = (x) => {
   const a = x.academy; if (!a) return '';
   const parts = [a.total ? `학원 숙제 ${a.done}/${a.total}회` : '학원 숙제', a.progress ? `진도 ${a.progress}` : ''].filter(Boolean);
-  return `<em class="wr-ac">${esc(parts.join(' · '))}</em>`;
+  return `<em class="wr-ac">${esc(parts.join(' '))}</em>`;
 };
 export function reportCard(r, student) {
   if (r.stats?.is_new) return newReportCard(r, student);
@@ -67,7 +67,7 @@ export function reportCard(r, student) {
   return `<article class="wr">
     <aside class="wr-side">
       <span class="wr-logo">U2M</span>
-      <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)} · ` : ''}${period}</span></h3>
+      <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)} ` : ''}${period}</span></h3>
       ${avg != null ? `<div class="wr-avg">${ring(avg)}<div class="wr-avg-tx"><small>평균 이행도</small><b>${avg}<i>%</i></b></div></div>` : ''}
       ${earned.length ? `<p class="wr-side-h">이번 주 배지</p>
         <ul class="wr-badges">${earned.map((k) => { const b = BADGES[k]; return `<li><span class="wr-b-ic">${b.icon}</span>
@@ -80,7 +80,7 @@ export function reportCard(r, student) {
       ${r.is_absent ? '<p class="wr-absent">이번 상담에 결석하였습니다. 학생이 입력한 진행률을 기준으로 안내드립니다.</p>' : ''}
 
       ${rates.length ? `<section class="wr-sec">
-        <h4>계획 이행도<small>${done ? `달성 ${done}` : ''}${done && low ? ' · ' : ''}${low ? `보완 ${low}` : ''}</small></h4>
+        <h4>계획 이행도<small>${done ? `달성 ${done}` : ''}${done && low ? ' ' : ''}${low ? `보완 ${low}` : ''}</small></h4>
         <ul class="wr-bars">${rates.map((x) => `<li class="${tone(x.rate)}">
           <span class="wr-s">${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</span>
           <div>${x.academy && (x.title || '').trim() === '학원 숙제' ? '' : `<p>${esc(x.title)}</p>`}${acLine(x)}<span class="wr-bar"><i style="width:${Math.max(2, x.rate)}%"></i></span></div>
@@ -110,7 +110,7 @@ function newReportCard(r, student) {
   return `<article class="wr">
     <aside class="wr-side">
       <span class="wr-logo">U2M</span>
-      <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)} · ` : ''}신규 상담</span></h3>
+      <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)} ` : ''}신규 상담</span></h3>
       ${P.strong_subjects?.length || P.weak_subjects?.length ? `<div class="wr-sw">
         ${tile('st', '자신 있는 과목', P.strong_subjects?.[0], '<path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>')}
         ${tile('wk', '보완할 과목', P.weak_subjects?.[0], '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.8"/>')}
@@ -122,7 +122,7 @@ function newReportCard(r, student) {
       ${habits.length ? `<section class="wr-sec"><h4>몰입관에서 만들 공부 습관</h4>
         <ol class="wr-habits">${habits.map((h, i) => `<li><b>${i + 1}</b><span>${esc(h)}</span></li>`).join('')}</ol></section>` : ''}
       ${plan.length ? `<section class="wr-sec"><h4>다음 주 계획</h4>
-        <ul class="wr-fb">${plan.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><span>${esc(x.academy && x.title !== '학원 숙제' ? `학원 숙제 · ${x.title}` : x.title)}</span></li>`).join('')}</ul></section>` : ''}
+        <ul class="wr-fb">${plan.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><span>${esc(x.academy && x.title !== '학원 숙제' ? `학원 숙제 ${x.title}` : x.title)}</span></li>`).join('')}</ul></section>` : ''}
       ${r.summary ? `<section class="wr-sec"><h4>총평</h4><p class="wr-sum">${esc(r.summary)}</p></section>` : ''}
     </main>
   </article>`;

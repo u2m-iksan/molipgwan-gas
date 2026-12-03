@@ -82,7 +82,7 @@ function studentRow(f) {
   };
 }
 
-/* ---------- 등록 · 수정 · 삭제 ---------- */
+/* ---------- 등록 수정 삭제 ---------- */
 export async function createStudent(f) {
   const family_id = await familyForPhone(f.parent_phone, f.name.trim());
   const s = await saveRow((k) => sb.from('students').insert(noCoach({ ...studentRow(f), family_id }, k)).select('id').single());

@@ -41,7 +41,7 @@ export async function openStopwatch(student, { items = [], pick = null, onChange
   const keySec = (k) => [...byKey].filter(([x]) => (k === '기타' ? x.startsWith('기타:') : x === k)).reduce((a, [, v]) => a + v, 0)
     + (s && (k === '기타' ? !s.plan_item_id : s.plan_item_id === k) ? elapsedSec(s) : 0);
   const keyT = (k) => { const v = keySec(k); return v >= 60 ? `${Math.floor(v / 3600)}:${pad(Math.floor(v / 60) % 60)}` : ''; };
-  const label = () => (sel.item ? `${sel.item.subject} · ${sel.item.title}` : `${sel.subject}${sel.memo ? ` · ${sel.memo}` : ''}`);
+  const label = () => (sel.item ? `${sel.item.subject} ${sel.item.title}` : `${sel.subject}${sel.memo ? ` ${sel.memo}` : ''}`);
   function draw() {
     const run = !!s, paused = !!s?.paused_at;
     el.innerHTML = `<div class="sw-in">

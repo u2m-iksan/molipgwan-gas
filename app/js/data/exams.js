@@ -104,7 +104,7 @@ export async function deleteExam(id) {
   check(await sb.from('exams').delete().eq('id', id));
 }
 
-/* ---------- 최근 시험 요약: 변화(직전 같은 종류 시험 대비) · 잘 본 과목 · 보완할 과목 ---------- */
+/* ---------- 최근 시험 요약: 변화(직전 같은 종류 시험 대비) 잘 본 과목 보완할 과목 ---------- */
 const ACH = ['A', 'B', 'C', 'D', 'E'];
 export const scoreName = (s) => `${s.subject}${s.subject_detail ? ` ${s.subject_detail}` : ''}`;
 

@@ -16,7 +16,7 @@ export function inAppGate() {
       <div class="auth-card iag">
         ${BRAND}
         <h1>${isAndroid ? '크롬으로' : '사파리로'} 열어 주세요</h1>
-        <p class="desc">카톡 · 네이버 같은 앱 안에서는 알림과 로그인 유지가 안 돼요.</p>
+        <p class="desc">카톡 네이버 같은 앱 안에서는 알림과 로그인 유지가 안 돼요.</p>
         ${isAndroid ? `<a class="btn btn-primary iag-btn" href="${chrome}">크롬으로 열기</a>` : ''}
         <ol class="pg-steps">${isAndroid
           ? '<li>버튼이 안 되면 오른쪽 위 <b>⋮</b> 메뉴</li><li><b>다른 브라우저로 열기</b> → <b>Chrome</b></li>'
@@ -25,7 +25,7 @@ export function inAppGate() {
       </div>
     </main>`);
   document.getElementById('iag-copy').addEventListener('click', async (e) => {
-    try { await navigator.clipboard.writeText(url); e.currentTarget.textContent = '복사됨 · 브라우저 주소창에 붙여넣기'; }
+    try { await navigator.clipboard.writeText(url); e.currentTarget.textContent = '복사됨 브라우저 주소창에 붙여넣기'; }
     catch { prompt('이 주소를 복사해서 브라우저에 붙여넣으세요', url); }
   });
   // 카카오톡: 안내를 먼저 그린 뒤 바깥 브라우저로 바로 넘김 (안드로이드 → 기본 브라우저 · 아이폰 → 사파리)

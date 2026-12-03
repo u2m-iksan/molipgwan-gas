@@ -65,13 +65,13 @@ export function toast(msg, type) {
   setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, kind === 'bad' ? 3200 : 2200);
 }
 
-/* 자동 저장 상태 (차분하게): 저장 중 → 저장됨 · 시각 / 실패 */
+/* 자동 저장 상태 (차분하게): 저장 중 → 저장됨 시각 / 실패 */
 export function saveState(el) {
   const set = (cls, html) => { if (!el) return; el.className = `save-st ${cls}`; el.innerHTML = html; };
   const hm = () => new Date().toTimeString().slice(0, 5);
   return {
     saving: (t = '저장 중') => set('ing', `<i></i>${t}`),
-    saved: (t = '저장됨') => set('ok', `<i></i>${t} · ${hm()}`),
+    saved: (t = '저장됨') => set('ok', `<i></i>${t} ${hm()}`),
     failed: (t = '저장 실패') => set('bad', `<i></i>${t}`),
     clear: () => set('', ''),
   };
@@ -122,7 +122,7 @@ export function revealBars(root, base = 0) {
   });
 }
 
-/* ---------- 패널(오른쪽) · 모달(가운데) 공통 ---------- */
+/* ---------- 패널(오른쪽) 모달(가운데) 공통 ---------- */
 export const X = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 export function sheet(inner, where = 'right', opt = {}) {
@@ -390,7 +390,7 @@ function dragToClose(wrap) {
 })();
 
 /* 완료 모달: 화면 가운데에 부드럽게 떠서 체크가 그려지고 잠깐 뒤 사라짐 (상담 단계 저장 등)
-   celebrate('상담 저장 완료', '2단계 · 프롬프트로 넘어갑니다') → 사라질 때 resolve */
+   celebrate('상담 저장 완료', '2단계 프롬프트로 넘어갑니다') → 사라질 때 resolve */
 export function celebrate(title, sub = '', ms = 1150) {
   document.querySelectorAll('.cel').forEach((o) => o.remove());
   const w = document.createElement('div');

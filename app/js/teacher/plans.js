@@ -107,11 +107,11 @@ export async function renderPlans(body) {
           <b class="pl-name">${esc(s.name)}</b><span class="pl-g">${esc(s.grade || '')}</span>
           ${plan ? `<span class="pl-per">${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}</span>${plan.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}` : ''}
           ${r.coach ? `<span class="pl-coach">코칭 ${DOW[r.coach.weekday]} ${hm(r.coach.start_time)}</span>` : ''}
-          ${r.state === 'none' ? '<span class="pill pill-red">계획 없음</span>' : r.state === 'over' ? '<span class="pill pill-red">기간 지남</span>' : ''}
+          ${r.state === 'over' ? '<span class="pill pill-red">기간 지남</span>' : ''}
           ${r.miss ? `<span class="pill pill-red">진행률 ${r.miss}일 미입력</span>` : ''}
           ${r.missed ? '<span class="pill pill-red">보강 필요</span>' : r.preConsult && r.state === 'ok' ? '<span class="pill pill-red">상담 전</span>' : ''}
         </div>
-        ${r.avg != null && r.state !== 'none' ? `<b class="pl-avg cu ${tone(r.avg)}">${r.avg}<i>%</i></b>` : ''}
+        ${r.state === 'none' ? '<b class="pl-avg pl-avg-none">계획 없음</b>' : r.avg != null ? `<b class="pl-avg cu ${tone(r.avg)}">${r.avg}<i>%</i></b>` : ''}
       </div>`;
     const exH = r.ex.length ? `<div class="pl-ex"><span class="pl-ex-h">계획 말고 한 공부</span>${r.ex.map((x) => `<p><b>${esc(x.subject)}</b><span>${esc(x.note)}</span><small>${md(x.on_date)}</small></p>`).join('')}</div>` : '';
     if (!plan) return `<section class="card pl-card none red">${head}${r.its.length ? `<ul class="pl-its">${r.its.map(itemHtml).join('')}</ul>` : ''}${exH}</section>`;
@@ -135,7 +135,7 @@ export async function renderPlans(body) {
       const g = groups.get(k), redN = g.filter((r) => r.red).length;
       return `<div class="pl-day">
         <h3 class="pl-day-h">${k === 99 ? '코칭 미배정' : `${DOW[k]}요일 코칭`}${k === td ? '<span class="today">오늘</span>' : ''}
-          <span class="pl-day-n">${g.length}명${redN ? ` · <b>확인 필요 ${redN}</b>` : ''}</span></h3>
+          <span class="pl-day-n">${g.length}명${redN ? ` <b>확인 필요 ${redN}</b>` : ''}</span></h3>
         <div class="pl-day-list">${g.map(card).join('')}</div></div>`;
     }).join('') : '<div class="card empty">조건에 맞는 학생이 없습니다.</div>';
   }

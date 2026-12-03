@@ -196,7 +196,7 @@ export async function saveConsult(s, me) {
   return coaching.id;
 }
 
-/* ---------- 상담 저장 (DB 함수 한 번 · SQL 20) ---------- */
+/* ---------- 상담 저장 (DB 함수 한 번 SQL 20) ---------- */
 // 전부 저장되거나 전부 안 됨. 함수가 아직 없으면(SQL 20 안 돌림) null → 예전 방식으로 저장
 export function reportRows(prevItems, newItems) {
   const rates = prevItems.map((i) => ({
@@ -280,7 +280,7 @@ export function buildPrompt({ student, scheduled, report, prevItems, summary, ch
   lines.push('');
   lines.push('[상담 기록]');
   lines.push(`학생: ${student.name} (${student.grade})`);
-  lines.push(`상담일: ${short(scheduled)}${report.is_absent ? ' · 상담 결석' : ''}`);
+  lines.push(`상담일: ${short(scheduled)}${report.is_absent ? ' 상담 결석' : ''}`);
   if (prevItems.length) {
     lines.push('지난 계획 이행도:');
     for (const i of prevItems) {
@@ -298,7 +298,7 @@ export function buildPrompt({ student, scheduled, report, prevItems, summary, ch
   }
   if (report.next_plan?.length) {
     lines.push('다음 계획:');
-    for (const i of report.next_plan) lines.push(`- ${i.subject}${i.detail ? `(${i.detail})` : ''} | ${i.academy ? (i.title === '학원 숙제' ? '학원 숙제' : `학원 숙제 · ${i.title}`) : i.title}`);
+    for (const i of report.next_plan) lines.push(`- ${i.subject}${i.detail ? `(${i.detail})` : ''} | ${i.academy ? (i.title === '학원 숙제' ? '학원 숙제' : `학원 숙제 ${i.title}`) : i.title}`);
   }
   lines.push(`선생님 총평 원문: ${summary || '(없음)'}`);
   if (checkItems.length) lines.push(`다음 점검사항: ${checkItems.join(' / ')}`);
@@ -324,14 +324,14 @@ function buildNewPrompt({ student, scheduled, report, summary }) {
   L.push('');
   L.push('[상담 기록]');
   L.push(`학생: ${student.name} (${student.grade})`);
-  L.push(`상담일: ${short(scheduled)} · 신규생 첫 상담`);
+  L.push(`상담일: ${short(scheduled)} 신규생 첫 상담`);
   if (P.goal) L.push(`학생 목표: ${P.goal}`);
   if (P.strong_subjects?.length) L.push(`자신 있는 과목: ${P.strong_subjects.join(', ')}`);
   if (P.weak_subjects?.length) L.push(`보완할 과목: ${P.weak_subjects.join(', ')}`);
   if (P.habits?.length) L.push(`몰입관에서 만들 공부 습관: ${P.habits.join(' / ')}`);
   if (report.next_plan?.length) {
     L.push('다음 주 계획:');
-    for (const i of report.next_plan) L.push(`- ${i.subject}${i.detail ? `(${i.detail})` : ''} | ${i.academy ? (i.title === '학원 숙제' ? '학원 숙제' : `학원 숙제 · ${i.title}`) : i.title}`);
+    for (const i of report.next_plan) L.push(`- ${i.subject}${i.detail ? `(${i.detail})` : ''} | ${i.academy ? (i.title === '학원 숙제' ? '학원 숙제' : `학원 숙제 ${i.title}`) : i.title}`);
   }
   L.push(`선생님 메모 (과목별 앞으로의 공부 방향): ${summary || '(없음)'}`);
   return L.join('\n');
@@ -391,7 +391,7 @@ export async function loadAllPlans() {
   };
 }
 
-/* ---------- 학부모 보고 탭: 한 주(월~일) 상담 · 보고 현황 ---------- */
+/* ---------- 학부모 보고 탭: 한 주(월~일) 상담 보고 현황 ---------- */
 // { mon, students, slots: Map(sid → 코칭 일정), coachings: Map(sid → coaching), reports: Map(coachingId → report) }
 export async function loadWeekReports(mon) {
   const sun = addDays(mon, 6);

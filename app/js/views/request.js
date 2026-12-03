@@ -5,8 +5,8 @@ import { loadMyRequests, addRequest, cancelRequest, reqWhen } from '../data/requ
 
 const PILL = { 대기: 'pill-orange', 승인: 'pill-green', 반려: 'pill-red' };
 const KINDS = [
-  ['결석', '하루 못 와요', '승인되면 그날은 미등원 · 지각으로 안 떠요'],
-  ['외출', '학원 말고 잠깐 나가요', '병원 · 집안일 등 정해진 시간만'],
+  ['결석', '하루 못 와요', '승인되면 그날은 미등원 지각으로 안 떠요'],
+  ['외출', '학원 말고 잠깐 나가요', '병원 집안일 등 정해진 시간만'],
   ['코칭 변경', '이번 주 상담 시간을 바꾸고 싶어요', '선생님이 확인하고 옮겨 줘요'],
 ];
 
@@ -27,7 +27,7 @@ export function openRequests(student) {
       const list = (await loadMyRequests(student.id)).slice(0, 6);
       if (!list.length || !$('#rq-mine', m)) return;
       $('#rq-mine', m).innerHTML = `<h4 class="rq-h4">내 신청</h4><ul class="rq-list">${list.map((r) => `<li><span class="pill ${PILL[r.status] || 'pill-gray'}">${esc(r.status)}</span>
-        <b>${esc(r.kind)}</b><span class="rq-w">${esc(reqWhen(r))}${r.reason ? ` · ${esc(r.reason)}` : ''}</span>
+        <b>${esc(r.kind)}</b><span class="rq-w">${esc(reqWhen(r))}${r.reason ? ` ${esc(r.reason)}` : ''}</span>
         ${r.status === '대기' ? `<button type="button" class="link-s" data-cancel="${esc(r.id)}">취소</button>` : ''}</li>`).join('')}</ul>`;
       $('#rq-mine', m).addEventListener('click', async (e) => {
         const b = e.target.closest('[data-cancel]'); if (!b) return;
@@ -43,7 +43,7 @@ export function openRequests(student) {
         <label class="rq-l">${kind === '코칭 변경' ? '원래 상담 날짜' : '날짜'}<input type="date" id="rq-d" value="${today()}" min="${today()}" max="${addDays(today(), 60)}" required></label>
         ${kind === '외출' ? '<div class="rq-t"><label class="rq-l">나가는 시각<input type="time" id="rq-s" step="600" value="18:00"></label><label class="rq-l">돌아오는 시각<input type="time" id="rq-e" step="600" value="19:00"></label></div>' : ''}
         ${kind === '코칭 변경' ? '<label class="rq-l">원하는 상담 시간<input id="rq-wv" placeholder="예: 목요일 21:00 이후" maxlength="40"></label>' : ''}
-        <label class="rq-l">사유${kind === '코칭 변경' ? ' (선택)' : ''}<input id="rq-r" placeholder="예: 병원 · 가족 행사" maxlength="60"></label>
+        <label class="rq-l">사유${kind === '코칭 변경' ? ' (선택)' : ''}<input id="rq-r" placeholder="예: 병원 가족 행사" maxlength="60"></label>
         <p class="err" id="rq-err" role="alert"></p>
         <button type="submit" class="btn btn-primary rq-go">신청하기</button>
       </form>`;

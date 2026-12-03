@@ -23,8 +23,8 @@ export function mountThread(el, { student, me, meName = '', kakao = '', onActivi
   el.innerHTML = `
     <div class="ct-list" id="ct-list"><div class="ct-empty">불러오는 중</div></div>
     ${me === 'parent' ? `<p class="ct-note">학습 관련 문의 창구입니다. 대화와 보고서는 ${KEEP_DAYS}일 동안 보관됩니다.
-      학원비 · 수강 등 운영 문의는 ${kakao ? `<a href="${esc(kakao)}" target="_blank" rel="noopener">몰입관 카카오톡 채널</a>` : '몰입관 카카오톡 채널'}로 부탁드립니다.</p>` : ''}
-    <div class="ct-ops" id="ct-ops" hidden>학원비 · 수강 관련 문의는 ${kakao ? `<a href="${esc(kakao)}" target="_blank" rel="noopener">카카오톡 채널</a>` : '카카오톡 채널'}로 보내 주세요. 이 창은 학습 문의 전용입니다.</div>
+      학원비 수강 등 운영 문의는 ${kakao ? `<a href="${esc(kakao)}" target="_blank" rel="noopener">몰입관 카카오톡 채널</a>` : '몰입관 카카오톡 채널'}로 부탁드립니다.</p>` : ''}
+    <div class="ct-ops" id="ct-ops" hidden>학원비 수강 관련 문의는 ${kakao ? `<a href="${esc(kakao)}" target="_blank" rel="noopener">카카오톡 채널</a>` : '카카오톡 채널'}로 보내 주세요. 이 창은 학습 문의 전용입니다.</div>
     <form class="ct-input" id="ct-form" autocomplete="off"${peek ? ' hidden' : ''}>
       <textarea id="ct-text" rows="1" maxlength="1000" placeholder="${me === 'parent' ? '학습 관련 궁금한 점을 남겨 주세요' : '답장 입력'}"></textarea>
       <button type="submit" class="ct-send" id="ct-send" aria-label="보내기" disabled>${SEND}</button>
@@ -64,7 +64,7 @@ export function mountThread(el, { student, me, meName = '', kakao = '', onActivi
         <div class="ct-col">${mine ? '' : `<span class="ct-from">${who}</span>`}
           <div class="ct-b-wrap">${mine ? `<span class="ct-meta">${m.deleted_at ? '' : m.read_at ? '<em class="rd">읽음</em>' : '<em class="ur">1</em>'}${m.edited_at && !m.deleted_at ? '<em class="ed">수정됨</em>' : ''}<time>${timeOf(m.created_at)}</time></span>` : ''}
             ${m.deleted_at ? `<div class="ct-b del">삭제된 메시지입니다.</div>`
-              : mine && !m.pending ? `<button type="button" class="ct-b ct-b-btn" data-m="${i}" aria-label="메시지 수정 · 삭제">${esc(m.body)}</button>`
+              : mine && !m.pending ? `<button type="button" class="ct-b ct-b-btn" data-m="${i}" aria-label="메시지 수정 삭제">${esc(m.body)}</button>`
               : `<div class="ct-b">${esc(m.body)}</div>`}
             ${mine ? '' : `<span class="ct-meta">${m.edited_at && !m.deleted_at ? '<em class="ed">수정됨</em>' : ''}<time>${timeOf(m.created_at)}</time></span>`}</div></div></div>`;
     }).join('');
@@ -115,7 +115,7 @@ export function mountThread(el, { student, me, meName = '', kakao = '', onActivi
     } catch (e) { if (first) list.innerHTML = `<div class="ct-empty">불러오기 실패: ${esc(e.message)}</div>`; }
   }
 
-  /* ---------- 내 메시지 수정 · 삭제 ---------- */
+  /* ---------- 내 메시지 수정 삭제 ---------- */
   function menuSheet(title, bodyHtml) {
     return sheet(`<div class="modal modal-s ct-menu" role="dialog" aria-label="${esc(title)}">
       <div class="drawer-head"><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
@@ -123,7 +123,7 @@ export function mountThread(el, { student, me, meName = '', kakao = '', onActivi
   }
   const after = async () => { sig = ''; await refresh(); onActivity?.(); };
   function openMsgMenu(m) {
-    const note = me === 'parent' ? '수정하면 \'수정됨\', 삭제하면 \'삭제된 메시지입니다\'로 표시됩니다.' : '수정 · 삭제해도 기록이 남지 않습니다.';
+    const note = me === 'parent' ? '수정하면 \'수정됨\', 삭제하면 \'삭제된 메시지입니다\'로 표시됩니다.' : '수정 삭제해도 기록이 남지 않습니다.';
     const w = menuSheet('내 메시지', `
       <div class="ct-menu-view" id="cm-main">
         <p class="ct-menu-quote">${esc(m.body)}</p>

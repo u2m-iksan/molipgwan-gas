@@ -54,7 +54,7 @@ export function satAlert(student, rows, todaySched, nowMin, isoDay = 6) {
   const last = rows[rows.length - 1];
   if (!rows.length) {
     const nb = nowBlock(student, todaySched, nowMin);
-    if (nb) return { kind: 'sched', text: nb.moving ? `${nb.name} 끝 · 이동 중` : `${nb.name} ~${toTime(nb.end)}`, exp };
+    if (nb) return { kind: 'sched', text: nb.moving ? `${nb.name} 끝 이동 중` : `${nb.name} ~${toTime(nb.end)}`, exp };
     if (nowMin >= exp) return { kind: 'late', text: `미등원 ${mm(nowMin - exp)}`, exp };
     return { kind: 'expect', text: `${toTime(exp)} 등원 예정`, exp };
   }

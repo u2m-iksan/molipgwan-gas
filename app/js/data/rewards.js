@@ -70,7 +70,7 @@ export async function syncConsultBean(sid, coachingId, { rates, absent, on, by }
   return ok;
 }
 
-/* ---------- 룰렛 · 상품 ---------- */
+/* ---------- 룰렛 상품 ---------- */
 export async function loadPrizes() { return check(await sb.from('prizes').select('*').order('sort_order')); }
 export async function savePrizes(list) {
   const cur = await loadPrizes();
@@ -92,7 +92,7 @@ export async function loadLucky(sids) {
 }
 export async function setGiven(id, given) { check(await sb.from('lucky_log').update({ given_at: given ? nowIso() : null }).eq('id', id)); }
 
-/* ---------- 학습왕 · 월별 우수자 ---------- */
+/* ---------- 학습왕 월별 우수자 ---------- */
 export const monthOf = (d = today()) => d.slice(0, 7);
 export const prevMonth = (m = monthOf()) => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
 export async function moliRank(month = monthOf()) {

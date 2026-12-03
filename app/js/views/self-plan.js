@@ -26,7 +26,7 @@ export async function openSelfPlan(student, { plan, items = [], sched = [], need
     <div class="drawer-head"><h3>계획 세우기 <span class="h-sub">오늘 ~ ${md(need.due)} 상담 전까지</span></h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
     <div class="drawer-body">
       ${carry.length ? `<div class="field"><span class="lbl">지난 계획에서 가져오기</span>
-        <div class="chips" id="sp-carry">${carry.map((i, k) => `<button type="button" class="chip-t" data-c="${k}">${esc(i.subject)} · ${esc(i.title)}</button>`).join('')}</div></div>` : ''}
+        <div class="chips" id="sp-carry">${carry.map((i, k) => `<button type="button" class="chip-t" data-c="${k}">${esc(i.subject)} ${esc(i.title)}</button>`).join('')}</div></div>` : ''}
       <div class="field"><span class="lbl">과목 추가</span>
         <div class="chips" id="sp-add">${[...mine.map((s) => ({ subject: s.subject, subject_detail: s.subject_detail || '' })), ...SUBJECTS.filter((x) => !mine.some((s) => s.subject === x && !s.subject_detail)).map((x) => ({ subject: x, subject_detail: '' }))]
           .map((s, k) => `<button type="button" class="chip-t" data-a="${k}" data-s="${esc(s.subject)}" data-d="${esc(s.subject_detail)}">+ ${esc(s.subject)}${s.subject_detail ? ' ' + esc(s.subject_detail) : ''}</button>`).join('')}</div></div>

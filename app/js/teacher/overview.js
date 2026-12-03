@@ -29,7 +29,7 @@ export async function renderOverview(body, { me } = {}) {
     </div>
     <div id="ov-ret"></div>
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
-    <div id="ov-stu" class="ov-stu" hidden></div>`;   // 학생 목록은 '학생' 메뉴로 (여기선 카드 → 학생 창만)
+    <div id="ov-stu" class="ov-stu"></div>`;
   // 학생 관리: 현황 카드 아래 전체 학생 목록 (카드 누르면 학생 정보 열기)
   const stuApi = renderStudents($('#ov-stu'));
 
@@ -47,10 +47,10 @@ export async function renderOverview(body, { me } = {}) {
     const KP = { 결석: 'pill-red', 외출: 'pill-orange', '코칭 변경': 'pill-blue' };
     box.innerHTML = `<section class="card ov-req ov-rq"><div class="ov-req-h"><h3>학생 신청 ${list.length ? `<span>${list.length}</span>` : ''}</h3></div>
       <ul>${list.map((r) => `<li data-rq="${esc(r.id)}"><span class="pill ${KP[r.kind] || 'pill-gray'}">${esc(r.kind)}</span>
-        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))}${r.reason ? ` · ${esc(r.reason)}` : ''}</span>
+        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))}${r.reason ? ` ${esc(r.reason)}` : ''}</span>
         <span class="ov-rq-b"><button type="button" class="btn btn-sm btn-gray" data-no>반려</button><button type="button" class="btn btn-sm btn-primary" data-ok>승인</button></span></li>`).join('')}
       ${done.map((r) => `<li class="done" data-rq="${esc(r.id)}"><span class="pill pill-gray">${esc(r.kind)}</span>
-        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))} · <em class="${r.status === '승인' ? 'ok' : 'no'}">${esc(r.status)}</em>${r.kind === '코칭 변경' && r.status === '승인' ? ' · 코칭 탭에서 옮겨 주세요' : ''}</span>
+        <b>${esc(stu(r.student_id).name || '')}</b><span class="ov-req-s">${esc(reqWhen(r))} <em class="${r.status === '승인' ? 'ok' : 'no'}">${esc(r.status)}</em>${r.kind === '코칭 변경' && r.status === '승인' ? ' 코칭 탭에서 옮겨 주세요' : ''}</span>
         <button type="button" class="link-s" data-undo>되돌리기</button></li>`).join('')}</ul></section>`;
     const all = [...list, ...done];
     box.querySelectorAll('[data-rq]').forEach((li) => li.addEventListener('click', async (e) => {
@@ -100,7 +100,7 @@ export async function renderOverview(body, { me } = {}) {
     } catch { box.innerHTML = ''; return; }
     if (!ret.length && !leave.length) { box.innerHTML = ''; return; }
     const row = (s, kind) => `<li><span class="pill ${kind === 'ret' ? 'pill-blue' : 'pill-gray'}">${kind === 'ret' ? '복귀일 지남' : '퇴원 예정'}</span>
-      <b>${esc(s.name)}</b><span class="ov-req-s">${esc(s.grade || '')}${kind === 'ret' ? ` · 복귀 예정 ${Number(s.return_on.slice(5, 7))}/${Number(s.return_on.slice(8))}` : ' · 상담에서 이번 주로 퇴원 표시'}</span>
+      <b>${esc(s.name)}</b><span class="ov-req-s">${esc(s.grade || '')}${kind === 'ret' ? ` 복귀 예정 ${Number(s.return_on.slice(5, 7))}/${Number(s.return_on.slice(8))}` : ' 상담에서 이번 주로 퇴원 표시'}</span>
       <button type="button" class="link-s" data-st="${kind === 'ret' ? '재원' : '퇴원'}" data-sid="${esc(s.id)}">${kind === 'ret' ? '재원으로' : '퇴원 처리'}</button></li>`;
     box.innerHTML = `<section class="card ov-req"><div class="ov-req-h"><h3>학생 상태 확인 <span>${ret.length + leave.length}</span></h3></div>
       <ul>${ret.map((s) => row(s, 'ret')).join('')}${leave.map((s) => row(s, 'leave')).join('')}</ul></section>`;
@@ -127,7 +127,7 @@ export async function renderOverview(body, { me } = {}) {
       const rows = stu.attRows || [];
       $('#ae', m).innerHTML = `
         <ul class="ae-list">${rows.length ? rows.map((r) => `<li><time>${tm(r.at)}</time><b>${esc(r.kind)}</b>
-          <span>${esc([r.reason, r.expect_back ? r.expect_back.slice(0, 5) + ' 복귀 예정' : '', r.auto ? '자동' : ''].filter(Boolean).join(' · '))}</span>
+          <span>${esc([r.reason, r.expect_back ? r.expect_back.slice(0, 5) + ' 복귀 예정' : '', r.auto ? '자동' : ''].filter(Boolean).join(' '))}</span>
           <button type="button" class="icon-btn sm" data-del="${esc(r.id)}" aria-label="삭제">${X}</button></li>`).join('') : '<li class="sub">기록이 없습니다.</li>'}</ul>
         <div class="field"><span class="lbl">추가</span><div class="seg seg-wide" id="ae-k">${['등원', '외출', '복귀', '하원'].map((k) => `<button type="button" data-v="${k}" class="${f.kind === k ? 'on' : ''}">${k}</button>`).join('')}</div></div>
         <div class="row2"><div class="field"><label for="ae-t">시각</label><div class="input"><input type="time" id="ae-t" value="${f.time}"></div></div>
@@ -198,7 +198,7 @@ export async function renderOverview(body, { me } = {}) {
       : s.closed ? '' : !sat && s.active ? '<span class="oc-st pause">일시정지</span>' : '';
     // 토요일 출결 (눌러서 수정)
     // 외출: 어디 + 복귀 예정 (짧게 한 줄)
-    const attPill = s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출 · '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
+    const attPill = s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출 '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];

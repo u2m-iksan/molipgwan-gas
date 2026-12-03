@@ -39,7 +39,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <a href="#/coaching" class="cp-back" aria-label="코칭으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
         <div class="cp-title">
           <h2>${esc(stu.name)}</h2>
-          <p>${esc(stu.grade)} · ${short(scheduled)} 상담</p>
+          <p>${esc(stu.grade)} ${short(scheduled)} 상담</p>
         </div>
         <div class="cp-tools">
           <button type="button" class="btn btn-gray btn-sm cp-ref${sideOpen ? ' on' : ''}" id="cp-toggle" aria-pressed="${sideOpen}">${PANEL_IC}참고사항</button>
@@ -80,7 +80,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     profile: { goal: stu.goal || '', strong: [...(stu.strong_subjects || [])], weak: [...(stu.weak_subjects || [])], habits: stu.habits?.length ? [...stu.habits] : [''] },
   };
 
-  /* ---------- 같은 상담을 다른 선생님이 열고 있으면 경고 (SQL 20 · 30초마다 확인, 표 없으면 조용히 생략) ---------- */
+  /* ---------- 같은 상담을 다른 선생님이 열고 있으면 경고 (SQL 20 30초마다 확인, 표 없으면 조용히 생략) ---------- */
   (async () => {
     const ses = await sb.auth.getSession().catch(() => null);
     const email = ses?.data?.session?.user?.email; if (!email) return;
@@ -125,9 +125,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   panel.addEventListener('input', (e) => { if (e.target.closest('#p-c')) queueDraft(); });
   panel.addEventListener('click', (e) => { if (e.target.closest('#p-c button:not(#cs-save):not([href])')) setTimeout(queueDraft, 0); });
 
-  /* ---------- 단계: ① 상담 → ② 프롬프트 · 보고 저장 → ③ 전송(선택) ---------- */
+  /* ---------- 단계: ① 상담 → ② 프롬프트 보고 저장 → ③ 전송(선택) ---------- */
   st.tab = 'c';
-  const STEPS = [['c', '상담'], ['r', '프롬프트 · 저장'], ['s', '전송', '선택']];
+  const STEPS = [['c', '상담'], ['r', '프롬프트 저장'], ['s', '전송', '선택']];
   const stepDone = (k) => (k === 'c' ? !!st.coachingId
     : k === 'r' ? !!(st.report && (st.report.summary || (st.report.subject_feedback || []).length || st.report.published_at))
       : !!st.report?.sent_at);
@@ -216,7 +216,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     const P = st.profile;
     const chips = (key) => SUBJECTS.map((x) => `<button type="button" class="chip-t${P[key].includes(x) ? ' on' : ''}" data-pf="${key}" data-v="${x}">${x}</button>`).join('');
     return `<section class="cs-card" id="np">
-      <div class="cs-card-h"><h4>신규생 정보</h4><span class="cs-meta">학생 정보에 저장 · 상담 참고사항에 표시</span></div>
+      <div class="cs-card-h"><h4>신규생 정보</h4><span class="cs-meta">학생 정보에 저장 상담 참고사항에 표시</span></div>
       <div class="np-grid">
         <div class="field"><label for="np-goal">학생 목표</label>
           <textarea class="textarea" id="np-goal" rows="3" placeholder="예: 2학기 기말 수학 1등급, 수능 국어 2등급">${esc(P.goal)}</textarea></div>
@@ -242,7 +242,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   // 학원 숙제: 학원 간 날마다 ✓/✗ + n/m회
   function acHist(i, h) {
     const a = academyStat(i, st.d.prevPlan, st.sched || [], h, st.d.prevPlan.due_date || today());
-    if (!a.dates.length) return '<div class="cs-hist none">학원 숙제 · 기간 안에 학원 일정 없음</div>';
+    if (!a.dates.length) return '<div class="cs-hist none">학원 숙제 기간 안에 학원 일정 없음</div>';
     return `<div class="ac-hist"><span class="ac-tag">학원 숙제 ${a.done}/${a.total}회</span>${a.dates.map((d) => {
       const v = a.checks.get(d);
       return `<span class="ac-d ${v ? AC_CLS[v] : ''}">${dayLabel(d)}${v ? ' ' + AC_MARK[v] : ''}</span>`;
@@ -270,7 +270,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
           ${i.academy && st.d.prevPlan ? acHist(i, h) : h.length ? segBar(h) : (i.id ? '<div class="cs-hist none">진행률 입력 없음</div>' : '')}
           ${i.academy ? `<div class="ac-fb">
             <div class="input sm"><em>진도</em><input data-f="academy_progress" value="${esc(i.academy_progress || '')}" placeholder="예: 수특 6강까지"></div>
-            <div class="input sm"><em>피드백</em><input data-f="final_note" value="${esc(i.final_note || '')}" placeholder="숙제 상태 · 보완할 점"></div></div>`
+            <div class="input sm"><em>피드백</em><input data-f="final_note" value="${esc(i.final_note || '')}" placeholder="숙제 상태 보완할 점"></div></div>`
             : `<div class="input sm"><input data-f="final_note" value="${esc(i.final_note || '')}" placeholder="세부 이행도"></div>`}
         </div>`;
       }).join('') || '<div class="cs-empty">항목이 없습니다.</div>'}</div>
@@ -295,7 +295,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             <button type="button" class="chip-t ac-chip${i.academy ? ' on' : ''}" data-ac="${k}" title="학원 가는 날마다 숙제 해갔는지 체크"${st.acHas?.(i) ? '' : ' hidden'}>학원 숙제</button>
             <button type="button" class="icon-btn sm" data-del-next="${k}" aria-label="삭제">${X}</button>
           </div>
-          <div class="input sm"><input data-f="title" value="${esc(i.title)}" placeholder="${i.academy ? '숙제 범위 · 메모 (선택)' : '분량 · 메모 (예: 쎈 B단계 p.40–72, 오답 정리)'}"></div>
+          <div class="input sm"><input data-f="title" value="${esc(i.title)}" placeholder="${i.academy ? '숙제 범위 메모 (선택)' : '분량 메모 (예: 쎈 B단계 p.40–72, 오답 정리)'}"></div>
         </div>`)).join('') || '<div class="cs-empty">위에서 과목을 눌러 추가하세요.</div>'}</div>`;
   }
 
@@ -337,7 +337,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       </div>
       <div class="cp-foot"><div class="cs-steps-slot">${stepsHtml()}</div><span class="save-st" id="cs-draft"></span><p class="err" id="cs-err" role="alert"></p><div class="spacer"></div>
         <a href="#/coaching" class="btn btn-gray btn-sm">목록</a>
-        <button type="button" class="btn btn-primary btn-sm" id="cs-save">${st.coachingId ? '저장 · 다음' : '상담 저장 · 다음'}</button></div>`;
+        <button type="button" class="btn btn-primary btn-sm" id="cs-save">${st.coachingId ? '저장 다음' : '상담 저장 다음'}</button></div>`;
     paintKind();
     wireConsult(body);
   }
@@ -554,7 +554,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       showTab('r');
     } catch (e) {
       err.textContent = '저장 실패: ' + e.message; toast('저장 실패: ' + e.message, 'bad'); console.error(e);
-      btn.disabled = false; btn.textContent = st.coachingId ? '저장 · 다음' : '상담 저장 · 다음';
+      btn.disabled = false; btn.textContent = st.coachingId ? '저장 다음' : '상담 저장 다음';
     }
   }
 
@@ -596,13 +596,13 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             <div class="rp-step col"><div class="rp-step-h"><span class="num">나</span><b>GPT 결과 붙여넣기</b></div>
               <textarea class="textarea mono" id="rp-paste" rows="4" placeholder="[국어] …&#10;[총평] …"></textarea>
               <p class="hint" id="rp-parsed"></p></div>
-            <div class="rp-step col"><div class="rp-step-h"><span class="num">다</span><b>확인 · 수정</b></div>
+            <div class="rp-step col"><div class="rp-step-h"><span class="num">다</span><b>확인 수정</b></div>
               ${[...subs, ...extra.map((x) => x.subject)].map((s) => `
                 <div class="field"><label>${esc(s)}<span class="opt">2문장 이내</span></label>
                   <textarea class="textarea" rows="2" data-fb="${esc(s)}">${esc(fbOf(s))}</textarea></div>`).join('')}
-              <div class="field"><label for="rp-sum">총평<span class="opt">${isNew ? '과목별 공부 방향 · 분량 자유' : '3문장 이내'}</span></label>
+              <div class="field"><label for="rp-sum">총평<span class="opt">${isNew ? '과목별 공부 방향 분량 자유' : '3문장 이내'}</span></label>
                 <textarea class="textarea" id="rp-sum" rows="3">${esc(r.summary || '')}</textarea></div>
-              <div class="field"><span class="lbl">배지<span class="opt">자동 판정 · 눌러서 끄고 켜기</span></span>
+              <div class="field"><span class="lbl">배지<span class="opt">자동 판정 눌러서 끄고 켜기</span></span>
                 <div class="chips" id="rp-badge">${BADGE_ORDER.map((k) => `<button type="button" class="chip-t" data-v="${k}">${k}</button>`).join('')}</div>
                 <p class="hint" id="rp-badge-hint"></p></div>
             </div>
@@ -613,7 +613,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       <div class="cp-foot">
         <div class="cs-steps-slot">${stepsHtml()}</div><span class="save-st" id="rp-auto"></span><p class="err" id="rp-err" role="alert"></p><div class="spacer"></div>
         <button type="button" class="btn btn-gray btn-sm" id="rp-save">저장</button>
-        <button type="button" class="btn btn-primary btn-sm" id="rp-next">저장 · 다음</button>
+        <button type="button" class="btn btn-primary btn-sm" id="rp-next">저장 다음</button>
       </div>`;
 
     const collect = () => {
@@ -629,7 +629,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       const auto = r.stats ? autoBadges(r.rates, r.stats) : [];
       const h = r.stats;
       $('#rp-badge-hint', pane).textContent = h
-        ? `자동: ${auto.join(' · ') || '없음'}  (순공 ${Math.floor((h.study_seconds || 0) / 3600)}시간 ${Math.round(((h.study_seconds || 0) % 3600) / 60)}분 · 기록 ${h.days_studied}/${h.days_needed}일${h.prev_avg != null ? ` · 지난번 평균 ${h.prev_avg}%` : ''})`
+        ? `자동: ${auto.join(' ') || '없음'}  (순공 ${Math.floor((h.study_seconds || 0) / 3600)}시간 ${Math.round(((h.study_seconds || 0) % 3600) / 60)}분 기록 ${h.days_studied}/${h.days_needed}일${h.prev_avg != null ? ` 지난번 평균 ${h.prev_avg}%` : ''})`
         : '판정 중';
     };
     preview(); paintState(); paintBadges();
@@ -651,7 +651,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         if (g.summary) $('#rp-sum', pane).value = g.summary;
         const miss = g.feedback.filter((f) => !subs.includes(f.subject)).map((f) => f.subject);
         $('#rp-parsed', pane).innerHTML = g.feedback.length || g.summary
-          ? `과목 ${n}개${g.summary ? ' · 총평' : ''} 반영${miss.length ? ` · <b>${esc(miss.join(', '))}</b>은(는) 과목이 없어 제외` : ''}` : '';
+          ? `과목 ${n}개${g.summary ? ' 총평' : ''} 반영${miss.length ? ` <b>${esc(miss.join(', '))}</b>은(는) 과목이 없어 제외` : ''}` : '';
       }
       dirty = true; preview(); autoSave();
     });

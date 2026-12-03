@@ -28,7 +28,7 @@ export async function renderCoaching(body) {
       <button type="button" class="btn btn-gray btn-sm" id="co-edit">시간 변경</button>
       <button type="button" class="btn btn-gray btn-sm" id="cfgBtn">설정</button>
     </div>
-    <div class="co-editbar" id="co-editbar" hidden><span>학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요 · <b>오늘부터</b> 적용 · 미배정 칸에 놓으면 해제</span>
+    <div class="co-editbar" id="co-editbar" hidden><span>학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요 <b>오늘부터</b> 적용 미배정 칸에 놓으면 해제</span>
       <button type="button" class="btn btn-primary btn-sm" id="co-done">완료</button></div>
     <section class="now-row" id="now"></section>
     <div class="coach-wrap">
@@ -89,11 +89,11 @@ export async function renderCoaching(body) {
     const ck = dn ? `${s.id}:${st.mon}:${state}` : '';
     const old = ck && SEEN.has(ck); if (ck) SEEN.add(ck);
     return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}" data-sid="${esc(s.id)}"
-      title="${esc(`${s.name} ${s.grade}`)}${c ? esc(` · ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
-      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}${s.seat_no ? `<i>${esc(s.seat_no)}</i>` : ''}<span class="nm">${esc(s.name)}</span><small>${esc(s.grade)}</small></button>`;
+      title="${esc(`${s.name} ${s.grade}`)}${c ? esc(` ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
+      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span><small>${esc(s.grade)}</small></button>`;
   };
 
-  /* ---------- 이전 · 현재 · 다음 타임 ---------- */
+  /* ---------- 이전 현재 다음 타임 ---------- */
   function nowSlots() {
     const { cfg } = st;
     const days = [...cfg.days].sort();
@@ -141,7 +141,7 @@ export async function renderCoaching(body) {
     const { cfg } = st;
     const days = [...cfg.days].sort();
     const times = slotTimes(cfg);
-    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))} · ${days.map((d) => DOW[d]).join('·')} ${cfg.start}~${cfg.end}`;
+    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))} ${days.map((d) => DOW[d]).join('·')} ${cfg.start}~${cfg.end}`;
     paintWeek();
     if (isNow()) drawNow();
 
@@ -171,7 +171,7 @@ export async function renderCoaching(body) {
     const halfN = st.students.filter((s) => st.done.has(s.id) && !st.done.get(s.id).reported && st.done.get(s.id).kind !== '결석').length;
     $('#side').innerHTML = `
       <div class="side-sec"><h4>${isNow() ? '이번 주' : weekName(st.mon)} 상담</h4><p class="big">${doneN}<span> / ${st.students.length - none.length}명</span></p>
-        <p class="co-legend"><span class="lg done">✓</span>완료 ${doneN}<span class="lg half">!</span>보고 작성 전 ${halfN}</p></div>
+        <p class="co-legend"><span>완료 ${doneN}</span><span>보고 작성 전 ${halfN}</span></p></div>
       ${makeup.length ? `<div class="side-sec"><h4 class="red">${isNow() ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
         <p class="sub-s">${isNow() ? '토요일까지 상담하지 않으면 결석 처리합니다.' : '이름을 누르면 그 주 상담을 열 수 있습니다.'}</p>
         <div class="stu-list">${makeup.map((s) => { const sl = st.slots.get(s.id); const p = st.open.get(s.id);
@@ -201,7 +201,7 @@ export async function renderCoaching(body) {
       await setCoachingSlot(sid, slot, st.cfg);
       st.slots = await loadCoachingSlots();
       const c = slot && conflict(sid, { weekday: slot.weekday, start_time: slot.start, end_time: toTime(toMin(slot.start) + st.cfg.minutes) });
-      toast(slot ? `${s.name} → ${DOW[slot.weekday]} ${slot.start}${c ? ` · ${c.title}와 겹쳐요` : ''}` : `${s.name} 코칭 배정 해제`, c ? 'bad' : undefined);
+      toast(slot ? `${s.name} → ${DOW[slot.weekday]} ${slot.start}${c ? ` ${c.title}와 겹쳐요` : ''}` : `${s.name} 코칭 배정 해제`, c ? 'bad' : undefined);
     } catch (e) { toast('저장 실패: ' + e.message, 'bad'); }
     st.busy = false; st.sel = null; draw();
   }

@@ -44,7 +44,7 @@ export async function loadStudentSchedules(studentId) {
   return applyOverrides(rows, ovs);
 }
 
-/* ---------- 휴강 · 보강 (SQL 29 · schedule_overrides) ---------- */
+/* ---------- 휴강 보강 (SQL 29 schedule_overrides) ---------- */
 // 휴강 = action '취소' (schedule_id · 날짜) / 보강 = action '추가' (그날 하루 학원)
 export async function loadOverrides(studentIds, from) {
   if (!studentIds.length) return [];

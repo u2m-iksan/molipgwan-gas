@@ -23,7 +23,7 @@ export function renderRole({ onPick, onKiosk }) {
           ${row('parent', ICON.parent)}
           ${row('teacher', ICON.teacher)}
         </div>
-        ${onKiosk ? '<div class="foot"><button type="button" class="link kiosk-link" id="kiosk">학원 태블릿 · 키오스크</button></div>' : ''}
+        ${onKiosk ? '<div class="foot"><button type="button" class="link kiosk-link" id="kiosk">학원 태블릿 키오스크</button></div>' : ''}
       </div>
     </main>`);
 
@@ -34,7 +34,7 @@ export function renderRole({ onPick, onKiosk }) {
 /* ---------- ② 학생·학부모: 키패드 ----------
    학생: 학부모 번호 뒷 4자리
    학부모(SQL 21): 뒷 4자리 → (번호 같은 가족이 여럿이면 자녀 고르기) → 학부모 비밀번호 6자리
-                   처음엔 비밀번호 만들기(6자리 두 번) · SQL 21 전에는 예전처럼 4자리만 */
+                   처음엔 비밀번호 만들기(6자리 두 번) SQL 21 전에는 예전처럼 4자리만 */
 export function renderFamilyLogin({ role, onDone, onBack }) {
   let len = 4, code = '', busy = false, onComplete = null;
 
@@ -180,7 +180,7 @@ export function renderFamilyLogin({ role, onDone, onBack }) {
   askCode();
 }
 
-/* ---------- ② 선생님: 아이디 · 비밀번호 ---------- */
+/* ---------- ② 선생님: 아이디 비밀번호 ---------- */
 export function renderTeacherLogin({ onDone, onBack }) {
   mount(`
     <main class="auth">

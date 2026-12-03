@@ -28,7 +28,7 @@ addEventListener('resize', place);
 // 날짜 고르기: 한 번 누르면 그날 하루 · 두 번째 날짜를 누르면 기간 (기간이면 반복 요일 고르기)
 const MAX_DAYS = 62;
 function calHtml() {
-  return `<span class="gp-lbl">날짜<small>하루는 한 번 · 기간은 시작일과 끝날을 눌러요</small></span>
+  return `<span class="gp-lbl">날짜<small>하루는 한 번 기간은 시작일과 끝날을 눌러요</small></span>
     <div class="gc" id="gc"></div>
     <div class="gc-dow" id="gc-dow" hidden><span class="gp-lbl">반복 요일</span><div class="gc-w">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('')}</div></div>
     <p class="gc-sum" id="gc-sum"></p>`;
@@ -63,7 +63,7 @@ function wireCal(p, d0, onChange) {
     dowBox.hidden = !st.b;
     dowBox.querySelectorAll('[data-wd]').forEach((b) => b.classList.toggle('on', st.wd.has(Number(b.dataset.wd))));
     const ds = dates();
-    sum.textContent = !st.b ? `${short(st.a)} 하루` : ds.length ? `${md(st.a)} ~ ${md(st.b)} · ${[...st.wd].sort().map((d) => DOW[d]).join('·')} · ${ds.length}회` : '반복할 요일을 골라 주세요';
+    sum.textContent = !st.b ? `${short(st.a)} 하루` : ds.length ? `${md(st.a)} ~ ${md(st.b)} ${[...st.wd].sort().map((d) => DOW[d]).join('·')} ${ds.length}회` : '반복할 요일을 골라 주세요';
     void maxD;
     onChange(ds);
   };
@@ -200,7 +200,7 @@ export function wireGridEdit(root, { rows, stu, isStudent = false, onChanged }) 
         const mk = r.category === '학원', what = mk ? '보강' : '일정';
         // 같이 잡은 묶음 (같은 이름 · 시간 · 이 날 이후)
         const sibs = rows.filter((x) => x.makeup && x.category === r.category && x.title === r.title && hm(x.start_time) === hm(r.start_time) && hm(x.end_time) === hm(r.end_time) && x.valid_from >= date);
-        return open(blk, `<h5>${esc(r.title)} · ${mk ? '보강' : '일정'}</h5><p class="gp-sub">${when}</p>
+        return open(blk, `<h5>${esc(r.title)} ${mk ? '보강' : '일정'}</h5><p class="gp-sub">${when}</p>
           <button type="button" class="gp-link danger" id="gp-del">이 날만 취소</button>
           ${sibs.length > 1 ? `<button type="button" class="gp-link danger" id="gp-all">이 날부터 같은 ${what} 모두 취소 (${sibs.length}회)</button>` : ''}`, (p) => {
           p.querySelector('#gp-del').addEventListener('click', async () => {
@@ -217,7 +217,7 @@ export function wireGridEdit(root, { rows, stu, isStudent = false, onChanged }) 
       }
       const offId = rows.offs?.get(`${r.id}|${date}`);
       if (offId) {
-        return open(blk, `<h5>${esc(r.title)} · 휴강</h5><p class="gp-sub">${when}</p>
+        return open(blk, `<h5>${esc(r.title)} 휴강</h5><p class="gp-sub">${when}</p>
           <button type="button" class="gp-link danger" id="gp-undo">휴강 취소</button>`, (p) => {
           p.querySelector('#gp-undo').addEventListener('click', async () => {
             try { await removeOverride(offId); log('휴강 취소', `${r.title} ${md(date)} 휴강 취소`); done('휴강을 취소했어요'); } catch (x) { fail(x); }
@@ -241,7 +241,7 @@ export function wireGridEdit(root, { rows, stu, isStudent = false, onChanged }) 
             p.querySelector('#gp-no').addEventListener('click', close);
             p.querySelector('#gp-yes').addEventListener('click', () => {
               p.querySelector('.gp-ask').outerHTML = makeupForm(r, addDays(date, 1), hm(r.start_time), hm(r.end_time));
-              p.querySelector('.gp-sub').textContent = '날짜 · 시간을 정하세요';
+              p.querySelector('.gp-sub').textContent = '날짜 시간을 정하세요';
               wireMakeup(p, r, addDays(date, 1));
             });
           } catch (x) { fail(x); }

@@ -49,7 +49,7 @@ export async function refPanel(el, stu, { onClose } = {}) {
         <div class="ep-row"><span class="ep-date">${md(p.start_date)} ~ ${p.due_date ? md(p.due_date) : ''}</span>
           <b class="${low}">${avg != null ? avg + '%' : '-'}</b></div>
         <span class="ep-bar"><i class="${low}" style="width:${avg ?? 0}%"></i></span>
-        ${its.length ? `<p class="ep-subs">${its.map((i) => `${esc(i.subject)} <b class="${i.final_rate <= 49 ? 'low' : ''}">${i.final_rate}</b>`).join(' · ')}</p>` : ''}
+        ${its.length ? `<p class="ep-subs">${its.map((i) => `${esc(i.subject)} <b class="${i.final_rate <= 49 ? 'low' : ''}">${i.final_rate}</b>`).join(' ')}</p>` : ''}
       </li>`;
     }).join('')}</ul>`);
   });
@@ -64,7 +64,7 @@ export async function refPanel(el, stu, { onClose } = {}) {
     const list = [...by.entries()].sort((a, b) => b[1] - a[1]);
     const total = list.reduce((a, [, s]) => a + s, 0);
     const max = list[0]?.[1] || 1;
-    fill('time', `<p class="ep-label">${md(from)} ~ 오늘${total ? ` · 합계 ${dur(total)}` : ''}</p>
+    fill('time', `<p class="ep-label">${md(from)} ~ 오늘${total ? ` 합계 ${dur(total)}` : ''}</p>
       ${list.length ? `<ul class="ep-times">${list.map(([s, sec]) => `
         <li><span class="ep-sub">${esc(s)}</span><span class="ep-bar"><i style="width:${Math.round((sec / max) * 100)}%"></i></span><b>${dur(sec)}</b></li>`).join('')}</ul>`
         : empty('스톱워치 기록이 없습니다.')}`);
@@ -75,7 +75,7 @@ export async function refPanel(el, stu, { onClose } = {}) {
     const sum = summarize(await loadStudentExams(stu.id));
     if (!sum) return fill('exam', empty('등록된 성적이 없습니다.'));
     const ex = sum.latest;
-    fill('exam', `<p class="ep-label">${esc(ex.school_year)} ${esc(ex.exam_type)} · ${esc(ex.grade)}${sum.prev ? `<small> · ${esc(sum.prev.exam_type)} 대비</small>` : ''}</p>
+    fill('exam', `<p class="ep-label">${esc(ex.school_year)} ${esc(ex.exam_type)} ${esc(ex.grade)}${sum.prev ? `<small> ${esc(sum.prev.exam_type)} 대비</small>` : ''}</p>
       ${summaryCard(sum, { compact: true })}
       <table class="ep-tbl"><thead><tr><th>과목</th><th>점수</th><th>${isMock(ex.exam_type) ? '백분위' : '등급'}</th></tr></thead><tbody>
         ${ex.scores.map((s) => `<tr><td>${esc(s.subject)}${s.subject_detail ? `<small>${esc(s.subject_detail)}</small>` : ''}</td>

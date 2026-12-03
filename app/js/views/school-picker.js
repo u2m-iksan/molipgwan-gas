@@ -23,7 +23,7 @@ export function mountSchoolPicker(input) {
     const add = q && !exact ? `<button type="button" class="sp-opt sp-add" data-v="${esc(schoolKey(q))}"><b>+ '${esc(schoolKey(q))}' 새 학교로 추가</b><small>학사일정은 설정에서 따로 입력</small></button>` : '';
     box.innerHTML = hit.map((s, i) => `<button type="button" class="sp-opt${i === idx ? ' on' : ''}" data-v="${esc(s.k)}" role="option">
         <b>${esc(s.k)}</b><small>${s.auto ? esc(s.n) : '직접 추가'}</small>${s.auto ? '<i>학사일정</i>' : ''}</button>`).join('')
-      + add + (!hit.length && !add ? `<p class="sp-none">${list.length ? '검색 결과 없음' : '학교 목록이 없어요 · 설정 → 학사일정 가져오기'}</p>` : '');
+      + add + (!hit.length && !add ? `<p class="sp-none">${list.length ? '검색 결과 없음' : '학교 목록이 없어요 설정 → 학사일정 가져오기'}</p>` : '');
     box.hidden = false;
   }
   const show = () => { open = true; idx = -1; draw(); };

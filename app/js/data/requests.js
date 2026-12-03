@@ -25,7 +25,7 @@ export async function decide(req, ok, by) {
   if (ok && (req.kind === '결석' || req.kind === '외출')) {
     const row = {
       student_id: req.student_id, on_date: req.on_date, action: '추가', category: '기타',
-      title: req.kind === '결석' ? '결석' : `외출${req.reason ? ' · ' + req.reason : ''}`,
+      title: req.kind === '결석' ? '결석' : `외출${req.reason ? ' ' + req.reason : ''}`,
       start_time: req.kind === '결석' ? '06:00' : req.start_time, end_time: req.kind === '결석' ? '23:00' : req.end_time,
       note: `신청 승인 (${by || '선생님'})`, created_at: new Date().toISOString(),
     };
