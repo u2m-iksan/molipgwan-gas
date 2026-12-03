@@ -15,21 +15,12 @@ const gi = (g) => { const k = GR.indexOf(g); return k < 0 ? 9 : k; };
 
 export async function renderRewards(body, { me } = {}) {
   body.innerHTML = `
-    <div class="t-head rw-head"><h2>코인</h2>
-      <div class="rw-tabs" id="rw-tabs"><button type="button" data-v="st" class="on">학생 · 룰렛</button><button type="button" data-v="king">학습왕</button></div></div>
-    <div class="rw-view" data-view="st">
-      <div class="rw-main"><section class="card rw-sec" id="rw-st"><div class="empty">불러오는 중</div></section>
-        <div class="rw-col"><section class="card rw-sec" id="rw-luck"></section><section class="card rw-sec" id="rw-prize"></section></div></div>
-    </div>
-    <div class="rw-view" data-view="king" hidden>
-      <div class="rw-grid2"><section class="card rw-sec" id="rw-king"><div class="empty">불러오는 중</div></section>
-      <section class="card rw-sec" id="rw-hon"></section></div>
+    <div class="t-head"><h2>코인</h2></div>
+    <div class="rw-cols">
+      <section class="card rw-sec" id="rw-st"><div class="empty">불러오는 중</div></section>
+      <div class="rw-col"><section class="card rw-sec" id="rw-luck"></section><section class="card rw-sec" id="rw-prize"></section></div>
+      <div class="rw-col"><section class="card rw-sec" id="rw-king"><div class="empty">불러오는 중</div></section><section class="card rw-sec" id="rw-hon"></section></div>
     </div>`;
-  $('#rw-tabs').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-v]'); if (!b) return;
-    $$('#rw-tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    $$('.rw-view', body).forEach((v) => { v.hidden = v.dataset.view !== b.dataset.v; });
-  });
   const st = { students: [], w: { coins: [] }, cost: 1, kingMonth: monthOf(), prizes: [], lucky: [] };
 
   async function loadAll() {

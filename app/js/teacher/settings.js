@@ -14,29 +14,25 @@ import { getSync, setVacMode, setJoin, runSync, removeCustomSchool } from '../da
 
 export async function renderSettings(body, { me } = {}) {
   body.innerHTML = `
-    <div class="t-head rw-head"><h2>설정</h2>
-      <div class="rw-tabs" id="set-tabs"><button type="button" data-g="run" class="on">운영</button><button type="button" data-g="tch">선생님</button><button type="button" data-g="sch">학교 일정</button><button type="button" data-g="lnk">링크 · 카톡</button></div></div>
-    <div class="set-one">
-        <section class="card set-sec" data-g="run" id="s-hours"><div class="set-h"><h3>운영 시간 · 휴원일</h3><span>등원 기준 · 자동 하원</span></div><div class="empty">불러오는 중</div></section>
-        <section class="card set-sec" data-g="run" id="s-per"><div class="set-h"><h3>교시 시간표</h3><span>전자칠판</span></div><div class="empty">불러오는 중</div></section>
-        <section class="card set-sec" data-g="tch" id="s-teach"><div class="set-h"><h3>선생님 관리</h3></div><div class="empty">불러오는 중</div></section>
-        <section class="card set-sec" data-g="tch" id="s-grade"><div class="set-h"><h3>학년 올리기</h3><span>새 학년도 시작 때 1회</span></div></section>
-        <section class="card set-sec" data-g="sch" id="s-cal"><div class="set-h"><h3>학교별 학사일정</h3><span>방학 · 시험 · 휴업</span></div><div class="empty">불러오는 중</div></section>
-        <section class="card set-sec" data-g="lnk" id="s-links"><div class="set-h"><h3>앱 링크</h3><button type="button" class="link-s" id="lk-all">전체 복사</button></div>
-          <ul class="lk-list">${LINKS.map((l, i) => `<li><b>${l.label}</b><span class="lk-url">${esc(l.url.replace(/^https?:\/\//, ''))}</span><button type="button" class="btn btn-gray btn-sm" data-lk="${i}">복사</button></li>`).join('')}</ul>
-          <p class="sub-s">각자 자기 링크로 들어가 홈 화면에 추가하면 됩니다.</p></section>
-        <section class="card set-sec" data-g="lnk" id="s-kakao"><div class="set-h"><h3>카카오톡 채널</h3><span>학부모 화면의 문의 버튼</span></div>
+    <div class="t-head"><h2>설정</h2></div>
+    <div class="set-cols">
+      <div class="set-col">
+        <section class="card set-sec" id="s-hours"><div class="set-h"><h3>운영 시간 · 휴원일</h3><span>등원 기준 · 자동 하원</span></div><div class="empty">불러오는 중</div></section>
+        <section class="card set-sec" id="s-per"><div class="set-h"><h3>교시 시간표</h3><span>전자칠판</span></div><div class="empty">불러오는 중</div></section>
+        <section class="card set-sec" id="s-kakao"><div class="set-h"><h3>카카오톡 채널</h3><span>학부모 화면의 문의 버튼</span></div>
           <div class="field"><label for="k-url">채널 주소</label><div class="k-row"><div class="input"><input id="k-url" placeholder="예: https://pf.kakao.com/_xxxx" autocomplete="off"></div>
           <button type="button" class="btn btn-primary" id="k-save">저장</button></div></div></section>
+        <section class="card set-sec" id="s-grade"><div class="set-h"><h3>학년 올리기</h3><span>새 학년도 시작 때 1회</span></div></section>
+      </div>
+      <div class="set-col">
+        <section class="card set-sec" id="s-teach"><div class="set-h"><h3>선생님 관리</h3></div><div class="empty">불러오는 중</div></section>
+        <section class="card set-sec" id="s-links"><div class="set-h"><h3>앱 링크</h3><button type="button" class="link-s" id="lk-all">전체 복사</button></div>
+          <ul class="lk-list">${LINKS.map((l, i) => `<li><b>${l.label}</b><span class="lk-url">${esc(l.url.replace(/^https?:\/\//, ''))}</span><button type="button" class="btn btn-gray btn-sm" data-lk="${i}">복사</button></li>`).join('')}</ul>
+          <p class="sub-s">각자 자기 링크로 들어가 홈 화면에 추가하면 됩니다.</p></section>
+        <section class="card set-sec" id="s-cal"><div class="set-h"><h3>학교별 학사일정</h3><span>방학 · 시험 · 휴업</span></div><div class="empty">불러오는 중</div></section>
         <section class="card set-sec" id="s-push" hidden><div id="s-push-c"></div></section>
+      </div>
     </div>`;
-  // 위 칸: 한 번에 한 묶음만
-  const showG = (g) => {
-    $$('#set-tabs button', body).forEach((x) => x.classList.toggle('on', x.dataset.g === g));
-    $$('.set-one > [data-g]', body).forEach((x) => { x.hidden = x.dataset.g !== g; });
-  };
-  $('#set-tabs', body).addEventListener('click', (e) => { const x = e.target.closest('[data-g]'); if (x) showG(x.dataset.g); });
-  showG('run');
   // 앱 링크 복사
   const copy = async (text, msg) => {
     try { await navigator.clipboard.writeText(text); }

@@ -8,7 +8,7 @@ import {
 } from '../data/exams.js';
 import { summaryCard } from '../views/exam-summary.js';
 
-const SUB_COLOR = { 국어: '#3182F6', 수학: '#F59E0B', 영어: '#10B981', 사회: '#8B5CF6', 과학: '#06B6D4', 한국사: '#EC4899', 기타: '#8B95A1' };
+const SUB_COLOR = { 국어: '#191F28', 수학: '#F59E0B', 영어: '#10B981', 사회: '#8B5CF6', 과학: '#06B6D4', 한국사: '#EC4899', 기타: '#8B95A1' };
 const ACH = ['A', 'B', 'C', 'D', 'E'];
 const bySeat = (a, b) => {
   return a.name.localeCompare(b.name, 'ko');

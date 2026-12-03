@@ -2,7 +2,7 @@
 // history: [{ on_date, pct }] (날짜순, 누적 %)
 import { DOW, isoDow } from '../date.js';
 
-export const DAY_COLOR = { 1: '#3182F6', 2: '#15AABF', 3: '#12A150', 4: '#F59F00', 5: '#F76707', 6: '#AE3EC9', 7: '#868E96' };
+export const DAY_COLOR = { 1: '#191F28', 2: '#15AABF', 3: '#12A150', 4: '#F59F00', 5: '#F76707', 6: '#AE3EC9', 7: '#868E96' };
 
 export function segments(history) {
   const out = []; let prev = 0;
