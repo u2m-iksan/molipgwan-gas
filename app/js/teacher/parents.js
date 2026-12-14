@@ -34,7 +34,7 @@ export async function renderParents(body) {
   const st = { mon: thisMon, students: [], week: null, rows: [], cur: null, q: '', f: null };
   const token = {}; body._view = token;
   body.innerHTML = `
-    <div class="t-head"><h2>학부모 안내</h2><span class="count">보고서 이미지를 저장해서 카카오톡 채널로 보내요</span></div>
+    <div class="t-head"><h2>학부모 안내</h2></div>
     <div class="pg3 pg2">
       <aside class="card pg-col pg-list">
         <div class="wk-nav pg-wk"><button type="button" class="icon-btn sm" id="pg-prev" aria-label="이전 주">${CHEV_L}</button>

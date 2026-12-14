@@ -147,7 +147,7 @@ export async function renderCoaching(body) {
     const { cfg } = st;
     const days = [...cfg.days].sort();
     const times = slotTimes(cfg);
-    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))} ${days.map((d) => DOW[d]).join('·')} ${cfg.start}~${cfg.end}`;
+    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))} ${days.map((d) => DOW[d]).join(' ')} ${cfg.start}~${cfg.end}`;
     paintWeek();
     if (isNow()) drawNow();
 
@@ -155,13 +155,13 @@ export async function renderCoaching(body) {
     const td = isoDow(today());
     $('#grid').innerHTML = `
       <table class="tt">
-        <thead><tr><th class="tt-time"></th>${days.map((d) => `<th>${DOW[d]}요일 <small class="tt-date">${md(onDay(d)).replace(/^\d+\//, '')}일</small>${isNow() && d === td ? ' <span class="today">오늘</span>' : ''}</th>`).join('')}</tr></thead>
+        <thead><tr><th class="tt-time"></th>${days.map((d) => `<th${isNow() && d === td ? ' class="is-today"' : ''}>${DOW[d]}요일 <small class="tt-date">${md(onDay(d)).replace(/^\d+\//, '')}일</small>${isNow() && d === td ? ' <span class="today">오늘</span>' : ''}</th>`).join('')}</tr></thead>
         <tbody>${times.map((t) => `
           <tr><th class="tt-time">${t}<small>~${toTime(toMin(t) + cfg.minutes)}</small></th>
             ${days.map((d) => {
               const list = who(d, t);
               const isCur = isNow() && cur && cur.d === d && cur.t === t;
-              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}" data-d="${d}" data-t="${t}">${list.map((s) => chip(s, slotOf(s.id))).join('')}</td>`;
+              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}${isNow() && d === td ? ' is-today' : ''}" data-d="${d}" data-t="${t}">${list.map((s) => chip(s, slotOf(s.id))).join('')}</td>`;
             }).join('')}</tr>`).join('')}
         </tbody>
       </table>`;
@@ -175,11 +175,11 @@ export async function renderCoaching(body) {
     });
     const doneN = st.students.filter((s) => st.done.has(s.id) && (st.done.get(s.id).reported || st.done.get(s.id).kind === '결석')).length;
     const halfN = st.students.filter((s) => st.done.has(s.id) && !st.done.get(s.id).reported && st.done.get(s.id).kind !== '결석').length;
+    if (isNow()) body.dispatchEvent(new CustomEvent('mg-n', { bubbles: true, detail: { tab: 'coaching', n: st.students.filter((s) => slotOf(s.id)?.weekday === td).length, sub: halfN ? `보고 작성 전 ${halfN}명` : `이번 주 완료 ${doneN}명` } }));
     $('#side').innerHTML = `
       <div class="side-sec"><h4>${isNow() ? '이번 주' : weekName(st.mon)} 상담</h4><p class="big">${doneN}<span> / ${st.students.length - none.length}명</span></p>
         <p class="co-legend"><span>완료 ${doneN}</span><span>보고 작성 전 ${halfN}</span></p></div>
       ${makeup.length ? `<div class="side-sec"><h4 class="red">${isNow() ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
-        <p class="sub-s">${isNow() ? '토요일까지 상담하지 않으면 결석 처리합니다.' : '이름을 누르면 그 주 상담을 열 수 있습니다.'}</p>
         <div class="stu-list">${makeup.map((s) => { const sl = slotOf(s.id); const p = st.open.get(s.id);
           const self = p && p.author_role === '학생' && p.start_date >= onDay(sl.weekday);
           return chip(s) + `<span class="was ${self ? 'ok' : ''}">${self ? '계획 작성함' : '계획 미작성'}</span>`; }).join('')}</div></div>` : ''}
@@ -188,8 +188,7 @@ export async function renderCoaching(body) {
         <p class="sub-s">현재 설정 밖의 시간에 배정되어 있습니다.</p>
         <div class="stu-list">${out.map((s) => { const sl = slotOf(s.id); return chip(s) + `<span class="was">${DOW[sl.weekday]} ${hm(sl.start_time)}</span>`; }).join('')}</div></div>` : ''}
       <div class="side-sec co-none" id="co-none"><h4>미배정 ${none.length}</h4>
-        <div class="stu-list">${none.map((s) => chip(s)).join('') || '<p class="sub-s">모든 학생이 배정되었습니다.</p>'}</div></div>
-      <p class="sub-s">이름을 누르면 상담이 열립니다. 코칭 시간은 위 [시간 변경]으로 바꿉니다.</p>`;
+        <div class="stu-list">${none.map((s) => chip(s)).join('') || '<p class="sub-s">모든 학생이 배정되었습니다.</p>'}</div></div>`;
 
     $$('#grid .stu, #side .stu').forEach(wireChip);
     if (st.edit) wireEdit();
@@ -251,7 +250,6 @@ export async function renderCoaching(body) {
           </div>
           <div class="field"><span class="lbl">한 타임</span>
             <div class="seg seg-wide" id="c-min">${[20, 30, 40, 60].map((m) => `<button type="button" data-v="${m}">${m}분</button>`).join('')}</div></div>
-          <p class="hint">변경 후 설정 밖의 시간에 배정된 학생은 "재배정 필요"로 표시됩니다.</p>
           <p class="err" id="c-err" role="alert"></p>
         </div>
         <div class="drawer-foot"><div class="spacer"></div>

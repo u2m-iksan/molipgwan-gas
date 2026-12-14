@@ -6,9 +6,9 @@ import { loadMyRequests, addRequest, cancelRequest, reqWhen, isNotice, statusLab
 
 const PILL = { 대기: 'pill-orange', 승인: 'pill-green', 반려: 'pill-red' };
 const KINDS = [
-  ['결석', '하루 못 와요', '승인되면 그날은 미등원 지각으로 안 떠요'],
-  ['외출', '학원 말고 잠깐 나가요', '병원 집안일 등 정해진 시간만'],
-  ['코칭 변경', '이번 주 상담 시간을 바꾸고 싶어요', '선생님이 확인하고 옮겨 줘요'],
+  ['결석', '하루 쉽니다', '승인되면 그날은 미등원 지각으로 안 떠요'],
+  ['외출', '잠시 나갔다 옵니다', '병원 집안일 등 정해진 시간만'],
+  ['코칭 변경', '이번 주 코칭 시간을 옮깁니다', '선생님이 확인하고 옮겨 줘요'],
 ];
 
 export function openRequests(student) {
@@ -21,7 +21,7 @@ export function openRequests(student) {
   // ① 무엇을 신청할까요 + 내 신청
   async function home() {
     $('#rq-back', m).hidden = true; $('#rq-t', m).textContent = '신청';
-    body.innerHTML = `<div class="rq-pick">${KINDS.map(([k, t, d]) => `<button type="button" data-k="${k}"><b>${k}</b><span>${t}</span><small>${d}</small><i class="se-chev" aria-hidden="true"></i></button>`).join('')}</div>
+    body.innerHTML = `<div class="rq-pick">${KINDS.map(([k, t, d]) => `<button type="button" data-k="${k}"><b>${k}</b><span>${t}</span><i class="se-chev" aria-hidden="true"></i></button>`).join('')}</div>
       <div id="rq-mine"></div>`;
     body.querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => form(b.dataset.k)));
     try {
@@ -66,7 +66,7 @@ export function openRequests(student) {
       }
       if (kind !== '코칭 변경' && !row.reason) return (err.textContent = '사유를 적어 주세요.');
       const btn = $('.rq-go', m); btn.disabled = true;
-      try { await addRequest(row); toast('신청했어요. 선생님이 확인해요.'); home(); }
+      try { await addRequest(row); toast('신청했습니다. 선생님이 확인합니다.'); home(); }
       catch (ex) { err.textContent = '신청 실패: ' + ex.message; btn.disabled = false; }
     });
     // 코칭 변경: 고를 수 있는 시간 = 설정의 코칭 타임 (못 불러오면 30분 간격)

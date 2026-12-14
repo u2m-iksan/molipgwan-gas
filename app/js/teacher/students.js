@@ -403,7 +403,7 @@ export async function renderStudents(body) {
       devs.innerHTML = `<p class="devs-h">로그인된 학생 기기 <b>${list.length}대</b></p>` + (list.length
         ? `<ul>${list.map((d) => `<li><span>${esc(d.label || '기기')}</span><small>마지막 사용 ${ago(d.last_seen)}</small>
             ${d.kick ? '<em>로그아웃 대기 중</em>' : `<button type="button" class="link-s" data-kick="${esc(d.id)}">로그아웃시키기</button>`}</li>`).join('')}</ul>`
-        : '<p class="sub-s">학생 앱에는 로그아웃 버튼이 없어요. 로그아웃이 필요하면 여기서 풀어 주세요.</p>');
+        : '');
       devs.querySelectorAll('[data-kick]').forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
         try { await kickDevice(b.dataset.kick); toast('1분 안에 그 기기가 로그아웃됩니다'); drawDevs(); }

@@ -79,6 +79,7 @@ export async function renderPlans(body) {
     const ex = extra.filter((x) => x.student_id === s.id && x.on_date >= exFrom);
     return { s, plan, its, avg, state, miss, red, preConsult, missed, coach, ex };
   });
+  { const av = rows.filter((r) => r.avg != null); body.dispatchEvent(new CustomEvent('mg-n', { bubbles: true, detail: { tab: 'plans', n: rows.filter((r) => r.red).length, sub: av.length ? `이번 주 평균 ${Math.round(av.reduce((a, r) => a + r.avg, 0) / av.length)}%` : '이번 주 계획' } })); }
   const order = { none: 0, over: 1, ok: 2 };
   rows.sort((a, b) => (b.red - a.red) || gradeRank(a.s.grade) - gradeRank(b.s.grade) || a.s.name.localeCompare(b.s.name, 'ko') || order[a.state] - order[b.state]);
 

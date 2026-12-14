@@ -27,8 +27,7 @@ export async function renderSettings(body, { me } = {}) {
       <div class="set-col">
         <section class="card set-sec" id="s-teach"><div class="set-h"><h3>선생님 관리</h3></div><div class="empty">불러오는 중</div></section>
         <section class="card set-sec" id="s-links"><div class="set-h"><h3>앱 링크</h3><button type="button" class="link-s" id="lk-all">전체 복사</button></div>
-          <ul class="lk-list">${LINKS.map((l, i) => `<li><b>${l.label}</b><span class="lk-url">${esc(l.url.replace(/^https?:\/\//, ''))}</span><button type="button" class="btn btn-gray btn-sm" data-lk="${i}">복사</button></li>`).join('')}</ul>
-          <p class="sub-s">각자 자기 링크로 들어가 홈 화면에 추가하면 됩니다.</p></section>
+          <ul class="lk-list">${LINKS.map((l, i) => `<li><b>${l.label}</b><span class="lk-url">${esc(l.url.replace(/^https?:\/\//, ''))}</span><button type="button" class="btn btn-gray btn-sm" data-lk="${i}">복사</button></li>`).join('')}</ul></section>
         <section class="card set-sec" id="s-cal"><div class="set-h"><h3>학교별 학사일정</h3><span>방학 시험 휴업</span></div><div class="empty">불러오는 중</div></section>
         <section class="card set-sec" id="s-push" hidden><div id="s-push-c"></div></section>
       </div>
@@ -177,7 +176,7 @@ export async function renderSettings(body, { me } = {}) {
       <div class="grade-flow">${Object.entries(NEXT_GRADE).map(([a, b]) => `<div><span>${a}</span><i>→</i><span>${b}</span><b>${n(a)}명</b></div>`).join('')}
         <div class="dim" id="g-hs"><span>고3</span><i></i><span id="g-hs-to">그대로</span><b>${n('고3')}명</b></div></div>
       <label class="g-grad"><input type="checkbox" id="g-grad"> 고3은 졸업 처리 (퇴원으로 바꿈)</label>
-      ${toHigh.length ? `<p class="hint">중3 → 고1 ${toHigh.length}명은 학교 이름을 학생 정보에서 고등학교로 바꿔 주세요.</p>` : ''}
+      ${toHigh.length ? `<p class="hint">중3 → 고1 ${toHigh.length}명은 학생 정보에서 학교 이름을 고등학교로 바꿔야 합니다.</p>` : ''}
       <button type="button" class="btn btn-gray btn-sm" id="g-go">전체 학년 올리기</button>`;
     $('#g-grad', el).addEventListener('change', (e) => { $('#g-hs-to', el).textContent = e.target.checked ? '졸업(퇴원)' : '그대로'; });
     let armed = false;
@@ -217,19 +216,19 @@ export async function renderSettings(body, { me } = {}) {
     const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`; };
     const syncBox = !sync ? '' : `<div class="sync">
       <div class="sync-top"><div class="sync-t"><b>학사일정 앱에서 가져오기</b>
-        <span>방학만 하루 한 번 자동 ${sync.last ? `마지막 ${ago(sync.last)}` : '아직 안 가져옴'}</span></div>
+        <span>${sync.last ? `마지막 ${ago(sync.last)}` : ''}</span></div>
         <button type="button" class="btn btn-primary btn-sm" id="sy-run">지금 가져오기</button></div>
       <div class="sync-opt"><span class="lbl">방학 기준</span>
         <div class="seg" id="sy-vac"><button type="button" data-v="neis" class="${sync.vac !== 'est' ? 'on' : ''}">나이스 등록</button><button type="button" data-v="est" class="${sync.vac === 'est' ? 'on' : ''}">추정치</button></div>
-        <span class="sub-s">방학 확정이 있으면 확정이 먼저예요</span></div>
-      <label class="sync-join"><input type="checkbox" id="sy-join"${sync.join !== false ? ' checked' : ''}><span><b>겨울·봄방학 이어서 보기</b> 사이 등교일도 방학으로 학생 시간표가 중간에 학기용으로 안 바뀜</span></label>
+        </div>
+      <label class="sync-join"><input type="checkbox" id="sy-join"${sync.join !== false ? ' checked' : ''}><span><b>겨울방학과 봄방학 이어서 보기</b></span></label>
       ${sync.result?.length ? `<p class="sync-sum">학교 <b>${sync.result.length}</b>곳 방학 <b>${sync.result.reduce((a, r) => a + (r.vac || 0), 0)}</b>개
         ${others.length || cal.all ? `<button type="button" class="link-s" id="sy-all">${cal.all ? '학생 학교만 보기' : `모든 학교 보기 (+${others.length})`}</button>` : ''}</p>` : ''}
     </div>`;
     el.innerHTML = `<div class="set-h"><h3>학교별 학사일정</h3><span>방학 시험 휴업</span></div>
       ${syncBox}
       <div class="cal-form">
-        <div class="field"><span class="lbl">학교 <span class="opt">여러 개 선택 가능</span></span>
+        <div class="field"><span class="lbl">학교</span>
           <div class="chips" id="c-sch">${schools.map((x) => `<button type="button" class="chip-t" data-v="${esc(x)}">${esc(x)}${count.get(x) ? ` <small>${count.get(x)}</small>` : ''}</button>`).join('') || '<span class="sub-s">학생 정보에 학교가 없습니다.</span>'}</div></div>
         <div class="cal-row">
           <div class="field"><span class="lbl">구분</span><div class="seg" id="c-kind">${EVENT_KINDS.map((k) => `<button type="button" data-v="${k}">${k}</button>`).join('')}</div></div>
@@ -317,7 +316,7 @@ export async function renderSettings(body, { me } = {}) {
       <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${m} 시간표</button>`).join('')}</div>
       <div class="hr-grid">${[1, 2, 3, 4, 5, 6, 7].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
         <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
-      <p class="sub-s">시작 시각 = 등원 기준(학교 학원이 걸리면 끝나고 이동 시간 뒤) 끝 시각 = 자동 하원</p>
+      <p class="sub-s">시작 시각은 등원 기준, 끝 시각은 자동 하원 시각입니다.</p>
       <h4 class="hr-h4">휴원일</h4>
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>

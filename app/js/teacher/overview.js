@@ -9,7 +9,7 @@ import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen } from '../
 import { housekeepNow } from '../data/chat.js';
 import { sb } from '../sb.js';
 
-const COLOR = { red: '빨강', orange: '주황', green: '초록' };
+const COLOR = { red: '확인 필요', orange: '주의', green: '양호' };
 const bySeat = (a, b) => {
   return a.name.localeCompare(b.name, 'ko');
 };

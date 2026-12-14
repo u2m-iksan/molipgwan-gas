@@ -79,6 +79,7 @@ export async function renderExams(body) {
       (st.has === '전체' || (st.has === '입력됨') === has(s)) &&
       (!st.q || s.name.includes(st.q)));
     $('#cnt').textContent = `입력 ${base.filter(has).length} / ${base.length}명`;
+    grid.dispatchEvent(new CustomEvent('mg-n', { bubbles: true, detail: { tab: 'exams', n: st.students.filter((s) => !has(s)).length, sub: `입력됨 ${st.students.filter(has).length}명` } }));
     if (!list.length) { grid.innerHTML = '<div class="card empty">조건에 맞는 학생이 없습니다.</div>'; return; }
     grid.innerHTML = list.map((s) => {
       const exams = st.all.get(s.id) || [];

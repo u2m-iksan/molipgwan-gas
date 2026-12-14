@@ -44,7 +44,7 @@ export function openHistory(student) {
           <span class="hs-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
           <span class="hs-tt">${esc(i.title)}</span>
           <b class="hs-rate ${tone(i.rate)}">${i.rate != null ? `${i.rate}%` : '-'}</b></li>`).join('') || '<li class="hs-none">항목 없음</li>'}</ul>
-      </section>`).join('') + '<p class="hint">최근 8개 계획까지 보입니다. 이행률은 상담 때 확정한 값입니다.</p>';
+      </section>`).join('') + '';
     $$('.hs-h', body).forEach((b) => b.addEventListener('click', () => {
       const s = b.closest('.hs-plan'); s.classList.toggle('open'); b.setAttribute('aria-expanded', s.classList.contains('open'));
     }));

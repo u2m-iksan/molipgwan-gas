@@ -43,10 +43,10 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     const w = [...ws].sort((a, b) => a - b), out = [];
     for (let i = 0; i < w.length; ) {
       let j = i; while (j + 1 < w.length && w[j + 1] === w[j] + 1) j++;
-      out.push(j - i >= 2 ? `${DOW[w[i]]}~${DOW[w[j]]}` : w.slice(i, j + 1).map((d) => DOW[d]).join('·'));
+      out.push(j - i >= 2 ? `${DOW[w[i]]}~${DOW[w[j]]}` : w.slice(i, j + 1).map((d) => DOW[d]).join(' '));
       i = j + 1;
     }
-    return out.join('·');
+    return out.join(' ');
   };
   const limitLabel = (g) => {
     if (g.valid_to) return g.valid_from >= thisMon && g.valid_to <= addDays(thisMon, 6) ? '이번 주만' : `~${md2(g.valid_to)}까지`;
@@ -57,7 +57,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   const editing = editIdx != null ? groups[editIdx] : null;
   if (editing) { f.category = editing.category; f.weekdays = [...editing.weekdays]; f.time = { start: hm(editing.start_time), end: hm(editing.end_time) }; f.term = editing.term || ''; f.period = editing.valid_to ? 'range' : 'always'; f.subject = editing.subject || (editing.subject === '' ? '기타' : null); f.detail = editing.subject_detail || null; }
   const mine = (g) => !student || g.category === '학원';
-  const summary = (title, days, start, end) => `${title} ${days.map((d) => DOW[d]).join('·')} ${hm(start)}~${hm(end)}`;
+  const summary = (title, days, start, end) => `${title} ${days.map((d) => DOW[d]).join(' ')} ${hm(start)}~${hm(end)}`;
   const log = (action, text) => (student ? logScheduleRequest(stu.id, action, text).catch(() => {}) : null);
 
   // 같은 이름끼리 한 줄: 이름(과목) | 요일 · 시간 줄들 | ›   (학기만 · 방학만이면 작게 표시)
@@ -73,7 +73,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     }
     const ORD = { 학교: 0, 학원: 1, 기타: 2 };
     const list = [...blocks.values()].sort((a, b) => (ORD[a[0][0].category] - ORD[b[0][0].category]) || a[0][0].title.localeCompare(b[0][0].title, 'ko'));
-    if (!list.length) return '<p class="se-none">아직 등록된 일정이 없어요</p>';
+    if (!list.length) return '<p class="se-none">등록된 일정이 없습니다</p>';
     const termTxt = (g) => (g.category === '학교' ? '' : g.term === '학기' ? '학기 중' : g.term === '방학' ? '방학 중' : '');
     return `<div class="se-list">${list.map((bl) => {
       const g0 = bl[0][0], ro = !mine(g0);
@@ -132,7 +132,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
 
         ${!editing && !adding ? `<div class="sched-add se-start">
           <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 바뀐 시간</span></button>
-          <p class="sub-s">시간이 바뀌었거나 그만 다니면 목록에서 그 학원을 누르세요.</p>
+          
         </div>` : ''}
         <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
           <div class="st-h"><h4>${editing ? `${esc(editing.title)} 변경` : student ? '학원 일정 추가' : '일정 추가'}</h4><span class="st-n" id="st-n">1 / 3</span></div>

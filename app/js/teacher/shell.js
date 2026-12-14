@@ -2,14 +2,12 @@
 import { mount, $, $$, esc, BRAND } from '../ui.js';
 import { reloadApp } from '../app-role.js';
 import { autoSync } from '../data/school-sync.js';
-import { renderCoaching } from './coaching.js';
+import { renderManage, manageAt } from './manage.js';
 import { renderConsultPage } from './consult-page.js';
 import { openBoard } from './board.js';
 import { openLive } from './live.js';
-import { renderExams } from './exams.js';
 import { renderOverview } from './overview.js';
 import { renderSettings } from './settings.js';
-import { renderPlans } from './plans.js';
 import { renderParents } from './parents.js';
 import { renderRewards } from './rewards.js';
 import { renderStudents } from './students.js';
@@ -18,15 +16,13 @@ import { purgeOld } from '../data/chat.js';
 
 const TABS = [
   { id: 'overview', label: '전체 현황' },
-  { id: 'plans', label: '이행도 관리' },
-  { id: 'coaching', label: '코칭' },
+  { id: 'manage', label: '학생 관리' },
   { id: 'parents', label: '학부모 안내' },
-  { id: 'exams', label: '성적 관리' },
   { id: 'rewards', label: '코인' },
   { id: 'settings', label: '설정' },
 ];
-const READY = { students: renderOverview, coaching: renderCoaching, consult: renderConsultPage, exams: renderExams, overview: renderOverview, settings: renderSettings, plans: renderPlans, parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
-const PARENT = { consult: 'coaching', reports: 'parents', chat: 'parents' };   // 하위 화면 → 메뉴 강조
+const READY = { students: renderOverview, manage: renderManage, coaching: manageAt('coaching'), consult: renderConsultPage, exams: manageAt('exams'), overview: renderOverview, settings: renderSettings, plans: manageAt('plans'), parents: renderParents, rewards: renderRewards, reports: renderParents, chat: renderParents };
+const PARENT = { consult: 'manage', coaching: 'manage', plans: 'manage', exams: 'manage', reports: 'parents', chat: 'parents' };   // 하위 화면 → 메뉴 강조
 const DEFAULT_TAB = 'overview';
 
 export function renderTeacher({ me, onLogout }) {

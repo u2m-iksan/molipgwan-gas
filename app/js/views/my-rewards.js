@@ -34,8 +34,8 @@ export async function openMyRewards(student, { onLogout } = {}) {
         <div><span>지금 코인</span><b>${me.coin}</b></div>
         <div><span>지금까지 받은 코인</span><b>${me.total}</b></div>
       </div>
-      <p class="mr-how">상담에서 모든 과목 이행도 90% 이상이거나 등원 기준 시각 안에 등원하면 코인 1개. 룰렛은 코인 5개.</p>
-      <section class="mr-sec"><h4>${Number(month.slice(5))}월 학습왕 <small>몰입 시간</small></h4>
+      <p class="mr-how">상담에서 모든 과목 이행도가 90% 이상이거나 제시간에 등원하면 코인 1개를 받습니다. 룰렛은 코인 5개입니다.</p>
+      <section class="mr-sec"><h4>${Number(month.slice(5))}월 학습왕</h4>
         ${myIdx >= 0 ? `<div class="mr-mine"><span>내 순위</span><b>${myIdx + 1}위</b><em>${hmin(rank[myIdx].minutes)}</em></div>` : '<p class="mr-none">이번 달 내 몰입 기록은 아직 없어요</p>'}
         <ol class="rk">${rank.slice(0, 5).map((r, i) => rkRow(i, esc(r.name), '', hmin(r.minutes), r.student_id === student.id)).join('')}</ol>
       </section>

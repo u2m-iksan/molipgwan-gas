@@ -28,6 +28,7 @@ async function keepAwake() {
 }
 function stopAwake() { try { wake?.release(); } catch { /* */ } wake = null; if (vid) { vid.pause(); vid.remove(); vid = null; } }
 
+const dateLabel = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
 export async function renderKiosk({ me }) {
   keepAwake();
   // 자동 재생이 막힌 기기: 처음 화면을 누를 때 다시 / 다른 앱 갔다 오면 다시
@@ -35,12 +36,13 @@ export async function renderKiosk({ me }) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.querySelector('.kiosk')) keepAwake(); });
   mount(`
     <main class="kiosk kiosk-list">
-      <header class="kl-h">${BRAND}<div><h1>등원 체크</h1><p>내 이름을 누르세요</p></div><span class="kiosk-clock" id="k-clock">${clock()}</span></header>
+      <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 등원하세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
+      <p class="kl-sum" id="k-sum"></p>
       <div class="kl-grid" id="k-grid"><p class="kl-load">불러오는 중</p></div>
       <footer class="kl-f"><button type="button" class="link" id="k-exit">키오스크 끄기</button></footer>
       <div class="kl-sheet" id="k-sheet" hidden></div>
     </main>`);
-  const tick = setInterval(() => { const c = $('#k-clock'); if (!c) return clearInterval(tick); c.textContent = clock(); }, 10000);
+  const tick = setInterval(() => { const c = $('#k-clock'); if (!c) return clearInterval(tick); c.textContent = clock(); $('#k-date').textContent = dateLabel(); }, 10000);
   let list = [], state = new Map();
   async function load() {
     const [{ data: st }, { data: att }] = await Promise.all([
@@ -55,8 +57,10 @@ export async function renderKiosk({ me }) {
   function draw() {
     $('#k-grid').innerHTML = list.map((x) => {
       const k = state.get(x.id), cls = k === '외출' ? 'out' : k === '하원' ? 'off' : k ? 'in' : '';
-      return `<button type="button" class="kl-n ${cls}" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>${k ? LBL[k] : esc(x.grade || '')}</small></button>`;
+      return `<button type="button" class="kl-n ${cls}" data-id="${esc(x.id)}"><span class="kl-nm"><b>${esc(x.name)}</b><i>${esc(x.grade || '')}</i></span><small>${k ? LBL[k] : '눌러서 등원'}</small></button>`;
     }).join('') || '<p class="kl-load">학생이 없습니다</p>';
+    const cnt = (f) => list.filter((x) => f(state.get(x.id))).length;
+    $('#k-sum').innerHTML = `<span>등원 <b class="ok">${cnt((k) => k === '등원' || k === '복귀')}</b></span><span>아직 <b>${cnt((k) => !k)}</b></span><span>외출 ${cnt((k) => k === '외출')}</span><span>하원 ${cnt((k) => k === '하원')}</span>`;
   }
   const close = () => { const sh = $('#k-sheet'); sh.hidden = true; sh.innerHTML = ''; };
   $('#k-grid').addEventListener('click', (e) => {

@@ -38,7 +38,7 @@ export async function renderRewards(body, { me } = {}) {
   function drawStudents() {
     const box = $('#rw-st');
     const rows = st.students.map((s) => ({ s, w: walletOf(s.id, st.w) }));
-    box.innerHTML = `<div class="set-h"><h3>학생 코인</h3><span>이름을 누르면 코인을 주거나 뺄 수 있어요</span></div>
+    box.innerHTML = `<div class="set-h"><h3>학생 코인</h3></div>
       <div class="rw-list">${rows.map(({ s, w }) => `<button type="button" class="rw-row" data-sid="${esc(s.id)}">
         <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ' 휴원' : ''}</small></span>
         <span class="rw-v"><b>${w.coin}</b><small>코인</small></span><svg class="rw-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || '<div class="empty">학생이 없습니다</div>'}</div>`;
@@ -62,7 +62,7 @@ export async function renderRewards(body, { me } = {}) {
         </div>
         <h4 class="rw-h4">코인 기록</h4>
         <ul class="rw-log">${coins.slice(0, 12).map((c) => `<li data-c="${esc(c.id)}"><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ' ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em>
-          ${c.reason !== '이전' && c.reason !== '룰렛' ? `<button type="button" class="icon-btn sm" data-rm aria-label="기록 지우기" title="잘못된 기록 지우기">${X}</button>` : ''}</li>`).join('') || '<li class="rw-none">기록이 없어요</li>'}${coins.length > 12 ? `<li class="rw-none">그 전 ${coins.length - 12}건</li>` : ''}</ul>
+          ${c.reason !== '이전' && c.reason !== '룰렛' ? `<button type="button" class="icon-btn sm" data-rm aria-label="기록 지우기" title="잘못된 기록 지우기">${X}</button>` : ''}</li>`).join('') || '<li class="rw-none">기록이 없습니다</li>'}${coins.length > 12 ? `<li class="rw-none">그 전 ${coins.length - 12}건</li>` : ''}</ul>
       </div></div>`);
     const reopen = async () => { st.w = await loadWallet(); drawStudents(); m.close(); setTimeout(() => openHist(s), 260); };
     $('[data-bean]', m).addEventListener('click', async (e) => {
@@ -146,11 +146,11 @@ export async function renderRewards(body, { me } = {}) {
     const box = $('#rw-king'), mo = st.kingMonth;
     const [rank, paid] = await Promise.all([moliRank(mo).catch(() => []), kingPaid(mo).catch(() => null)]);
     const cur = mo === monthOf();
-    box.innerHTML = `<div class="set-h"><h3>${Number(mo.slice(5))}월 학습왕</h3><span>몰입 시간</span>
+    box.innerHTML = `<div class="set-h"><h3>${Number(mo.slice(5))}월 학습왕</h3>
         <span class="rw-seg rw-mo"><button type="button" data-mo="${prevMonth()}" class="${!cur ? 'on' : ''}">지난 달</button><button type="button" data-mo="${monthOf()}" class="${cur ? 'on' : ''}">이번 달</button></span></div>
       <ol class="rk">${rank.slice(0, 10).map((r, i) => rkRow(i, esc(r.name), esc(r.grade || ''), hmin(r.minutes))).join('') || '<li class="rw-none">기록이 없습니다</li>'}</ol>
       <div class="rw-kf">${paid ? `<span class="rw-done">정산 완료 ${(paid.top || []).map(esc).join(', ')}</span>`
-        : `<button type="button" class="btn btn-primary btn-sm" id="k-pay"${rank.length ? '' : ' disabled'}>정산하기</button><small>1·2·3위에 코인 3·2·1개</small>`}</div>`;
+        : `<button type="button" class="btn btn-primary btn-sm" id="k-pay"${rank.length ? '' : ' disabled'}>정산하기</button><small>1위 3개, 2위 2개, 3위 1개를 줍니다.</small>`}</div>`;
   }
   $('#rw-king').addEventListener('click', async (e) => {
     const mb = e.target.closest('[data-mo]');
@@ -166,7 +166,7 @@ export async function renderRewards(body, { me } = {}) {
   async function drawHon() {
     const hon = await loadHonorees().catch(() => []);
     const months = [...new Set(hon.map((h) => h.month))].sort().reverse();
-    $('#rw-hon').innerHTML = `<div class="set-h"><h3>월별 우수자</h3><span>매달 자동 저장</span><button type="button" class="link-s" id="h-re">지난달 다시 계산</button></div>
+    $('#rw-hon').innerHTML = `<div class="set-h"><h3>월별 우수자</h3><button type="button" class="link-s" id="h-re">지난달 다시 계산</button></div>
       ${months.length ? honTable(hon, months, (mo) => `${Number(mo.slice(5))}월`, true) : '<p class="rw-none">아직 없습니다</p>'}`;
   }
   $('#rw-hon').addEventListener('click', async (e) => {
@@ -182,7 +182,7 @@ export async function renderRewards(body, { me } = {}) {
     const recent = st.lucky.filter((l) => l.given_at).slice(0, 5);
     $('#rw-luck').innerHTML = `<div class="set-h"><h3>룰렛 당첨</h3><span>${wait.length ? `전달 대기 ${wait.length}건` : '대기 없음'}</span></div>
       <ul class="rw-log">${[...wait, ...recent].map((l) => `<li data-l="${esc(l.id)}"><b>${esc(l.prize)}</b><span>${esc(name.get(l.student_id) || '')}</span><em>${md(l.on_date)}</em>
-        <button type="button" class="btn btn-sm ${l.given_at ? 'btn-gray' : 'btn-primary'}" data-give>${l.given_at ? '전달함' : '전달'}</button></li>`).join('') || '<li class="rw-none">기록이 없어요</li>'}</ul>`;
+        <button type="button" class="btn btn-sm ${l.given_at ? 'btn-gray' : 'btn-primary'}" data-give>${l.given_at ? '전달함' : '전달'}</button></li>`).join('') || '<li class="rw-none">기록이 없습니다</li>'}</ul>`;
   }
   $('#rw-luck').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-give]'); if (!b) return;
@@ -194,7 +194,7 @@ export async function renderRewards(body, { me } = {}) {
   function drawPrizes() {
     $('#rw-prize').innerHTML = `<div class="set-h"><h3>룰렛 상품</h3><span>숫자가 클수록 잘 나와요</span></div>
       ${st.prizes.length ? `<div class="rw-pz"><div class="rw-pr rw-th"><span></span><span>상품</span><span>가중치</span><span>잔여</span><span></span></div>
-      ${st.prizes.map((p, i) => row(p, i)).join('')}</div>` : '<p class="rw-none rw-pz-none">아직 상품이 없어요</p>'}
+      ${st.prizes.map((p, i) => row(p, i)).join('')}</div>` : '<p class="rw-none rw-pz-none">등록된 상품이 없습니다</p>'}
       <div class="rw-pf"><button type="button" class="link-s" id="pz-add">+ 상품 추가</button><button type="button" class="btn btn-primary btn-sm" id="pz-save">저장</button></div>`;
     function row(p, i) {
       const tw = st.prizes.filter((x) => Number(x.stock) > 0).reduce((a, x) => a + (Number(x.weight) || 0), 0);

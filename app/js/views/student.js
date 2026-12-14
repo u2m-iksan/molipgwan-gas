@@ -322,7 +322,7 @@ ${SUM}
     const etc = st.time?.etc || [], old = st.extra || [];
     if (!etc.length && !old.length) return '';
     return `<section class="sa-ex">
-      <div class="sa-ex-h"><b>계획 말고 한 공부</b><small>스톱워치에서 '기타'로 잰 공부</small></div>
+      <div class="sa-ex-h"><b>계획 말고 한 공부</b></div>
       <ul class="sa-ex-l">${etc.map((x) => `<li><span class="sa-ex-s">${esc(x.subject)}</span><span class="sa-ex-n">${esc(x.memo || '-')}</span><small>${dur(x.sec)}</small></li>`).join('')}
         ${old.map((x) => `<li><span class="sa-ex-s">${esc(x.subject)}</span><span class="sa-ex-n">${esc(x.note)}</span><small>${md(x.on_date)}</small></li>`).join('')}</ul>
     </section>`;
