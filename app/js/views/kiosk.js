@@ -137,10 +137,12 @@ export async function renderKiosk({ me }) {
       };
       ask(0);
     }
-    // 식사: 1시간 안에 복귀
+    // 식사: 정해진 식사 시간(평일 12~13시 · 18~19시, 주말 12~13시)이면 그 시간 끝까지, 그 밖에는 30분
     function meal() {
-      const back = toTime(Math.min(nowMin() + 60, CAP));
-      confirm('<span>식사</span><em>식사는 1시간 안에 돌아와야 합니다.</em>', back, () => save(x, '외출', { reason: '식사', expect_back: back }, '식사'));
+      const n = nowMin(), wd = isoDow(today()) <= 5;
+      const win = (wd ? [[720, 780], [1080, 1140]] : [[720, 780]]).find(([s0, e0]) => n >= s0 - 10 && n < e0);
+      const back = toTime(Math.min(win ? win[1] : n + 30, CAP));
+      confirm(`<span>식사</span><em>${win ? `식사 시간은 ${toTime(win[0])} ~ ${toTime(win[1])}입니다.` : '정해진 식사 시간이 아니어서 30분 안에 돌아와야 합니다.'}</em>`, back, () => save(x, '외출', { reason: '식사', expect_back: back }, '식사'));
     }
     // 기타: 앱에서 미리 신청한 오늘 외출만 가능
     async function etc() {
