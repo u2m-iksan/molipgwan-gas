@@ -2244,3 +2244,27 @@ button:disabled{cursor:default}
 }
 .rw-none{text-align:left!important}
 .t-tools>.seg+.seg{margin-left:12px}
+.mg-tabs.mg-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+#pg-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+#pg-tiles .mg-tab{height:64px}
+@media(max-width:760px){.mg-tabs.mg-4,#pg-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* 학생 일정 모달: 왼쪽 = 다니는 곳 목록 · 코칭 · 추가 버튼 / 오른쪽 = 주간 시간표 */
+@media(min-width:1000px){
+  .drawer-body.se-2col{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);column-gap:32px;align-items:start}
+  .se-2col>.wk{grid-column:2;grid-row:1;margin:0!important}
+  .se-2col>.sched-cols{grid-column:1;grid-row:1;display:flex!important;flex-direction:column;gap:20px}
+  .se-2col>.sched-cols>div:first-child{display:flex;flex-direction:column-reverse;gap:20px}
+  .se-2col .wk-head{flex-wrap:wrap;row-gap:8px}
+  .se-2col .wk-legend{display:none}
+}
+.se-start{margin:0!important;padding:0!important;background:none!important;border:0!important}
+.se-start #a-open{height:44px;width:100%;border-radius:10px}
+.sched-sec h4{font-size:16px!important;font-weight:800!important;margin-bottom:12px!important}
+.sched-sec .seg>button{padding:0 12px!important}
+.coach-pick{gap:6px!important;flex-wrap:wrap}
+.coach-pick .seg{flex:1 1 100%}
+.coach-pick .seg>button{flex:1}
+.coach-pick .input{flex:1}
+.se-start{align-items:stretch!important}
+.sched-cols.focus .sched-add{background:#fff!important;border:1px solid var(--hair)!important;border-radius:16px!important}
+.se-start #a-open{width:100%!important;display:flex!important;justify-content:center}.se-2col .sched-add{width:100%;box-sizing:border-box}

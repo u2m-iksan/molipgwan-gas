@@ -35,12 +35,12 @@ export async function renderParents(body) {
   const token = {}; body._view = token;
   body.innerHTML = `
     <div class="t-head"><h2>학부모 안내</h2></div>
+    <div class="mg-tabs" id="pg-tiles"></div>
     <div class="pg3 pg2">
       <aside class="card pg-col pg-list">
         <div class="wk-nav pg-wk"><button type="button" class="icon-btn sm" id="pg-prev" aria-label="이전 주">${CHEV_L}</button>
           <span id="pg-wk"></span>
           <button type="button" class="icon-btn sm" id="pg-next" aria-label="다음 주">${CHEV_R}</button></div>
-        <div class="pg-tiles" id="pg-tiles"></div>
         <div class="search"><input id="pg-q" type="search" placeholder="이름 검색" aria-label="학생 검색"></div>
         <ul class="pg-stu" id="pg-stu"><li class="empty">불러오는 중</li></ul>
       </aside>
@@ -82,8 +82,8 @@ export async function renderParents(body) {
   function drawTiles() {
     $('#pg-tiles').innerHTML = TILES.map(([k, label, fn, hot]) => {
       const n = st.rows.filter(fn).length;
-      return `<button type="button" class="pg-tile${st.f === k ? ' on' : ''}${hot && n ? ' ' + hot : ''}" data-f="${k}" aria-pressed="${st.f === k}">
-        <span>${label}</span><b class="cu">${n}</b></button>`;
+      return `<button type="button" class="mg-tab${st.f === k ? ' on' : ''}" data-f="${k}" aria-pressed="${st.f === k}">
+        <span class="mg-l"><b>${label}</b></span><span class="mg-n${hot && n ? ' warn' : ''}${n ? '' : ' zero'}"><b>${n}</b></span></button>`;
     }).join('');
   }
 

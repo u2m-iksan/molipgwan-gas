@@ -21,12 +21,9 @@ export async function renderOverview(body, { me } = {}) {
   const sat = true;   // 매일 출결 기준 (전엔 토요일만)
 
   body.innerHTML = `
-    <div class="t-head"><h2>전체 현황 <span class="count" id="ov-at"></span></h2></div>
-    <div class="t-tools">
-      <div class="seg" id="ov-f"></div>
-      <div class="seg" id="ov-l">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div>
-      <div class="spacer"></div>
-    </div>
+    <div class="t-head"><h2>전체 현황 <span class="count" id="ov-at"></span></h2><div class="spacer"></div>
+      <div class="seg" id="ov-l">${['전체', '중등', '고등'].map((l) => `<button type="button" data-v="${l}">${l}</button>`).join('')}</div></div>
+    <div class="mg-tabs mg-4" id="ov-f"></div>
     <div id="ov-ret"></div>
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
     <div id="ov-stu" class="ov-stu"></div>`;
@@ -165,11 +162,18 @@ export async function renderOverview(body, { me } = {}) {
   function paint() {
     const grid = $('#ov-grid'); if (!grid) return;
     const lvl = st.list.filter((s) => st.level === '전체' || s.grade.startsWith(st.level === '중등' ? '중' : '고'));
-    const n = (c) => lvl.filter((s) => s.color === c).length;
-    const segs = [['전체', lvl.length], ['red', n('red')], ['orange', n('orange')], ['green', n('green')]];
-    $('#ov-f').innerHTML = segs.map(([v, c]) => `<button type="button" data-v="${v}" class="${st.filter === v ? 'on' : ''}">${v === '전체' ? '전체' : `<i class="ov-dot ${v}"></i>${COLOR[v]}`}<b>${c}</b></button>`).join('');
+    // 위 네 칸 = 요약이자 필터 (전체 / 등원 / 미등원 / 하원)
+    const came = (s) => (s.attRows || []).length > 0;
+    const left = (s) => s.att?.kind === '하원' || (came(s) && s.closed);   // 하원(자동 하원 포함) · 운영 끝난 뒤
+    const G = { on: (s) => came(s) && !left(s), off: (s) => !came(s), gone: left };
+    const cnt = (f) => lvl.filter(f).length;
+    const lateN = cnt((s) => G.off(s) && s.alert?.kind === 'late'), redN = cnt((s) => s.color === 'red');
+    const tiles = [['전체', '전체', lvl.length, redN ? `확인 필요 ${redN}명` : '재원생', false], ['on', '등원', cnt(G.on), `몰입 중 ${cnt((s) => G.on(s) && s.on)}명`, false],
+      ['off', '미등원', cnt(G.off), lateN ? `늦음 ${lateN}명` : '등원 전', lateN > 0], ['gone', '하원', cnt(G.gone), '오늘 귀가', false]];
+    $('#ov-f').innerHTML = tiles.map(([v, label, c, sub, warn]) => `<button type="button" class="mg-tab${st.filter === v ? ' on' : ''}" data-v="${v}" aria-pressed="${st.filter === v}">
+      <span class="mg-l"><b>${label}</b><small>${sub}</small></span><span class="mg-n${warn ? ' warn' : ''}${c ? '' : ' zero'}"><b>${c}</b></span></button>`).join('');
     $$('button', lv).forEach((b) => b.classList.toggle('on', b.dataset.v === st.level));
-    const list = lvl.filter((s) => st.filter === '전체' || s.color === st.filter);
+    const list = lvl.filter((s) => st.filter === '전체' || G[st.filter](s));
     if (!list.length) { grid.innerHTML = `<div class="card empty">${st.list.length ? '해당 학생이 없습니다.' : '재원 학생이 없습니다.'}</div>`; return; }
     // 오늘 등원한 학생 / 아직 안 온 학생으로 나눔
     //  등원: 몰입 중 → 외출 → 하원 · 미등원: 늦은 학생 → 일정 중(학교·학원) → 등원 예정 · 각각 빨강 → 주황 → 초록 → 자리순
@@ -177,8 +181,6 @@ export async function renderOverview(body, { me } = {}) {
     const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
     const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
     const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
-    const came = (s) => (s.attRows || []).length > 0;
-    const left = (s) => s.att?.kind === '하원' || (came(s) && s.closed);   // 하원(자동 하원 포함) · 운영 끝난 뒤
     const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>

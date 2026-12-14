@@ -90,7 +90,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   }
 
   root.innerHTML = `
-    <div class="drawer-body">
+    <div class="drawer-body${student || editing || adding ? '' : ' se-2col'}">
       <section class="wk"${student || editing || adding ? ' hidden' : ''}>
         <div class="wk-head">
           <h4>주간 시간표</h4>
@@ -125,13 +125,13 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
 
           <div class="sched-sec se-sec">
-            <h4>${student ? '내 학원' : '학교 학원 기타'}</h4>
+            <h4>${student ? '내 학원' : '다니는 곳'}</h4>
             ${listHtml()}
           </div>
         </div>
 
         ${!editing && !adding ? `<div class="sched-add se-start">
-          <button type="button" class="sa-big" id="a-open"><b>+ ${student ? '학원 일정 추가' : '일정 추가'}</b><span>새로 다니는 학원 바뀐 시간</span></button>
+          <button type="button" class="btn btn-primary" id="a-open">${student ? '학원 추가' : '일정 추가'}</button>
           
         </div>` : ''}
         <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
@@ -140,7 +140,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           <div data-step="1">
           ${student ? '' : `<div class="field"><span class="lbl">구분</span><div class="seg seg-wide" id="a-cat">${CATS.map((c) => `<button type="button" data-v="${c}">${c}</button>`).join('')}</div></div>`}
           <div class="field"><label for="a-title">이름</label><div class="input"><input id="a-title" placeholder="예: 수학학원" autocomplete="off" value="${esc(editing?.title || '')}"></div></div>
-          <div class="field" id="a-subw"><span class="lbl">과목 <span class="opt">학원 숙제 이행률에 사용 세부 과목은 선택</span></span>
+          <div class="field" id="a-subw"><span class="lbl">과목</span>
             <div class="chips" id="a-sub">${[...SUBJECTS.filter((x) => x !== '기타'), '기타'].map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div>
             <div class="chips sub-det" id="a-det" hidden></div></div>
           </div>
