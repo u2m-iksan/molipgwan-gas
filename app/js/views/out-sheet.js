@@ -11,12 +11,13 @@ export async function openOutSheet(student, { teacher = false, onPick }) {
     <div class="drawer-body" id="om"><p class="desc-s">불러오는 중</p></div></div>`, 'center');
   const [acads, reqs] = await Promise.all([todayAcademies(student), todayOutRequests(student.id)]);
   const pick = new Set(), body = $('#om', m); if (!body) return;
+  let why = '';   // 선생님이 적은 기타 사유
   let own = toTime(Math.min(Math.ceil((nowMin() + 60) / 10) * 10, 23 * 60 + 50));
   const draw = () => {
     let plan = outPlan(nowMin(), isoDow(today()) <= 5, acads.filter((_, i) => pick.has('a' + i)), pick.has('m'), reqs.filter((_, i) => pick.has('r' + i)));
     if (pick.has('x')) {
       const t = toMin(own || '00:00'), base = plan || { back: 0, why: [], reason: '' };
-      plan = { back: Math.max(base.back, t), why: t >= base.back ? ['직접 정한 시각'] : base.why, reason: [base.reason, '기타'].filter(Boolean).join(', ') };
+      plan = { back: Math.max(base.back, t), why: t >= base.back ? ['직접 정한 시각'] : base.why, reason: [base.reason, why.trim() || '기타'].filter(Boolean).join(', ') };
     }
     const late = !!plan && plan.back >= closeMin();
     const row = (key, name, sub) => `<button type="button" data-k="${key}" class="${pick.has(key) ? 'on' : ''}"><i class="kl-ck" aria-hidden="true"></i><b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
@@ -26,7 +27,8 @@ export async function openOutSheet(student, { teacher = false, onPick }) {
         ${reqs.map((r, i) => row('r' + i, r.reason || '기타', `${r.start_time ? hm(r.start_time) : ''} ~ ${hm(r.end_time)}${r.status === '대기' ? ' 승인 대기' : ''}`)).join('')}
         ${teacher ? row('x', '기타', '') : ''}
       </div>
-      ${teacher && pick.has('x') ? `<div class="field om-own"><label for="om-t">기타 복귀 시각</label><div class="input"><input type="time" id="om-t" value="${own}" step="600"></div></div>` : ''}
+      ${teacher && pick.has('x') ? `<div class="row2 om-own"><div class="field"><label for="om-w">사유</label><div class="input"><input id="om-w" value="${esc(why)}" placeholder="예: 병원" maxlength="20"></div></div>
+        <div class="field"><label for="om-t">복귀 시각</label><div class="input"><input type="time" id="om-t" value="${own}" step="600"></div></div></div>` : ''}
       ${teacher || reqs.length ? '' : '<p class="kl-note">그 밖의 외출은 신청 메뉴에서 먼저 신청해 주세요.</p>'}
       ${!plan ? '<p class="kl-note">사유를 모두 골라 주세요.</p>'
     : late ? `<div class="kl-cf"><strong>하원</strong><em>운영 종료 ${toTime(closeMin())} 전에 돌아올 수 없어 하원으로 처리됩니다.</em></div>`
@@ -36,6 +38,7 @@ export async function openOutSheet(student, { teacher = false, onPick }) {
       const b = ev.target.closest('[data-k]'); if (!b) return;
       pick.has(b.dataset.k) ? pick.delete(b.dataset.k) : pick.add(b.dataset.k); draw();
     });
+    $('#om-w', body)?.addEventListener('input', (ev) => { why = ev.target.value; plan.reason = [plan.reason.split(', ').slice(0, -1).join(', '), why.trim() || '기타'].filter(Boolean).join(', '); });
     $('#om-t', body)?.addEventListener('change', (ev) => { own = ev.target.value || own; draw(); });
     $('#om-go', body).addEventListener('click', () => {
       if (!plan) return; m.close();
