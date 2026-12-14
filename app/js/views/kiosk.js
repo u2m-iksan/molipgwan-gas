@@ -90,7 +90,8 @@ export async function renderKiosk({ me }) {
     const sh = $('#k-sheet'); sh.hidden = false;
     const head = `<b>${esc(x.name)}</b><span>${esc(x.grade || '')}</span>`;
     const paint = (inner) => {
-      sh.innerHTML = `<div class="kl-card">${head}${inner}</div>`;
+      const still = sh.querySelector('.kl-card') ? ' kl-still' : '';   // 화면만 바뀔 때는 다시 튀어나오지 않게
+      sh.innerHTML = `<div class="kl-card${still}">${head}${inner}</div>`;
       sh.querySelector('[data-x]')?.addEventListener('click', close);
       sh.querySelector('[data-back]')?.addEventListener('click', home);
     };
@@ -104,44 +105,57 @@ export async function renderKiosk({ me }) {
         sh.querySelector('[data-go]').addEventListener('click', (ev) => { busy(ev.currentTarget); save(x, kind).then((ok) => { if (!ok) home(); }); });
         return;
       }
-      paint(`<div class="kl-acts"><button type="button" data-a="acad"><b>학원</b></button>
-          <button type="button" data-a="out"><b>외출</b></button>
+      paint(`<div class="kl-acts kl-4"><button type="button" data-a="acad"><b>학원</b></button>
+          <button type="button" data-a="meal"><b>식사</b></button>
+          <button type="button" data-a="etc"><b>기타 외출</b></button>
           <button type="button" data-a="off"><b>하원</b></button></div>
         <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>취소</button></div>`);
       sh.querySelector('.kl-acts').addEventListener('click', (ev) => {
         const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
-        if (a === 'off') { busy(); save(x, '하원').then((ok) => { if (!ok) home(); }); } else if (a === 'acad') acad(); else out();
+        if (a === 'off') { busy(); save(x, '하원').then((ok) => { if (!ok) home(); }); } else if (a === 'acad') acad(); else if (a === 'meal') meal(); else etc();
       });
     }
-    // 학원: 오늘 남은 학원을 고르면 복귀 예정 = 끝나고 20분 뒤
+    // 확인 화면: 어디 / 언제까지 복귀 → [이전] [외출하기]
+    function confirm(top, back, go, more = '') {
+      paint(`<div class="kl-cf">${top}<strong>${esc(back)}</strong><small>까지 돌아와 주세요</small></div>${more}
+        <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button><button type="button" class="btn btn-primary" data-go>외출하기</button></div>`);
+      sh.querySelector('[data-go]').addEventListener('click', () => { busy(); go().then((ok) => { if (!ok) home(); }); });
+    }
+    // 학원: 시간표에서 가장 가까운 학원을 찾아 맞는지 묻고, 복귀 = 끝나고 20분 뒤
     async function acad() {
       paint('<p>불러오는 중</p>');
       const list = await academies(x);
       const nm = (r) => r.title || (r.subject ? `${r.subject}학원` : '학원');
       const bk = (r) => toTime(Math.min(toMin(r.end_time) + 20, CAP));
-      paint(`${list.length ? `<div class="kl-list">${list.map((r, i) => `<button type="button" data-k="${i}"><b>${esc(nm(r))}</b><span>${hm(r.start_time)} ~ ${hm(r.end_time)}</span><em>${bk(r)} 복귀</em></button>`).join('')}</div>`
-        : '<p>오늘 남은 학원 일정이 없습니다. 시간표에 없는 학원이면 외출로 기록하세요.</p>'}
+      if (!list.length) return paint(`<p>오늘 남은 학원 일정이 시간표에 없습니다.<br>시간표에 없는 학원은 앱에서 외출 신청을 먼저 해 주세요.</p><div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
+      const ask = (i) => {
+        const r = list[i];
+        confirm(`<span>${esc(nm(r))} ${hm(r.start_time)} ~ ${hm(r.end_time)}</span><em>이 학원에 가는 것이 맞습니까?</em>`, bk(r),
+          () => save(x, '외출', { reason: `학원 ${nm(r)}`, expect_back: bk(r) }, '학원'),
+          list.length > 1 ? `<button type="button" class="link kl-alt" data-next>다른 학원입니다</button>` : '');
+        sh.querySelector('[data-next]')?.addEventListener('click', () => ask((i + 1) % list.length));
+      };
+      ask(0);
+    }
+    // 식사: 1시간 안에 복귀
+    function meal() {
+      const back = toTime(Math.min(nowMin() + 60, CAP));
+      confirm('<span>식사</span><em>식사는 1시간 안에 돌아와야 합니다.</em>', back, () => save(x, '외출', { reason: '식사', expect_back: back }, '식사'));
+    }
+    // 기타: 앱에서 미리 신청한 오늘 외출만 가능
+    async function etc() {
+      paint('<p>불러오는 중</p>');
+      const { data } = await sb.from('requests').select('*').eq('student_id', x.id).eq('kind', '외출').eq('on_date', today());
+      const list = (data || []).filter((r) => r.status !== '거절' && (!r.end_time || toMin(r.end_time) > nowMin())).sort((p, q) => (String(p.start_time) < String(q.start_time) ? -1 : 1));
+      if (!list.length) return paint(`<p>오늘 신청한 외출이 없습니다.<br>앱에서 외출 신청을 먼저 해 주세요.</p><div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
+      const bk = (r) => (r.end_time ? toTime(Math.min(toMin(r.end_time), CAP)) : toTime(Math.min(nowMin() + 60, CAP)));
+      paint(`<div class="kl-list">${list.map((r, i) => `<button type="button" data-k="${i}"><b>${esc(r.reason || '외출')}</b><span>${r.start_time ? `${hm(r.start_time)} ~ ${hm(r.end_time)}` : ''}${r.status === '대기' ? ' 승인 대기' : ''}</span><em>${bk(r)} 복귀</em></button>`).join('')}</div>
         <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
-      sh.querySelector('.kl-list')?.addEventListener('click', (ev) => {
+      sh.querySelector('.kl-list').addEventListener('click', (ev) => {
         const b = ev.target.closest('[data-k]'); if (!b) return;
         const r = list[Number(b.dataset.k)]; busy();
-        save(x, '외출', { reason: `학원 ${nm(r)}`, expect_back: bk(r) }, '학원').then((ok) => { if (!ok) home(); });
+        save(x, '외출', { reason: r.reason || '기타', expect_back: bk(r) }).then((ok) => { if (!ok) home(); });
       });
-    }
-    // 외출: 사유 → 돌아오는 시각
-    function out() {
-      let reason = null;
-      const draw2 = () => {
-        paint(`<div class="kl-q"><span>사유</span><div class="kl-opts" id="k-why">${['식사', '병원', '기타'].map((r) => `<button type="button" data-r="${r}" class="${reason === r ? 'on' : ''}">${r}</button>`).join('')}</div></div>
-          <div class="kl-q"><span>돌아오는 시각</span><div class="kl-opts" id="k-back">${[30, 60, 120].map((m) => `<button type="button" data-m="${m}"${reason ? '' : ' disabled'}>${m < 60 ? `${m}분` : `${m / 60}시간`} 뒤</button>`).join('')}</div></div>
-          <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
-        sh.querySelector('#k-why').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (b) { reason = b.dataset.r; draw2(); } });
-        sh.querySelector('#k-back').addEventListener('click', (ev) => {
-          const b = ev.target.closest('[data-m]'); if (!b || !reason) return; busy();
-          save(x, '외출', { reason, expect_back: toTime(Math.min(Math.ceil((nowMin() + Number(b.dataset.m)) / 10) * 10, CAP)) }).then((ok) => { if (!ok) home(); });
-        });
-      };
-      draw2();
     }
     home();
   }

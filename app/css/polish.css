@@ -2287,3 +2287,13 @@ button:disabled{cursor:default}
 .kl-opts button:disabled{opacity:.4}
 .kl-card button:disabled{opacity:.5}
 .kl-acts button{height:88px}
+
+/* 키오스크 외출 확인 */
+.kl-acts.kl-4{grid-template-columns:repeat(4,1fr)}
+.kl-cf{display:flex;flex-direction:column;align-items:center;gap:6px;margin:20px 0 4px;text-align:center}
+.kl-cf span{font-size:18px;font-weight:700;color:var(--ink,#191f28)}
+.kl-cf em{font-style:normal;font-size:15px;color:#4e5968}
+.kl-cf strong{font-size:44px;font-weight:800;letter-spacing:-.02em;margin-top:14px;line-height:1.1}
+.kl-cf small{font-size:14px;color:#6b7684}
+.kl-alt{display:block;margin:14px auto 0;font-size:14px}
+.kl-card.kl-still{animation:none}
