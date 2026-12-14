@@ -169,7 +169,7 @@ export async function renderOverview(body, { me } = {}) {
     const G = { on: (s) => came(s) && !left(s), off: (s) => !came(s), gone: left };
     const cnt = (f) => lvl.filter(f).length;
     const lateN = cnt((s) => G.off(s) && s.alert?.kind === 'late'), redN = cnt((s) => s.color === 'red');
-    const tiles = [['전체', '전체', lvl.length, redN ? `확인 필요 ${redN}명` : '재원생', false], ['on', '등원', cnt(G.on), `몰입 중 ${cnt((s) => G.on(s) && s.on)}명`, false],
+    const tiles = [['전체', '전체', lvl.length, redN ? `확인 필요 ${redN}명` : '재원생', false], ['on', '등원', cnt(G.on), `몰입 중 ${cnt((s) => G.on(s) && s.on)}명${cnt((s) => G.on(s) && s.att?.kind === '외출') ? ` 외출 ${cnt((s) => G.on(s) && s.att?.kind === '외출')}명` : ''}`, false],
       ['off', '미등원', cnt(G.off), lateN ? `늦음 ${lateN}명` : '등원 전', lateN > 0], ['gone', '하원', cnt(G.gone), '오늘 귀가', false]];
     $('#ov-f').innerHTML = tiles.map(([v, label, c, sub, warn]) => `<button type="button" class="mg-tab${st.filter === v ? ' on' : ''}" data-v="${v}" aria-pressed="${st.filter === v}">
       <span class="mg-l"><b>${label}</b><small>${sub}</small></span><span class="mg-n${warn ? ' warn' : ''}${c ? '' : ' zero'}"><b>${c}</b></span></button>`).join('');
@@ -182,7 +182,8 @@ export async function renderOverview(body, { me } = {}) {
     const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
     const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
     const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
-    const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
+    const away = (s) => s.att?.kind === '외출';
+    const groups = [['등원', list.filter((s) => came(s) && !left(s) && !away(s)).sort(by(inRank)), 'on'], ['외출', list.filter((s) => came(s) && !left(s) && away(s)).sort(by(inRank)), 'out'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
         <div class="ov-cards">${a.map(card).join('')}</div></section>`).join('');
@@ -222,7 +223,7 @@ export async function renderOverview(body, { me } = {}) {
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];
-    return `<button type="button" class="ov-card oc ${s.color}" data-id="${esc(s.id)}">
+    return `<button type="button" class="ov-card oc ${s.color}${s.att?.kind === '외출' && !s.closed ? ' is-away' : ''}" data-id="${esc(s.id)}">
       <div class="oc-h"><b class="oc-name">${esc(s.name)}</b><span class="oc-grade">${esc(s.grade)}</span>${state}</div>
       <div class="oc-time"><span>오늘 순공</span><b>${s.todaySec ? hm(s.todaySec) : '-'}</b></div>
       ${issues.length ? `<ul class="oc-iss">${issues.map(([c, x]) => `<li class="${c}">${esc(x)}</li>`).join('')}</ul>` : '<div class="oc-ok">특이사항 없음</div>'}

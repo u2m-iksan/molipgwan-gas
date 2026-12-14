@@ -2326,3 +2326,7 @@ button:disabled{cursor:default}
 .oc-act.arm{background:var(--ink,#191f28);border-color:var(--ink,#191f28);color:#fff}
 .oc-att{height:26px!important}
 .om-own{margin-top:12px}
+
+/* 전체 현황: 외출 중은 따로 묶고 한 톤 낮춤 */
+.ov-card.is-away{background:#f3f4f6!important;box-shadow:none!important}
+.ov-card.is-away .oc-name{color:#4e5968}
