@@ -2,7 +2,8 @@
 //  선생님이 로그인해야 켜짐 · 나가기는 선생님 비밀번호
 import { mount, $, esc, BRAND, toast, celebrate } from '../ui.js';
 import { sb, teacherEmail } from '../sb.js';
-import { today } from '../date.js';
+import { today, isoDow, toMin, toTime, hm } from '../date.js';
+import { loadStudentSchedules, loadVacations, withTerm, termOk, todayWithOverrides } from '../data/schedules.js';
 import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
 import { endOpenSessions } from '../data/student.js';
@@ -37,7 +38,7 @@ export async function renderKiosk({ me }) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.querySelector('.kiosk')) keepAwake(); });
   mount(`
     <main class="kiosk kiosk-list">
-      <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 등원 또는 하원하세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
+      <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 주세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
       <p class="kl-sum" id="k-sum"></p>
       <div class="kl-grid" id="k-grid"><p class="kl-load">불러오는 중</p></div>
       <footer class="kl-f"><button type="button" class="link" id="k-exit">키오스크 끄기</button></footer>
@@ -64,27 +65,90 @@ export async function renderKiosk({ me }) {
     $('#k-sum').innerHTML = `<span>등원 <b class="ok">${cnt((k) => k === '등원' || k === '복귀')}</b></span><span>아직 <b>${cnt((k) => !k)}</b></span><span>외출 ${cnt((k) => k === '외출')}</span><span>하원 ${cnt((k) => k === '하원')}</span>`;
   }
   const close = () => { const sh = $('#k-sheet'); sh.hidden = true; sh.innerHTML = ''; };
+  // 저장 → 화면 반영 → 축하
+  async function save(x, kind, extra = {}, label = kind) {
+    const { error } = await sb.from('attendance').insert({ student_id: x.id, on_date: today(), kind, at: new Date().toISOString(), auto: false, memo: '키오스크', ...extra });
+    if (error) { toast('저장 실패: ' + error.message, 'bad'); return false; }
+    if (kind === '하원') await endOpenSessions(x.id);   // 켜 둔 스톱워치도 같이 멈춤
+    state.set(x.id, kind); close(); draw();
+    const bean = kind === '등원' && await checkinBean(x, me.email);
+    celebrate(`${x.name} ${label}`, bean ? `${clock()} 제시간 등원 코인 +1` : clock(), bean ? 1600 : 1300);
+    return true;
+  }
+  const nowMin = () => { const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return n.getHours() * 60 + n.getMinutes(); };
+  const CAP = 23 * 60 + 50;
+  // 오늘 남은 학원 (학기 / 방학 · 보강 · 휴강 반영)
+  async function academies(x) {
+    try {
+      const t = today(), rows = withTerm(await loadStudentSchedules(x.id), x.school, await loadVacations());
+      const day = rows.filter((r) => r.weekday === isoDow(t) && r.valid_from <= t && (!r.valid_to || r.valid_to >= t) && termOk(r, rows.termAt(t)));
+      return (await todayWithOverrides(day, t)).filter((r) => r.category === '학원' && toMin(r.end_time) > nowMin()).sort((a, b) => (a.start_time < b.start_time ? -1 : 1));
+    } catch { return []; }
+  }
+  function openSheet(x) {
+    const k = state.get(x.id), here = k === '등원' || k === '복귀';
+    const sh = $('#k-sheet'); sh.hidden = false;
+    const head = `<b>${esc(x.name)}</b><span>${esc(x.grade || '')}</span>`;
+    const paint = (inner) => {
+      sh.innerHTML = `<div class="kl-card">${head}${inner}</div>`;
+      sh.querySelector('[data-x]')?.addEventListener('click', close);
+      sh.querySelector('[data-back]')?.addEventListener('click', home);
+    };
+    const busy = (el) => { sh.querySelectorAll('button').forEach((b) => { b.disabled = true; }); return el; };
+    // 첫 화면: 등원 중이면 학원 / 외출 / 하원, 아니면 등원(복귀)
+    function home() {
+      if (!here) {
+        const kind = k === '외출' ? '복귀' : '등원';
+        paint(`${k === '하원' ? '<p>오늘 하원했습니다. 다시 왔다면 등원하기를 누르세요.</p>' : ''}
+          <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>취소</button><button type="button" class="btn btn-primary" data-go>${kind}하기</button></div>`);
+        sh.querySelector('[data-go]').addEventListener('click', (ev) => { busy(ev.currentTarget); save(x, kind).then((ok) => { if (!ok) home(); }); });
+        return;
+      }
+      paint(`<div class="kl-acts"><button type="button" data-a="acad"><b>학원</b></button>
+          <button type="button" data-a="out"><b>외출</b></button>
+          <button type="button" data-a="off"><b>하원</b></button></div>
+        <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>취소</button></div>`);
+      sh.querySelector('.kl-acts').addEventListener('click', (ev) => {
+        const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
+        if (a === 'off') { busy(); save(x, '하원').then((ok) => { if (!ok) home(); }); } else if (a === 'acad') acad(); else out();
+      });
+    }
+    // 학원: 오늘 남은 학원을 고르면 복귀 예정 = 끝나고 20분 뒤
+    async function acad() {
+      paint('<p>불러오는 중</p>');
+      const list = await academies(x);
+      const nm = (r) => r.title || (r.subject ? `${r.subject}학원` : '학원');
+      const bk = (r) => toTime(Math.min(toMin(r.end_time) + 20, CAP));
+      paint(`${list.length ? `<div class="kl-list">${list.map((r, i) => `<button type="button" data-k="${i}"><b>${esc(nm(r))}</b><span>${hm(r.start_time)} ~ ${hm(r.end_time)}</span><em>${bk(r)} 복귀</em></button>`).join('')}</div>`
+        : '<p>오늘 남은 학원 일정이 없습니다. 시간표에 없는 학원이면 외출로 기록하세요.</p>'}
+        <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
+      sh.querySelector('.kl-list')?.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-k]'); if (!b) return;
+        const r = list[Number(b.dataset.k)]; busy();
+        save(x, '외출', { reason: `학원 ${nm(r)}`, expect_back: bk(r) }, '학원').then((ok) => { if (!ok) home(); });
+      });
+    }
+    // 외출: 사유 → 돌아오는 시각
+    function out() {
+      let reason = null;
+      const draw2 = () => {
+        paint(`<div class="kl-q"><span>사유</span><div class="kl-opts" id="k-why">${['식사', '병원', '기타'].map((r) => `<button type="button" data-r="${r}" class="${reason === r ? 'on' : ''}">${r}</button>`).join('')}</div></div>
+          <div class="kl-q"><span>돌아오는 시각</span><div class="kl-opts" id="k-back">${[30, 60, 120].map((m) => `<button type="button" data-m="${m}"${reason ? '' : ' disabled'}>${m < 60 ? `${m}분` : `${m / 60}시간`} 뒤</button>`).join('')}</div></div>
+          <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button></div>`);
+        sh.querySelector('#k-why').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (b) { reason = b.dataset.r; draw2(); } });
+        sh.querySelector('#k-back').addEventListener('click', (ev) => {
+          const b = ev.target.closest('[data-m]'); if (!b || !reason) return; busy();
+          save(x, '외출', { reason, expect_back: toTime(Math.min(Math.ceil((nowMin() + Number(b.dataset.m)) / 10) * 10, CAP)) }).then((ok) => { if (!ok) home(); });
+        });
+      };
+      draw2();
+    }
+    home();
+  }
+  $('#k-sheet').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) close(); });
   $('#k-grid').addEventListener('click', (e) => {
     const b = e.target.closest('[data-id]'); if (!b) return;
-    const x = list.find((y) => y.id === b.dataset.id), k = state.get(x.id);
-    const done = k === '등원' || k === '복귀';
-    const kind = done ? '하원' : k === '외출' ? '복귀' : '등원';   // 등원 중이면 하원
-    const sh = $('#k-sheet'); sh.hidden = false;
-    sh.innerHTML = `<div class="kl-card"><b>${esc(x.name)}</b><span>${esc(x.grade || '')}</span>
-      ${done ? '<p>지금 등원 중입니다. 집에 가면 하원하기를 누르세요.</p>' : k === '하원' ? '<p>오늘 하원했습니다. 다시 왔다면 등원하기를 누르세요.</p>' : ''}
-      <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>취소</button>
-      <button type="button" class="btn btn-primary" data-go>${kind}하기</button></div></div>`;
-    sh.querySelector('[data-x]').addEventListener('click', close);
-    sh.addEventListener('click', (ev) => { if (ev.target === sh) close(); }, { once: true });
-    sh.querySelector('[data-go]')?.addEventListener('click', async (ev) => {
-      ev.currentTarget.disabled = true;
-      const { error } = await sb.from('attendance').insert({ student_id: x.id, on_date: today(), kind, at: new Date().toISOString(), auto: false, memo: '키오스크' });
-      if (error) { ev.currentTarget.disabled = false; return toast('저장 실패: ' + error.message, 'bad'); }
-      if (kind === '하원') await endOpenSessions(x.id);   // 켜 둔 스톱워치도 같이 멈춤
-      state.set(x.id, kind); close(); draw();
-      const bean = kind === '등원' && await checkinBean(x, me.email);
-      celebrate(`${x.name} ${kind}`, bean ? `${clock()} 제시간 등원 코인 +1` : clock(), bean ? 1600 : 1300);
-    });
+    openSheet(list.find((y) => y.id === b.dataset.id));
   });
   await load();
   // 다른 기기(학생 앱)에서 등원한 것도 반영

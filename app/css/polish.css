@@ -2269,3 +2269,21 @@ button:disabled{cursor:default}
 .sched-cols.focus .sched-add{background:#fff!important;border:1px solid var(--hair)!important;border-radius:16px!important}
 .se-start #a-open{width:100%!important;display:flex!important;justify-content:center}.se-2col .sched-add{width:100%;box-sizing:border-box}
 .kl-n.in,.kl-n.out{background:#fff!important}.kl-n.in b,.kl-n.out b{color:var(--ink)!important}
+/* 키오스크 창: 학원 / 외출 / 하원 */
+.kl-card{width:min(520px,92vw)!important;padding:28px 24px 24px!important}
+.kl-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin-top:20px}
+.kl-acts button{height:104px;border:1px solid var(--hair);border-radius:16px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .12s}
+.kl-acts button:active,.kl-list button:active,.kl-opts button:active{transform:scale(.96)}
+.kl-acts b{font-size:22px;font-weight:800;color:var(--ink)}
+.kl-acts small{font-size:13px;color:var(--mute)}
+.kl-list{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:20px}
+.kl-list button{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:16px;align-items:center;height:64px;padding:0 20px;border:1px solid var(--hair);border-radius:14px;background:#fff;text-align:left}
+.kl-list b{font-size:18px;font-weight:800}.kl-list span{font-size:15px;color:var(--ink3)}.kl-list em{font-style:normal;font-size:14px;font-weight:700;color:var(--ink)}
+.kl-q{width:100%;margin-top:20px;display:flex;flex-direction:column;gap:8px}
+.kl-q>span{font-size:14px;font-weight:700;color:var(--mute)}
+.kl-opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kl-opts button{height:56px;border:1px solid var(--hair);border-radius:12px;background:#fff;font-size:17px;font-weight:600;color:var(--ink3)}
+.kl-opts button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink);font-weight:800}
+.kl-opts button:disabled{opacity:.4}
+.kl-card button:disabled{opacity:.5}
+.kl-acts button{height:88px}
