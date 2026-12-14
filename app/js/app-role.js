@@ -20,7 +20,9 @@ export const LINKS = [
 export function reloadApp(hash) {
   if (GAS && window.MOLIP_URL) {
     const h = hash !== undefined ? hash : location.hash;
-    const url = window.MOLIP_URL + (h && h !== '#' ? (h[0] === '#' ? h : '#' + h) : '');
+    // 주소가 # 뒤만 달라지면 브라우저가 새로 열지 않음 → 매번 다른 값(_)을 붙여 꼭 다시 열리게
+    const base = window.MOLIP_URL + (window.MOLIP_URL.includes('?') ? '&' : '?') + '_=' + Date.now().toString(36);
+    const url = base + (h && h !== '#' ? (h[0] === '#' ? h : '#' + h) : '');
     try { window.open(url, '_top'); return; } catch { /* 막히면 아래 */ }
   }
   location.reload();

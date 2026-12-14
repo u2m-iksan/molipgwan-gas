@@ -8,6 +8,7 @@ import { loadOpenRequests, checkRequests } from '../data/schedules.js';
 import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen } from '../data/requests.js';
 import { housekeepNow } from '../data/chat.js';
 import { sb } from '../sb.js';
+import { openOutSheet } from '../views/out-sheet.js';
 
 const COLOR = { red: '확인 필요', orange: '주의', green: '양호' };
 const bySeat = (a, b) => {
@@ -186,10 +187,27 @@ export async function renderOverview(body, { me } = {}) {
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
         <div class="ov-cards">${a.map(card).join('')}</div></section>`).join('');
     $$('.ov-card', grid).forEach((c) => c.addEventListener('click', (e) => {
+      const q = e.target.closest('[data-do]');
+      if (q) return quickAtt(st.list.find((x) => x.id === c.dataset.id), q.dataset.do, q);
       const a = e.target.closest('[data-att]');
       if (a) return attEditor(st.list.find((x) => x.id === a.dataset.att));
       stuApi.then((api) => api?.open(c.dataset.id));
     }));
+  }
+
+  // 카드에서 바로 누르는 출결: 지금 상태에서 할 수 있는 것만
+  const quick = (s) => { const k = s.att?.kind; return s.closed && k !== '등원' && k !== '복귀' && k !== '외출' ? [] : !k || k === '하원' ? ['등원'] : k === '외출' ? ['복귀', '하원'] : ['외출', '하원']; };
+  const nowT = () => new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+  async function quickAtt(stu, kind, el) {
+    const put = async (f) => {
+      try { await teacherAttendance(stu.id, { time: nowT(), ...f }); toast(`${stu.name} ${f.kind} ${nowT()}`); await load(); }
+      catch (x) { toast('저장 실패: ' + x.message); }
+    };
+    if (kind === '외출') return openOutSheet(stu, { teacher: true, onPick: (r) => put(r) });
+    if (kind === '하원' && !el.classList.contains('arm')) {   // 하원은 한 번 더 눌러 확인 (스톱워치가 멈춤)
+      el.classList.add('arm'); el.textContent = '하원 확인'; setTimeout(() => { if (el.isConnected) { el.classList.remove('arm'); el.textContent = '하원'; } }, 3000); return;
+    }
+    put({ kind });
   }
 
   function card(s) {
@@ -208,7 +226,7 @@ export async function renderOverview(body, { me } = {}) {
       <div class="oc-h"><b class="oc-name">${esc(s.name)}</b><span class="oc-grade">${esc(s.grade)}</span>${state}</div>
       <div class="oc-time"><span>오늘 순공</span><b>${s.todaySec ? hm(s.todaySec) : '-'}</b></div>
       ${issues.length ? `<ul class="oc-iss">${issues.map(([c, x]) => `<li class="${c}">${esc(x)}</li>`).join('')}</ul>` : '<div class="oc-ok">특이사항 없음</div>'}
-      ${sat ? `<div class="oc-att"><span>출결</span><span class="ov-att" data-att="${esc(s.id)}" role="button" tabindex="0" title="출결 수정">${attPill}</span></div>` : ''}
+      ${sat ? `<div class="oc-att"><span class="ov-att" data-att="${esc(s.id)}" role="button" tabindex="0" title="출결 기록 고치기">${attPill}</span><span class="oc-acts">${quick(s).map((k) => `<span class="oc-act" role="button" tabindex="0" data-do="${k}">${k}</span>`).join('')}</span></div>` : ''}
     </button>`;
   }
 

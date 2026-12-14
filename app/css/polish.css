@@ -2316,3 +2316,13 @@ button:disabled{cursor:default}
 .modal .kl-cf{margin:18px 0 4px}
 .modal .kl-cf strong{font-size:36px;margin-top:0}
 .modal #om-go{margin-top:18px}
+
+/* 전체 현황 카드: 바로 누르는 출결 */
+.oc-att{gap:8px}
+.oc-att .ov-att{margin-left:0;min-width:0;overflow:hidden}
+.oc-acts{display:flex;gap:6px;margin-left:auto;flex:none}
+.oc-act{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--hair,#e5e8eb);border-radius:8px;background:#fff;font-size:12px;font-weight:700;color:var(--ink,#191f28);cursor:pointer;white-space:nowrap}
+.oc-act:hover{border-color:var(--ink,#191f28)}
+.oc-act.arm{background:var(--ink,#191f28);border-color:var(--ink,#191f28);color:#fff}
+.oc-att{height:26px!important}
+.om-own{margin-top:12px}

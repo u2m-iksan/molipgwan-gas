@@ -21,7 +21,7 @@ import { openMyRewards } from './my-rewards.js';
 import { openRequests } from './request.js';
 import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
-import { outPlan, nowMin, closeMin, acadName, todayAcademies, todayOutRequests } from '../data/outing.js';
+import { openOutSheet } from './out-sheet.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
   loadOpenPlan, saveProgress, loadAttendance, attState, isSaturday, checkIn, addAttendance, autoCheckout,
@@ -170,37 +170,7 @@ ${SUM}
     });
   }
   // 외출: 키오스크와 같은 규칙 (사유 여러 개 · 식사 시간 · 운영 종료 넘으면 하원)
-  async function outModal() {
-    const m = sheet(`<div class="modal modal-s" role="dialog" aria-label="외출">
-      <div class="drawer-head"><h3>외출</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-      <div class="drawer-body" id="om"><p class="desc-s">불러오는 중</p></div></div>`, 'center');
-    const [acads, reqs] = await Promise.all([todayAcademies(student), todayOutRequests(student.id)]);
-    const pick = new Set(), body = $('#om', m); if (!body) return;
-    const draw = () => {
-      const plan = outPlan(nowMin(), isoDow(today()) <= 5, acads.filter((_, i) => pick.has('a' + i)), pick.has('m'), reqs.filter((_, i) => pick.has('r' + i)));
-      const late = !!plan && plan.back >= closeMin();
-      const row = (key, name, sub) => `<button type="button" data-k="${key}" class="${pick.has(key) ? 'on' : ''}"><i class="kl-ck" aria-hidden="true"></i><b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
-      body.innerHTML = `<div class="kl-list kl-multi">
-          ${acads.map((r, i) => row('a' + i, acadName(r), `${hm(r.start_time)} ~ ${hm(r.end_time)}`)).join('')}
-          ${row('m', '식사', '')}
-          ${reqs.map((r, i) => row('r' + i, r.reason || '기타', `${r.start_time ? hm(r.start_time) : ''} ~ ${hm(r.end_time)}${r.status === '대기' ? ' 승인 대기' : ''}`)).join('')}
-        </div>
-        ${reqs.length ? '' : '<p class="kl-note">그 밖의 외출은 신청 메뉴에서 먼저 신청해 주세요.</p>'}
-        ${!plan ? '<p class="kl-note">사유를 모두 골라 주세요.</p>'
-    : late ? `<div class="kl-cf"><strong>하원</strong><em>운영 종료 ${toTime(closeMin())} 전에 돌아올 수 없어 하원으로 처리됩니다.</em></div>`
-      : `<div class="kl-cf"><strong>${toTime(plan.back)}</strong><small>까지 돌아와 주세요</small><em>${esc(plan.why.join(', '))}</em></div>`}
-        <button type="button" class="btn btn-primary btn-block" id="om-go"${plan ? '' : ' disabled'}>${late ? '하원하기' : '외출하기'}</button>`;
-      $('.kl-list', body).addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-k]'); if (!b) return;
-        pick.has(b.dataset.k) ? pick.delete(b.dataset.k) : pick.add(b.dataset.k); draw();
-      });
-      $('#om-go', body).addEventListener('click', () => {
-        if (!plan) return; m.close();
-        late ? record('하원', plan.reason) : record('외출', plan.reason, toTime(plan.back));
-      });
-    };
-    draw();
-  }
+  const outModal = () => openOutSheet(student, { onPick: (r) => record(r.kind, r.reason, r.back || null) });
 
   /* ---------- 시간표 (화면 높이에 맞춤) ---------- */
   async function loadTT() {
