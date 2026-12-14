@@ -2297,3 +2297,13 @@ button:disabled{cursor:default}
 .kl-cf small{font-size:14px;color:#6b7684}
 .kl-alt{display:block;margin:14px auto 0;font-size:14px}
 .kl-card.kl-still{animation:none}
+
+/* 키오스크 외출 사유 여러 개 */
+.kl-acts.kl-2{grid-template-columns:repeat(2,1fr)}
+.kl-multi button{grid-template-columns:22px minmax(0,1fr) auto}
+.kl-multi button.on{border-color:var(--ink,#191f28);box-shadow:inset 0 0 0 1px var(--ink,#191f28)}
+.kl-ck{width:22px;height:22px;border-radius:7px;border:1.5px solid #c9ced6;display:block}
+.kl-multi .on .kl-ck{border-color:var(--ink,#191f28);background:var(--ink,#191f28) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M6 11.5l3.2 3.2L16 8' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
+.kl-card p.kl-note{margin:14px 0 0;font-size:14px}
+.kl-multi+.kl-note+.kl-cf,.kl-multi+.kl-cf{margin-top:18px}
+.kl-cf em{margin-top:6px;font-size:14px}
