@@ -2268,3 +2268,4 @@ button:disabled{cursor:default}
 .se-start{align-items:stretch!important}
 .sched-cols.focus .sched-add{background:#fff!important;border:1px solid var(--hair)!important;border-radius:16px!important}
 .se-start #a-open{width:100%!important;display:flex!important;justify-content:center}.se-2col .sched-add{width:100%;box-sizing:border-box}
+.kl-n.in,.kl-n.out{background:#fff!important}.kl-n.in b,.kl-n.out b{color:var(--ink)!important}

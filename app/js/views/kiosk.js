@@ -5,6 +5,7 @@ import { sb, teacherEmail } from '../sb.js';
 import { today } from '../date.js';
 import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
+import { endOpenSessions } from '../data/student.js';
 
 const KEY = 'molip-kiosk';
 export const kioskOn = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -36,7 +37,7 @@ export async function renderKiosk({ me }) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && document.querySelector('.kiosk')) keepAwake(); });
   mount(`
     <main class="kiosk kiosk-list">
-      <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 등원하세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
+      <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 등원 또는 하원하세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
       <p class="kl-sum" id="k-sum"></p>
       <div class="kl-grid" id="k-grid"><p class="kl-load">불러오는 중</p></div>
       <footer class="kl-f"><button type="button" class="link" id="k-exit">키오스크 끄기</button></footer>
@@ -67,18 +68,19 @@ export async function renderKiosk({ me }) {
     const b = e.target.closest('[data-id]'); if (!b) return;
     const x = list.find((y) => y.id === b.dataset.id), k = state.get(x.id);
     const done = k === '등원' || k === '복귀';
-    const kind = k === '외출' ? '복귀' : '등원';
+    const kind = done ? '하원' : k === '외출' ? '복귀' : '등원';   // 등원 중이면 하원
     const sh = $('#k-sheet'); sh.hidden = false;
     sh.innerHTML = `<div class="kl-card"><b>${esc(x.name)}</b><span>${esc(x.grade || '')}</span>
-      ${done ? '<p>이미 등원했어요</p>' : k === '하원' ? '<p>오늘 하원했어요. 다시 왔다면 등원하기를 누르세요.</p>' : ''}
-      <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>${done ? '닫기' : '취소'}</button>
-      ${done ? '' : `<button type="button" class="btn btn-primary" data-go>${kind}하기</button>`}</div></div>`;
+      ${done ? '<p>지금 등원 중입니다. 집에 가면 하원하기를 누르세요.</p>' : k === '하원' ? '<p>오늘 하원했습니다. 다시 왔다면 등원하기를 누르세요.</p>' : ''}
+      <div class="kl-btns"><button type="button" class="btn btn-gray" data-x>취소</button>
+      <button type="button" class="btn btn-primary" data-go>${kind}하기</button></div></div>`;
     sh.querySelector('[data-x]').addEventListener('click', close);
     sh.addEventListener('click', (ev) => { if (ev.target === sh) close(); }, { once: true });
     sh.querySelector('[data-go]')?.addEventListener('click', async (ev) => {
       ev.currentTarget.disabled = true;
       const { error } = await sb.from('attendance').insert({ student_id: x.id, on_date: today(), kind, at: new Date().toISOString(), auto: false, memo: '키오스크' });
       if (error) { ev.currentTarget.disabled = false; return toast('저장 실패: ' + error.message, 'bad'); }
+      if (kind === '하원') await endOpenSessions(x.id);   // 켜 둔 스톱워치도 같이 멈춤
       state.set(x.id, kind); close(); draw();
       const bean = kind === '등원' && await checkinBean(x, me.email);
       celebrate(`${x.name} ${kind}`, bean ? `${clock()} 제시간 등원 코인 +1` : clock(), bean ? 1600 : 1300);
