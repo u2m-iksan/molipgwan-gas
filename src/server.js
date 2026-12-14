@@ -611,6 +611,16 @@ function autoCheckout_() {
   }
   if (!add) return [];
   writeAll_('attendance');
+  // 자동 하원된 학생이 켜 둔 스톱워치도 그 시각에 멈춤
+  var S = load_('study_sessions'), atMs = new Date(at).getTime(), stopped = 0;
+  S.rows.forEach(function (s) {
+    if (s.ended_at || s.study_date !== d || !last[s.student_id] || !s.started_at) return;
+    var st0 = new Date(s.started_at).getTime(), end = s.paused_at ? new Date(s.paused_at).getTime() : atMs;
+    var net = Math.max(0, Math.floor((end - st0) / 1000) - (Number(s.pause_seconds) || 0));
+    net = Math.min(net, (Number(s.checked_net) || 0) + 7200);
+    s.ended_at = new Date(Math.max(atMs, st0)).toISOString(); s.paused_at = null; s.net_seconds = net; s.auto_ended = true; stopped++;
+  });
+  if (stopped) { writeAll_('study_sessions'); return ['attendance', 'study_sessions']; }
   return ['attendance'];
 }
 function nightly() {

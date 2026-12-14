@@ -47,6 +47,20 @@ export async function addAttendance(studentId, kind, reason = null, auto = false
   const row = { student_id: studentId, on_date: today(), kind, reason, auto, at: nowIso() };
   if (expectBack) row.expect_back = expectBack;
   check(await sb.from('attendance').insert(row));
+  if (kind === '하원') await endOpenSessions(studentId, row.at);
+}
+// 하원하면 켜 둔 스톱워치도 그 시각에 멈춤 (끄는 걸 잊어도 순공이 부풀지 않게 · 2시간 확인 한도는 그대로)
+export async function endOpenSessions(studentId, atIso) {
+  try {
+    const at = atIso ? new Date(atIso).getTime() : Date.now();
+    const rows = check(await sb.from('study_sessions').select('*').eq('student_id', studentId).eq('study_date', today()));
+    for (const s of rows) {
+      if (s.ended_at) continue;
+      const net = Math.min(elapsedSec(s, at), (s.checked_net || 0) + CHECK_SEC);
+      const end = new Date(Math.max(at, new Date(s.started_at).getTime())).toISOString();
+      await sb.from('study_sessions').update({ ended_at: end, paused_at: null, net_seconds: net, auto_ended: true }).eq('id', s.id);
+    }
+  } catch { /* 출결 기록이 먼저 · 스톱워치 정리는 실패해도 넘어감 */ }
 }
 // 토요일 20시 이후 아직 하원 안 했으면 자동 하원
 export async function autoCheckout(studentId, rows) {
@@ -149,6 +163,7 @@ export async function teacherAttendance(studentId, { kind, reason, time, back })
   const row = { student_id: studentId, on_date: today(), kind, reason: reason || null, at };
   if (kind === '외출' && back) row.expect_back = back;
   check(await sb.from('attendance').insert(row));
+  if (kind === '하원') await endOpenSessions(studentId, at);
 }
 export async function deleteAttendance(id) {
   check(await sb.from('attendance').delete().eq('id', id));

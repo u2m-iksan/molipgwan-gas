@@ -1,6 +1,7 @@
 // 학생: 결석 · 외출 · 코칭 변경 신청 — ① 무엇을 → ② 날짜 · 사유 (한 화면에 한 가지)
 import { $, esc, sheet, toast, X } from '../ui.js';
-import { today, addDays } from '../date.js';
+import { today, addDays, isoDow, DOW } from '../date.js';
+import { getCoachConfig, slotTimes } from '../data/schedules.js';
 import { loadMyRequests, addRequest, cancelRequest, reqWhen } from '../data/requests.js';
 
 const PILL = { 대기: 'pill-orange', 승인: 'pill-green', 반려: 'pill-red' };
@@ -38,11 +39,12 @@ export function openRequests(student) {
 
   // ② 날짜 · (시간) · 사유
   function form(kind) {
+    let coachDays = null;
     $('#rq-back', m).hidden = false; $('#rq-t', m).textContent = kind;
     body.innerHTML = `<form id="rq-f" class="rq-f">
         <label class="rq-l">${kind === '코칭 변경' ? '원래 상담 날짜' : '날짜'}<input type="date" id="rq-d" value="${today()}" min="${today()}" max="${addDays(today(), 60)}" required></label>
         ${kind === '외출' ? '<div class="rq-t"><label class="rq-l">나가는 시각<input type="time" id="rq-s" step="600" value="18:00"></label><label class="rq-l">돌아오는 시각<input type="time" id="rq-e" step="600" value="19:00"></label></div>' : ''}
-        ${kind === '코칭 변경' ? '<label class="rq-l">원하는 상담 시간<input id="rq-wv" placeholder="예: 목요일 21:00 이후" maxlength="40"></label>' : ''}
+        ${kind === '코칭 변경' ? `<div class="rq-t"><label class="rq-l">옮길 날짜<input type="date" id="rq-wd" value="${today()}" min="${today()}" max="${addDays(today(), 60)}"></label><label class="rq-l">옮길 시간<select id="rq-wt"><option value="">불러오는 중</option></select></label></div>` : ''}
         <label class="rq-l">사유${kind === '코칭 변경' ? ' (선택)' : ''}<input id="rq-r" placeholder="예: 병원 가족 행사" maxlength="60"></label>
         <p class="err" id="rq-err" role="alert"></p>
         <button type="submit" class="btn btn-primary rq-go">신청하기</button>
@@ -56,12 +58,23 @@ export function openRequests(student) {
         row.start_time = $('#rq-s', m).value; row.end_time = $('#rq-e', m).value;
         if (!row.start_time || !row.end_time || row.end_time <= row.start_time) return (err.textContent = '돌아오는 시각이 나가는 시각보다 늦어야 해요.');
       }
-      if (kind === '코칭 변경') { row.want = $('#rq-wv', m).value.trim(); if (!row.want) return (err.textContent = '원하는 상담 시간을 적어 주세요.'); }
+      if (kind === '코칭 변경') {
+        const wd = $('#rq-wd', m).value, wt = $('#rq-wt', m).value;
+        if (!wd || !wt) return (err.textContent = '옮길 날짜와 시간을 고르세요.');
+        if (coachDays && !coachDays.includes(isoDow(wd))) return (err.textContent = `코칭은 ${coachDays.map((x) => DOW[x]).join(', ')}요일에만 있어요.`);
+        row.want = `${wd} ${wt}`;
+      }
       if (kind !== '코칭 변경' && !row.reason) return (err.textContent = '사유를 적어 주세요.');
       const btn = $('.rq-go', m); btn.disabled = true;
       try { await addRequest(row); toast('신청했어요. 선생님이 확인해요.'); home(); }
       catch (ex) { err.textContent = '신청 실패: ' + ex.message; btn.disabled = false; }
     });
+    // 코칭 변경: 고를 수 있는 시간 = 설정의 코칭 타임 (못 불러오면 30분 간격)
+    if (kind === '코칭 변경') {
+      const fill = (ts) => { const el = $('#rq-wt', m); if (el) el.innerHTML = '<option value="">시간 고르기</option>' + ts.map((t) => `<option value="${t}">${t}</option>`).join(''); };
+      getCoachConfig().then((cfg) => { coachDays = [...cfg.days].sort(); fill(slotTimes(cfg)); })
+        .catch(() => fill(Array.from({ length: 13 }, (_, i) => `${String(16 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)));
+    }
     setTimeout(() => $('#rq-r', m)?.focus(), 60);
   }
   home();

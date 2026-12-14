@@ -2120,3 +2120,4 @@ button:disabled{cursor:default}
 .pill-red{background:var(--warn-s)!important;color:var(--warn-t)!important}
 /* 빨강은 카드마다 한 번만: 항목별 % 는 검정, 오른쪽 위 평균만 빨강 */
 .pl-pct.r{color:var(--ink)!important}
+.rq-l select{height:44px;border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:0 12px;font:inherit;font-size:15px;color:var(--text,#191F28);background:#fff}

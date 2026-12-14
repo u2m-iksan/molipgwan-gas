@@ -37,6 +37,16 @@ export async function loadOverview() {
   return { students, plans, items, prog, sessions, att, win, t, sched };
 }
 
+// 알림 종: 예정 시각보다 20분 넘게 안 온 학생 (일정 중 · 승인된 결석 · 마감 뒤 · 휴원일은 빠짐)
+export const LATE_MIN = 20;
+export async function loadLate(min = LATE_MIN) {
+  const at = Date.now(), n = new Date(new Date(at).toLocaleString('en-US', { timeZone: 'Asia/Seoul' })), nowMin = n.getHours() * 60 + n.getMinutes();
+  return judge(await loadOverview(), at)
+    .filter((s) => !s.closed && !s.att && s.alert?.kind === 'late' && nowMin - s.alert.exp >= min)
+    .map((s) => ({ id: s.id, name: s.name, grade: s.grade, exp: s.alert.exp, late: nowMin - s.alert.exp }))
+    .sort((a, b) => b.late - a.late);
+}
+
 const elapsed = (s, at) => {
   const end = s.paused_at ? new Date(s.paused_at).getTime() : at;
   return Math.max(0, Math.floor((end - new Date(s.started_at).getTime()) / 1000) - (s.pause_seconds || 0));

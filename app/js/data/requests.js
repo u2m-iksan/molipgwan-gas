@@ -1,7 +1,8 @@
 // 학생 신청: 결석 · 외출 · 코칭 변경 → 선생님 승인
 //  승인하면: 결석 = 그날 하루 '결석' 일정(미등원 · 지각으로 안 뜸) / 외출 = 그 시간 '외출' 일정 / 코칭 변경 = 확인만(코칭 탭에서 옮김)
 import { sb } from '../sb.js';
-import { today } from '../date.js';
+import { today, isoDow, toMin, toTime, DOW } from '../date.js';
+import { loadCoachingSlots, getCoachConfig } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
 export const REQ_KINDS = ['결석', '외출', '코칭 변경'];
@@ -20,8 +21,21 @@ export async function loadRecentDecided(days = 7) {
   const from = new Date(Date.now() - days * 864e5).toISOString();
   return check(await sb.from('requests').select('*').neq('status', '대기').gte('decided_at', from).order('decided_at', { ascending: false }));
 }
+// 코칭 변경 신청의 옮길 날짜와 시간 ('2026-12-17 21:00') → { date, time } / 예전 글자 신청이면 null
+export const wantSlot = (r) => { const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/.exec(r?.want || ''); return m ? { date: m[1], time: m[2] } : null; };
+const reqNote = (req) => `req:${req.id}`;
+// 코칭 변경 승인 = 그 주만 옮김: 원래 날짜 코칭은 쉬고(취소) 옮길 날짜에 코칭 일정 추가 (매주 코칭 시간은 그대로)
 export async function decide(req, ok, by) {
   let override_id = null;
+  const w = req.kind === '코칭 변경' ? wantSlot(req) : null;
+  if (ok && w) {
+    const [slots, cfg] = await Promise.all([loadCoachingSlots(), getCoachConfig()]);
+    const cur = slots.get(req.student_id);
+    const base = { student_id: req.student_id, category: '코칭', note: reqNote(req), created_at: new Date().toISOString() };
+    if (cur && cur.weekday === isoDow(req.on_date)) check(await sb.from('schedule_overrides').insert({ ...base, schedule_id: cur.id, on_date: req.on_date, action: '취소', title: cur.title || '대면 코칭' }));
+    override_id = check(await sb.from('schedule_overrides').insert({ ...base, on_date: w.date, action: '추가', title: '대면 코칭',
+      start_time: w.time, end_time: toTime(toMin(w.time) + (cfg.minutes || 30)) }).select('id').single()).id;
+  }
   if (ok && (req.kind === '결석' || req.kind === '외출')) {
     const row = {
       student_id: req.student_id, on_date: req.on_date, action: '추가', category: '기타',
@@ -36,12 +50,13 @@ export async function decide(req, ok, by) {
 // 승인 취소 → 다시 대기 (만든 일정도 지움)
 export async function undoDecide(req) {
   if (req.override_id) check(await sb.from('schedule_overrides').delete().eq('id', req.override_id));
+  if (req.kind === '코칭 변경') check(await sb.from('schedule_overrides').delete().eq('student_id', req.student_id).eq('note', reqNote(req)));
   check(await sb.from('requests').update({ status: '대기', override_id: null, decided_by: null, decided_at: null }).eq('id', req.id));
 }
 export const reqWhen = (r) => {
   const d = r.on_date ? `${Number(r.on_date.slice(5, 7))}/${Number(r.on_date.slice(8))}` : '';
   if (r.kind === '외출') return `${d} ${r.start_time || ''}~${r.end_time || ''}`;
-  if (r.kind === '코칭 변경') return `${d} → ${r.want || ''}`;
+  if (r.kind === '코칭 변경') { const w = wantSlot(r); return `${d} → ${w ? `${Number(w.date.slice(5, 7))}/${Number(w.date.slice(8))} ${DOW[isoDow(w.date)]} ${w.time}` : r.want || ''}`; }
   return d;
 };
 export const isToday = (r) => r.on_date === today();

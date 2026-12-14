@@ -4,13 +4,13 @@ import { $, $$, esc, toast, sheet, X } from '../ui.js';
 import { DOW, today, isoDow, toMin, toTime, hm, mondayOf, addDays, short, slotOver } from '../date.js';
 import { loadStudents } from '../data/students.js';
 import { loadWeekCoachings, loadOpenPlans, scheduledOn } from '../data/coaching.js';
-import { getCoachConfig, saveCoachConfig, slotTimes, loadCoachingSlots, loadAllFixedSchedules, setCoachingSlot } from '../data/schedules.js';
+import { getCoachConfig, saveCoachConfig, slotTimes, loadCoachingSlots, loadAllFixedSchedules, setCoachingSlot, loadOverrides } from '../data/schedules.js';
 
 const SEEN = new Set();
 export async function renderCoaching(body) {
   const thisMon = mondayOf(today());
   const WEEKS = 4;   // 이번 주 포함 4주까지 넘겨 보기
-  const st = { cfg: null, students: [], slots: new Map(), fixed: [], done: new Map(), open: new Map(), mon: thisMon, edit: false, sel: null, busy: false };
+  const st = { cfg: null, students: [], slots: new Map(), moves: new Map(), fixed: [], done: new Map(), open: new Map(), mon: thisMon, edit: false, sel: null, busy: false };
   const isNow = () => st.mon === thisMon;
   const md = (d) => short(d).replace(/\(.\)/, '');
   const weekName = (mon) => `${Number(mon.slice(5, 7))}월 ${Math.ceil(Number(mon.slice(8, 10)) / 7)}주`;
@@ -64,14 +64,20 @@ export async function renderCoaching(body) {
       const [cfg, students, slots, fixed, done, open] = await Promise.all([
         getCoachConfig(), loadStudents(), loadCoachingSlots(), loadAllFixedSchedules(), loadWeekCoachings(st.mon), loadOpenPlans()]);
       Object.assign(st, { cfg, students: students.filter((s) => s.status === '재원' && s.coaching !== false), slots, fixed, done, open });
+      // 승인된 코칭 변경: 이 주에만 다른 날짜 · 시간으로 옮긴 코칭 (매주 코칭 시간은 그대로)
+      const ovs = await loadOverrides(st.students.map((x) => x.id), st.mon).catch(() => []);
+      st.moves = new Map(ovs.filter((o) => o.action === '추가' && o.category === '코칭' && o.on_date <= addDays(st.mon, 6))
+        .map((o) => [o.student_id, { weekday: isoDow(o.on_date), start_time: o.start_time, end_time: o.end_time, moved: true }]));
       draw();
     } catch (e) {
       $('#grid').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`;
     }
   }
 
+  // 이 주에 그 학생이 앉는 칸: 옮긴 코칭이 있으면 그 칸, 없으면 매주 코칭 시간
+  const slotOf = (sid) => { const mv = st.moves.get(sid), sl = st.slots.get(sid); return mv ? { ...(sl || {}), ...mv } : sl; };
   const who = (d, t) => st.students.filter((s) => {
-    const sl = st.slots.get(s.id);
+    const sl = slotOf(s.id);
     return sl && sl.weekday === d && hm(sl.start_time) === t;
   });
 
@@ -90,7 +96,7 @@ export async function renderCoaching(body) {
     const old = ck && SEEN.has(ck); if (ck) SEEN.add(ck);
     return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}" data-sid="${esc(s.id)}"
       title="${esc(`${s.name} ${s.grade}`)}${c ? esc(` ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
-      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span><small>${esc(s.grade)}</small></button>`;
+      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span><small>${esc(s.grade)}${slot?.moved ? ' 이번 주만' : ''}</small></button>`;
   };
 
   /* ---------- 이전 현재 다음 타임 ---------- */
@@ -119,7 +125,7 @@ export async function renderCoaching(body) {
       const list = x ? who(x.d, x.t) : [];
       return `<div class="now-card ${cls}">
         <div class="now-top"><span class="now-tag">${title}</span><span class="now-time">${x ? label(x) : '진행 중인 타임 없음'}</span></div>
-        <div class="now-list">${x ? (list.map((s) => chip(s, st.slots.get(s.id), true)).join('') || '<span class="sub">배정 없음</span>') : ''}</div>
+        <div class="now-list">${x ? (list.map((s) => chip(s, slotOf(s.id), true)).join('') || '<span class="sub">배정 없음</span>') : ''}</div>
       </div>`;
     };
     el.innerHTML = card('이전', prev, 'prev') + card('현재', cur, 'cur') + card('다음', next, 'next');
@@ -130,7 +136,7 @@ export async function renderCoaching(body) {
     b.addEventListener('click', () => {
       if (st.edit) { st.sel = st.sel === b.dataset.sid ? null : b.dataset.sid; $$('.coach-wrap .stu').forEach((x) => x.classList.toggle('sel', x.dataset.sid === st.sel)); return; }
       const s = st.students.find((x) => x.id === b.dataset.sid);
-      const sl = st.slots.get(s.id);
+      const sl = slotOf(s.id);
       if (!sl) { location.hash = `#/students?open=${s.id}`; return; }   // 미배정 → 일정에서 배정
       location.hash = `#/consult?sid=${s.id}&on=${onDay(sl.weekday)}`;
     });
@@ -155,16 +161,16 @@ export async function renderCoaching(body) {
             ${days.map((d) => {
               const list = who(d, t);
               const isCur = isNow() && cur && cur.d === d && cur.t === t;
-              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}" data-d="${d}" data-t="${t}">${list.map((s) => chip(s, st.slots.get(s.id))).join('')}</td>`;
+              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}" data-d="${d}" data-t="${t}">${list.map((s) => chip(s, slotOf(s.id))).join('')}</td>`;
             }).join('')}</tr>`).join('')}
         </tbody>
       </table>`;
 
     const inGrid = (sl) => sl && days.includes(sl.weekday) && times.includes(hm(sl.start_time));
-    const none = st.students.filter((s) => !st.slots.get(s.id));
-    const out = st.students.filter((s) => st.slots.get(s.id) && !inGrid(st.slots.get(s.id)));
+    const none = st.students.filter((s) => !slotOf(s.id));
+    const out = st.students.filter((s) => slotOf(s.id) && !inGrid(slotOf(s.id)));
         const makeup = st.students.filter((s) => {
-      const sl = st.slots.get(s.id);
+      const sl = slotOf(s.id);
       return sl && slotOver(onDay(sl.weekday), sl.end_time) && !st.done.has(s.id);
     });
     const doneN = st.students.filter((s) => st.done.has(s.id) && (st.done.get(s.id).reported || st.done.get(s.id).kind === '결석')).length;
@@ -174,13 +180,13 @@ export async function renderCoaching(body) {
         <p class="co-legend"><span>완료 ${doneN}</span><span>보고 작성 전 ${halfN}</span></p></div>
       ${makeup.length ? `<div class="side-sec"><h4 class="red">${isNow() ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
         <p class="sub-s">${isNow() ? '토요일까지 상담하지 않으면 결석 처리합니다.' : '이름을 누르면 그 주 상담을 열 수 있습니다.'}</p>
-        <div class="stu-list">${makeup.map((s) => { const sl = st.slots.get(s.id); const p = st.open.get(s.id);
+        <div class="stu-list">${makeup.map((s) => { const sl = slotOf(s.id); const p = st.open.get(s.id);
           const self = p && p.author_role === '학생' && p.start_date >= onDay(sl.weekday);
           return chip(s) + `<span class="was ${self ? 'ok' : ''}">${self ? '계획 작성함' : '계획 미작성'}</span>`; }).join('')}</div></div>` : ''}
       <div class="side-sec"><h4>배정 현황</h4><p class="big">${st.students.length - none.length}<span> / ${st.students.length}명</span></p></div>
       ${out.length ? `<div class="side-sec"><h4 class="red">재배정 필요 ${out.length}</h4>
         <p class="sub-s">현재 설정 밖의 시간에 배정되어 있습니다.</p>
-        <div class="stu-list">${out.map((s) => { const sl = st.slots.get(s.id); return chip(s) + `<span class="was">${DOW[sl.weekday]} ${hm(sl.start_time)}</span>`; }).join('')}</div></div>` : ''}
+        <div class="stu-list">${out.map((s) => { const sl = slotOf(s.id); return chip(s) + `<span class="was">${DOW[sl.weekday]} ${hm(sl.start_time)}</span>`; }).join('')}</div></div>` : ''}
       <div class="side-sec co-none" id="co-none"><h4>미배정 ${none.length}</h4>
         <div class="stu-list">${none.map((s) => chip(s)).join('') || '<p class="sub-s">모든 학생이 배정되었습니다.</p>'}</div></div>
       <p class="sub-s">이름을 누르면 상담이 열립니다. 코칭 시간은 위 [시간 변경]으로 바꿉니다.</p>`;
