@@ -11,6 +11,7 @@ import { academyStat, dayLabel, AC_MARK, AC_CLS, AC_PCT, acOf } from '../data/ac
 import { segBar } from './progress-bar.js';
 import { openStopwatch, clock } from './stopwatch.js';
 import { openSelfPlan } from './self-plan.js';
+import { openPlanChange } from './plan-change.js';
 import { purgeOld } from '../data/chat.js';
 import { pushGate } from './push-gate.js';
 import { heartbeat } from '../device.js';
@@ -373,7 +374,8 @@ ${SUM}
           </div>
           <div class="sa-bar2"><i style="width:${Math.min(100, pc)}%"></i></div>
         </li>`;
-      }).join('') || '<div class="sa-empty">계획 항목이 없습니다.</div>'}</ul>${exHtml()}`;
+      }).join('') || '<div class="sa-empty">계획 항목이 없습니다.</div>'}</ul>${PREVIEW.on ? '' : '<div class="sa-pc"><span>계획이 바뀌었나요?</span><button type="button" class="btn btn-gray btn-sm" data-pc>계획 바꾸기</button></div>'}${exHtml()}`;
+    $('[data-pc]', el)?.addEventListener('click', () => openPlanChange(student, { plan: p, items: st.items, onSaved: async () => { await loadPlan(); drawPlan(); } }));
     $('#sp-open')?.addEventListener('click', () => openSelfPlan(student, { plan: st.plan, items: st.items, sched: st.sched, need, onSaved: loadPlan }));
     paintSum();
   }

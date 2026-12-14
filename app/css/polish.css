@@ -2121,3 +2121,17 @@ button:disabled{cursor:default}
 /* 빨강은 카드마다 한 번만: 항목별 % 는 검정, 오른쪽 위 평균만 빨강 */
 .pl-pct.r{color:var(--ink)!important}
 .rq-l select{height:44px;border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:0 12px;font:inherit;font-size:15px;color:var(--text,#191F28);background:#fff}
+/* 계획 바꾸기 (학생) */
+.sa-pc{display:flex;align-items:center;gap:12px;padding:14px 0 4px;border-top:1px solid #F2F4F6;margin-top:4px}
+.sa-pc span{flex:1;font-size:14px;color:var(--mute)}
+.pc .drawer-body{display:flex;flex-direction:column;gap:16px}
+.pc-warn{margin:0;padding:12px 14px;border-radius:12px;background:var(--warn-s,#FDF0F0);color:var(--warn-t,#C8323F);font-size:14px;line-height:21px;font-weight:600}
+.pc-list{display:flex;flex-direction:column;gap:8px}
+.pc-row{display:grid;grid-template-columns:72px minmax(0,1fr) 64px;column-gap:8px;align-items:center}
+.pc-row span.pc-sub{font-size:14px;color:var(--ink3)}
+.pc-row input,.pc-row select{height:44px;border:1px solid var(--hair);border-radius:10px;padding:0 12px;font:inherit;font-size:15px;background:#fff;color:var(--ink);min-width:0}
+.pc-row select{padding:0 8px}
+.pc-row.gone input{text-decoration:line-through;color:var(--mute);background:#F7F8FA}
+.pc-x{height:44px;border-radius:10px;font-size:13px;font-weight:600;color:var(--ink3)}
+.pc-x:active{background:#F2F4F6}
+#pc-add{align-self:flex-start}

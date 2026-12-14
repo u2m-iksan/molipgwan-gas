@@ -2,7 +2,7 @@
 import { $, esc, sheet, toast, X } from '../ui.js';
 import { today, addDays, isoDow, DOW } from '../date.js';
 import { getCoachConfig, slotTimes } from '../data/schedules.js';
-import { loadMyRequests, addRequest, cancelRequest, reqWhen } from '../data/requests.js';
+import { loadMyRequests, addRequest, cancelRequest, reqWhen, isNotice, statusLabel } from '../data/requests.js';
 
 const PILL = { 대기: 'pill-orange', 승인: 'pill-green', 반려: 'pill-red' };
 const KINDS = [
@@ -27,9 +27,9 @@ export function openRequests(student) {
     try {
       const list = (await loadMyRequests(student.id)).slice(0, 6);
       if (!list.length || !$('#rq-mine', m)) return;
-      $('#rq-mine', m).innerHTML = `<h4 class="rq-h4">내 신청</h4><ul class="rq-list">${list.map((r) => `<li><span class="pill ${PILL[r.status] || 'pill-gray'}">${esc(r.status)}</span>
+      $('#rq-mine', m).innerHTML = `<h4 class="rq-h4">내 신청</h4><ul class="rq-list">${list.map((r) => `<li><span class="pill ${PILL[r.status] || 'pill-gray'}">${esc(statusLabel(r))}</span>
         <b>${esc(r.kind)}</b><span class="rq-w">${esc(reqWhen(r))}${r.reason ? ` ${esc(r.reason)}` : ''}</span>
-        ${r.status === '대기' ? `<button type="button" class="link-s" data-cancel="${esc(r.id)}">취소</button>` : ''}</li>`).join('')}</ul>`;
+        ${r.status === '대기' && !isNotice(r) ? `<button type="button" class="link-s" data-cancel="${esc(r.id)}">취소</button>` : ''}</li>`).join('')}</ul>`;
       $('#rq-mine', m).addEventListener('click', async (e) => {
         const b = e.target.closest('[data-cancel]'); if (!b) return;
         try { await cancelRequest(b.dataset.cancel); toast('신청을 취소했어요'); home(); } catch (ex) { toast('취소 실패: ' + ex.message); }

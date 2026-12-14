@@ -6,6 +6,9 @@ import { loadCoachingSlots, getCoachConfig } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
 export const REQ_KINDS = ['결석', '외출', '코칭 변경'];
+// '계획 변경'은 신청이 아니라 알림: 학생이 계획을 바꾸면 바로 적용되고 선생님은 확인만 (views/plan-change.js)
+export const isNotice = (r) => r.kind === '계획 변경';
+export const statusLabel = (r) => (isNotice(r) ? (r.status === '대기' ? '전달됨' : '선생님 확인') : r.status);
 
 export async function loadMyRequests(sid) {
   return check(await sb.from('requests').select('*').eq('student_id', sid).order('created_at', { ascending: false }));
@@ -54,6 +57,7 @@ export async function undoDecide(req) {
   check(await sb.from('requests').update({ status: '대기', override_id: null, decided_by: null, decided_at: null }).eq('id', req.id));
 }
 export const reqWhen = (r) => {
+  if (r.kind === '계획 변경') return r.want || '';
   const d = r.on_date ? `${Number(r.on_date.slice(5, 7))}/${Number(r.on_date.slice(8))}` : '';
   if (r.kind === '외출') return `${d} ${r.start_time || ''}~${r.end_time || ''}`;
   if (r.kind === '코칭 변경') { const w = wantSlot(r); return `${d} → ${w ? `${Number(w.date.slice(5, 7))}/${Number(w.date.slice(8))} ${DOW[isoDow(w.date)]} ${w.time}` : r.want || ''}`; }
