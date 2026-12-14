@@ -2307,3 +2307,12 @@ button:disabled{cursor:default}
 .kl-card p.kl-note{margin:14px 0 0;font-size:14px}
 .kl-multi+.kl-note+.kl-cf,.kl-multi+.kl-cf{margin-top:18px}
 .kl-cf em{margin-top:6px;font-size:14px}
+
+/* 학생 앱 외출 (키오스크와 같은 목록) */
+.modal .kl-list{margin-top:4px}
+.modal .kl-list button{height:56px;padding:0 16px}
+.modal .kl-list b{font-size:16px}.modal .kl-list span{font-size:14px}
+.kl-note{margin:14px 0 0;font-size:14px;color:var(--sub);text-align:center}
+.modal .kl-cf{margin:18px 0 4px}
+.modal .kl-cf strong{font-size:36px;margin-top:0}
+.modal #om-go{margin-top:18px}

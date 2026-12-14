@@ -3,11 +3,10 @@
 import { mount, $, esc, BRAND, toast, celebrate } from '../ui.js';
 import { sb, teacherEmail } from '../sb.js';
 import { today, isoDow, toMin, toTime, hm } from '../date.js';
-import { loadStudentSchedules, loadVacations, withTerm, termOk, todayWithOverrides } from '../data/schedules.js';
 import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
 import { endOpenSessions } from '../data/student.js';
-import { hoursOf } from '../data/att-rules.js';
+import { outPlan, nowMin, closeMin, acadName, todayAcademies, todayOutRequests } from '../data/outing.js';
 
 const KEY = 'molip-kiosk';
 export const kioskOn = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -31,36 +30,6 @@ async function keepAwake() {
 }
 function stopAwake() { try { wake?.release(); } catch { /* */ } wake = null; if (vid) { vid.pause(); vid.remove(); vid = null; } }
 
-// 복귀 시각 계산 (분 단위). 식사 시간: 평일 12~13시 · 18~19시, 주말 12~13시 (10분 전부터 인정)
-//  학원만: 끝 + 이동 20분 / 식사만: 식사 시간이면 그 끝, 아니면 30분
-//  학원 + 식사: 학원까지 30분 넘게 남았으면 가기 전에 먹는 것으로 보고 학원 끝 + 20분,
-//              아니면 끝나고 먹는 것으로 보고 (식사 시간에 걸리면 그 끝)과 (끝 + 이동 20분 + 식사 30분) 중 늦은 쪽
-//  신청한 외출이 있으면 그 돌아오는 시각과 비교해 늦은 쪽
-export function outPlan(now, weekday, acads, meal, reqs, nm = (r) => r.title || '학원') {
-  if (!acads.length && !meal && !reqs.length) return null;
-  const wins = weekday ? [[720, 780], [1080, 1140]] : [[720, 780]];
-  const win = (t) => wins.find(([s0, e0]) => t >= s0 - 10 && t < e0);
-  let back = 0; const why = [], reason = [];
-  if (acads.length) {
-    const S = Math.min(...acads.map((r) => toMin(r.start_time))), E = Math.max(...acads.map((r) => toMin(r.end_time)));
-    reason.push(...acads.map((r) => `학원 ${nm(r)}`));
-    const ord = [...acads].sort((p, q) => toMin(p.start_time) - toMin(q.start_time));
-    const gap = ord.some((r, i) => i && toMin(r.start_time) - toMin(ord[i - 1].end_time) >= 30);   // 학원 사이에 먹을 틈
-    if (meal && S - now < 30 && !gap) {
-      const w = win(E); back = Math.max(w ? w[1] : 0, E + 50);
-      why.push(`학원 ${toTime(E)} 종료`, w && w[1] >= E + 50 ? `식사 시간 ${toTime(w[1])}까지` : '이동 20분, 식사 30분');
-    } else { back = E + 20; why.push(...(meal ? [S - now >= 30 ? '식사 후 학원' : '학원 사이에 식사'] : []), `학원 ${toTime(E)} 종료`, '이동 20분'); }
-  } else if (meal) {
-    const w = win(now); back = w ? w[1] : now + 30;
-    why.push(w ? `식사 시간 ${toTime(w[0])} ~ ${toTime(w[1])}` : '정해진 식사 시간이 아니어서 30분');
-  }
-  if (meal) reason.push('식사');
-  for (const r of reqs) {
-    reason.push(r.reason || '기타');
-    if (toMin(r.end_time) > back) { back = toMin(r.end_time); why.length = 0; why.push(`신청한 외출 ${toTime(back)}까지`); }
-  }
-  return { back, why, reason: reason.join(', ') };
-}
 const dateLabel = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' });
 export async function renderKiosk({ me }) {
   keepAwake();
@@ -106,16 +75,6 @@ export async function renderKiosk({ me }) {
     celebrate(`${x.name} ${label}`, bean ? `${clock()} 제시간 등원 코인 +1` : clock(), bean ? 1600 : 1300);
     return true;
   }
-  const nowMin = () => { const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return n.getHours() * 60 + n.getMinutes(); };
-  const closeMin = () => toMin(hoursOf(isoDow(today()))[1]);   // 오늘 운영 종료 (평일 23:00)
-  // 오늘 남은 학원 (학기 / 방학 · 보강 · 휴강 반영)
-  async function academies(x) {
-    try {
-      const t = today(), rows = withTerm(await loadStudentSchedules(x.id), x.school, await loadVacations());
-      const day = rows.filter((r) => r.weekday === isoDow(t) && r.valid_from <= t && (!r.valid_to || r.valid_to >= t) && termOk(r, rows.termAt(t)));
-      return (await todayWithOverrides(day, t)).filter((r) => r.category === '학원' && toMin(r.end_time) > nowMin()).sort((a, b) => (a.start_time < b.start_time ? -1 : 1));
-    } catch { return []; }
-  }
   function openSheet(x) {
     const k = state.get(x.id), here = k === '등원' || k === '복귀';
     const sh = $('#k-sheet'); sh.hidden = false;
@@ -147,9 +106,8 @@ export async function renderKiosk({ me }) {
     // 외출: 사유를 여러 개 고르면 (학원 · 식사 · 앱에서 신청한 외출) 복귀 시각을 합쳐서 계산
     async function out() {
       paint('<p>불러오는 중</p>');
-      const [acads, rq] = await Promise.all([academies(x), sb.from('requests').select('*').eq('student_id', x.id).eq('kind', '외출').eq('on_date', today())]);
-      const reqs = (rq.data || []).filter((r) => r.status !== '거절' && r.end_time && toMin(r.end_time) > nowMin()).sort((p, q) => (String(p.start_time) < String(q.start_time) ? -1 : 1));
-      const nm = (r) => r.title || (r.subject ? `${r.subject}학원` : '학원');
+      const [acads, reqs] = await Promise.all([todayAcademies(x), todayOutRequests(x.id)]);
+      const nm = acadName;
       const pick = new Set();   // 'a0' 학원, 'm' 식사, 'r0' 신청
       const draw2 = () => {
         const plan = outPlan(nowMin(), isoDow(today()) <= 5, acads.filter((_, i) => pick.has('a' + i)), pick.has('m'), reqs.filter((_, i) => pick.has('r' + i)), nm);

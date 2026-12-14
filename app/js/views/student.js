@@ -21,6 +21,7 @@ import { openMyRewards } from './my-rewards.js';
 import { openRequests } from './request.js';
 import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
+import { outPlan, nowMin, closeMin, acadName, todayAcademies, todayOutRequests } from '../data/outing.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
   loadOpenPlan, saveProgress, loadAttendance, attState, isSaturday, checkIn, addAttendance, autoCheckout,
@@ -125,7 +126,7 @@ ${SUM}
     if (b.id === 'att-in') return pinModal();
     const k = b.dataset.k;
     if (k === '복귀') return pinModal('복귀');   // 복귀도 전자칠판 코드로
-    reasonModal(k);
+    k === '외출' ? outModal() : reasonModal(k);
   });
   async function record(kind, reason = null, expectBack = null) {
     try { await addAttendance(student.id, kind, reason, false, expectBack); toast(`${kind} 처리되었습니다`); await loadAtt(); }
@@ -165,42 +166,40 @@ ${SUM}
         <div class="reason">${REASONS.map((r) => `<button type="button" data-r="${r}">${r}</button>`).join('')}</div></div></div>`, 'center');
     $('.reason', m).addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
-      if (kind !== '외출') { m.close(); return record(kind, b.dataset.r); }
-      // 외출: 복귀 예정 시각 (학원이면 지금 걸린/곧 시작하는 학원 끝 + 20분, 그 외 1시간 후)
-      const reason = b.dataset.r;
-      const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-      const now = n.getHours() * 60 + n.getMinutes();
-      let back = now + 60;
-      if (reason === '학원') {
-        // 오늘 요일에 맞는 내 학원 목록 → 고르면 복귀 = 그 학원 끝 + 20분 (직접 고치지 않음)
-        let list = [];
-        try {
-          const rows = withTerm(await loadStudentSchedules(student.id), student.school, await loadVacations());
-          const day = rows.filter((r) => r.weekday === isoDow(today()) && r.valid_from <= today() && (!r.valid_to || r.valid_to >= today()) && termOk(r, rows.termAt(today())));
-          list = (await todayWithOverrides(day, today())).filter((r) => r.category === '학원' && toMin(r.end_time) > now)
-            .sort((a, b) => (a.start_time < b.start_time ? -1 : 1));
-        } catch { list = []; }
-        if (list.length) {
-          const nm = (r) => r.title || (r.subject ? `${r.subject}학원` : '학원');
-          $('.drawer-body', m).innerHTML = `<p class="desc-s">어느 학원에 가나요?</p>
-            <div class="ac-pick">${list.map((r, k) => { const bk = Math.min(toMin(r.end_time) + 20, 23 * 60 + 50); return `<button type="button" data-k="${k}"><b>${esc(nm(r))}</b><span>${hm(r.start_time)}~${hm(r.end_time)}</span><em>${toTime(bk)} 복귀</em></button>`; }).join('')}</div>`;
-          $('.ac-pick', m).addEventListener('click', (ev) => {
-            const x = ev.target.closest('[data-k]'); if (!x) return;
-            const r = list[Number(x.dataset.k)];
-            m.close(); record('외출', `학원 ${nm(r)}`, toTime(Math.min(toMin(r.end_time) + 20, 23 * 60 + 50)));
-          });
-          return;
-        }
-        back = now + 120;
-      }
-      back = Math.min(Math.ceil(back / 10) * 10, 23 * 60 + 50);
-      $('.drawer-body', m).innerHTML = `<p class="desc-s">${esc(reason)} 복귀 예정 시각을 확인하세요.</p>
-        <div class="back-row"><div class="input"><input type="time" id="bk" value="${toTime(back)}" step="600"></div>
-          <div class="chips">${[30, 60, 120].map((x) => `<button type="button" class="chip-t" data-add="${x}">${x < 60 ? x + '분' : x / 60 + '시간'} 후</button>`).join('')}</div></div>
-        <button type="button" class="btn btn-primary btn-block" id="bk-go">외출</button>`;
-      $$('[data-add]', m).forEach((c) => c.addEventListener('click', () => { $('#bk', m).value = toTime(Math.min(now + Number(c.dataset.add), 23 * 60 + 59)); }));
-      $('#bk-go', m).addEventListener('click', () => { m.close(); record('외출', reason, $('#bk', m).value || null); });
+      m.close(); record(kind, b.dataset.r);
     });
+  }
+  // 외출: 키오스크와 같은 규칙 (사유 여러 개 · 식사 시간 · 운영 종료 넘으면 하원)
+  async function outModal() {
+    const m = sheet(`<div class="modal modal-s" role="dialog" aria-label="외출">
+      <div class="drawer-head"><h3>외출</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-body" id="om"><p class="desc-s">불러오는 중</p></div></div>`, 'center');
+    const [acads, reqs] = await Promise.all([todayAcademies(student), todayOutRequests(student.id)]);
+    const pick = new Set(), body = $('#om', m); if (!body) return;
+    const draw = () => {
+      const plan = outPlan(nowMin(), isoDow(today()) <= 5, acads.filter((_, i) => pick.has('a' + i)), pick.has('m'), reqs.filter((_, i) => pick.has('r' + i)));
+      const late = !!plan && plan.back >= closeMin();
+      const row = (key, name, sub) => `<button type="button" data-k="${key}" class="${pick.has(key) ? 'on' : ''}"><i class="kl-ck" aria-hidden="true"></i><b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
+      body.innerHTML = `<div class="kl-list kl-multi">
+          ${acads.map((r, i) => row('a' + i, acadName(r), `${hm(r.start_time)} ~ ${hm(r.end_time)}`)).join('')}
+          ${row('m', '식사', '')}
+          ${reqs.map((r, i) => row('r' + i, r.reason || '기타', `${r.start_time ? hm(r.start_time) : ''} ~ ${hm(r.end_time)}${r.status === '대기' ? ' 승인 대기' : ''}`)).join('')}
+        </div>
+        ${reqs.length ? '' : '<p class="kl-note">그 밖의 외출은 신청 메뉴에서 먼저 신청해 주세요.</p>'}
+        ${!plan ? '<p class="kl-note">사유를 모두 골라 주세요.</p>'
+    : late ? `<div class="kl-cf"><strong>하원</strong><em>운영 종료 ${toTime(closeMin())} 전에 돌아올 수 없어 하원으로 처리됩니다.</em></div>`
+      : `<div class="kl-cf"><strong>${toTime(plan.back)}</strong><small>까지 돌아와 주세요</small><em>${esc(plan.why.join(', '))}</em></div>`}
+        <button type="button" class="btn btn-primary btn-block" id="om-go"${plan ? '' : ' disabled'}>${late ? '하원하기' : '외출하기'}</button>`;
+      $('.kl-list', body).addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-k]'); if (!b) return;
+        pick.has(b.dataset.k) ? pick.delete(b.dataset.k) : pick.add(b.dataset.k); draw();
+      });
+      $('#om-go', body).addEventListener('click', () => {
+        if (!plan) return; m.close();
+        late ? record('하원', plan.reason) : record('외출', plan.reason, toTime(plan.back));
+      });
+    };
+    draw();
   }
 
   /* ---------- 시간표 (화면 높이에 맞춤) ---------- */
