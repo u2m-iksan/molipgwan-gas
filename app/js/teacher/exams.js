@@ -14,6 +14,7 @@ const bySeat = (a, b) => {
   return a.name.localeCompare(b.name, 'ko');
 };
 const subName = (s) => `${s.subject}${s.subject_detail ? ` ${s.subject_detail}` : ''}`;
+const subHtml = (s) => `${esc(s.subject)}${s.subject_detail ? ` <em class="sj-d">${esc(s.subject_detail)}</em>` : ''}`;   // 세부 과목은 옅게
 
 // 점수 한 칸: "92 · 2등급" / "88 · A" / "84 · 91%"
 function scoreText(s, type) {
@@ -154,7 +155,7 @@ export async function renderExams(body) {
         return `<tr data-id="${esc(s.id)}" tabindex="0"${sc.length ? '' : ' class="dim"'}>
           
           <td><b>${esc(s.name)}</b></td><td>${esc(s.grade)}</td>
-          <td class="ex-cells-td"><div class="ex-cells">${sc.length ? sc.map((x) => `<span class="ex-cell"><i style="background:${SUB_COLOR[x.subject]}"></i>${esc(subName(x))}<b>${esc(scoreText(x, st.type))}</b></span>`).join('') : '<span class="sub">미입력</span>'}</div></td>
+          <td class="ex-cells-td"><div class="ex-cells">${sc.length ? sc.map((x) => `<span class="ex-cell"><i style="background:${SUB_COLOR[x.subject]}"></i>${subHtml(x)}<b>${esc(scoreText(x, st.type))}</b></span>`).join('') : '<span class="sub">미입력</span>'}</div></td>
           <td>${ex?.feedback ? '<span class="pill pill-green">작성</span>' : '<span class="sub">-</span>'}</td>
         </tr>`;
       }).join('')}</tbody></table>`;
@@ -211,7 +212,7 @@ function openDetail(stu, exams, allMap, onChanged) {
       const icon = c ? { up: UP, down: DOWN, same: SAME }[c.k] : '';
       return `<li class="xd-row">
         <div class="xd-line">
-          <b class="xd-sub"><i style="background:${SUB_COLOR[s.subject] || SUB_COLOR.기타}"></i>${esc(subName(s))}</b>
+          <b class="xd-sub"><i style="background:${SUB_COLOR[s.subject] || SUB_COLOR.기타}"></i>${subHtml(s)}</b>
           <span class="xd-score">${s.raw_score != null ? `<strong>${s.raw_score}</strong>점` : ''}${valLabel(s, e.exam_type) ? `<em>${esc(valLabel(s, e.exam_type))}</em>` : ''}</span>
           <span class="xd-chg ${c ? c.k : ''}">${c ? `${esc(c.from)} → ${esc(c.to)}<i>${icon}</i>` : ''}</span>
         </div>

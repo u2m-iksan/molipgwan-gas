@@ -2330,3 +2330,6 @@ button:disabled{cursor:default}
 /* 전체 현황: 외출 중은 따로 묶고 한 톤 낮춤 */
 .ov-card.is-away{background:#f3f4f6!important;box-shadow:none!important}
 .ov-card.is-away .oc-name{color:#4e5968}
+
+/* 세부 과목명은 옅게 */
+.sj-d{font-style:normal;font-weight:500;color:#8b95a1}
