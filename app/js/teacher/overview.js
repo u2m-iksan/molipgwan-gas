@@ -182,8 +182,7 @@ export async function renderOverview(body, { me } = {}) {
     const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
     const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
     const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
-    const away = (s) => s.att?.kind === '외출';
-    const groups = [['등원', list.filter((s) => came(s) && !left(s) && !away(s)).sort(by(inRank)), 'on'], ['외출', list.filter((s) => came(s) && !left(s) && away(s)).sort(by(inRank)), 'out'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
+    const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
         <div class="ov-cards">${a.map(card).join('')}</div></section>`).join('');
