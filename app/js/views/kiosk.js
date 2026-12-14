@@ -7,6 +7,7 @@ import { loadStudentSchedules, loadVacations, withTerm, termOk, todayWithOverrid
 import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
 import { endOpenSessions } from '../data/student.js';
+import { hoursOf } from '../data/att-rules.js';
 
 const KEY = 'molip-kiosk';
 export const kioskOn = () => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } };
@@ -106,7 +107,7 @@ export async function renderKiosk({ me }) {
     return true;
   }
   const nowMin = () => { const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return n.getHours() * 60 + n.getMinutes(); };
-  const CAP = 23 * 60 + 50;
+  const closeMin = () => toMin(hoursOf(isoDow(today()))[1]);   // 오늘 운영 종료 (평일 23:00)
   // 오늘 남은 학원 (학기 / 방학 · 보강 · 휴강 반영)
   async function academies(x) {
     try {
@@ -152,6 +153,7 @@ export async function renderKiosk({ me }) {
       const pick = new Set();   // 'a0' 학원, 'm' 식사, 'r0' 신청
       const draw2 = () => {
         const plan = outPlan(nowMin(), isoDow(today()) <= 5, acads.filter((_, i) => pick.has('a' + i)), pick.has('m'), reqs.filter((_, i) => pick.has('r' + i)), nm);
+        const late = !!plan && plan.back >= closeMin();   // 운영 시간 안에 못 돌아오면 하원
         const row = (key, name, sub) => `<button type="button" data-k="${key}" class="${pick.has(key) ? 'on' : ''}"><i class="kl-ck" aria-hidden="true"></i><b>${esc(name)}</b><span>${esc(sub)}</span></button>`;
         paint(`<div class="kl-list kl-multi">
             ${acads.map((r, i) => row('a' + i, nm(r), `${hm(r.start_time)} ~ ${hm(r.end_time)}`)).join('')}
@@ -159,15 +161,17 @@ export async function renderKiosk({ me }) {
             ${reqs.map((r, i) => row('r' + i, r.reason || '기타', `${r.start_time ? hm(r.start_time) : ''} ~ ${hm(r.end_time)}${r.status === '대기' ? ' 승인 대기' : ''}`)).join('')}
           </div>
           ${reqs.length ? '' : '<p class="kl-note">그 밖의 외출은 앱에서 먼저 신청해 주세요.</p>'}
-          ${plan ? `<div class="kl-cf"><strong>${toTime(Math.min(plan.back, CAP))}</strong><small>까지 돌아와 주세요</small><em>${esc(plan.why.join(', '))}</em></div>` : '<p class="kl-note">사유를 모두 골라 주세요.</p>'}
-          <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button><button type="button" class="btn btn-primary" data-go${plan ? '' : ' disabled'}>외출하기</button></div>`);
+          ${!plan ? '<p class="kl-note">사유를 모두 골라 주세요.</p>'
+    : late ? `<div class="kl-cf"><strong>하원</strong><em>운영 종료 ${toTime(closeMin())} 전에 돌아올 수 없어 하원으로 처리됩니다.</em></div>`
+      : `<div class="kl-cf"><strong>${toTime(plan.back)}</strong><small>까지 돌아와 주세요</small><em>${esc(plan.why.join(', '))}</em></div>`}
+          <div class="kl-btns"><button type="button" class="btn btn-gray" data-back>이전</button><button type="button" class="btn btn-primary" data-go${plan ? '' : ' disabled'}>${late ? '하원하기' : '외출하기'}</button></div>`);
         sh.querySelector('.kl-list').addEventListener('click', (ev) => {
           const b = ev.target.closest('[data-k]'); if (!b) return;
           pick.has(b.dataset.k) ? pick.delete(b.dataset.k) : pick.add(b.dataset.k); draw2();
         });
         sh.querySelector('[data-go]').addEventListener('click', () => {
           if (!plan) return; busy();
-          save(x, '외출', { reason: plan.reason, expect_back: toTime(Math.min(plan.back, CAP)) }).then((ok) => { if (!ok) home(); });
+          (late ? save(x, '하원', { reason: plan.reason }) : save(x, '외출', { reason: plan.reason, expect_back: toTime(plan.back) })).then((ok) => { if (!ok) home(); });
         });
       };
       draw2();
