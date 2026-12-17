@@ -48,7 +48,7 @@ export async function renderCoaching(body) {
   $('#cfgBtn').addEventListener('click', openSettings);
   const paintTerm = () => {
     $$('#co-term button').forEach((b) => b.classList.toggle('on', b.dataset.m === st.term));
-    $('#co-edit-t').innerHTML = `학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요 <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 기간이 되면 적용`}</b> 미배정 칸에 놓으면 해제`;
+    $('#co-edit-t').innerHTML = `학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요, <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 기간이 되면 적용`}</b>, 미배정 칸에 놓으면 해제`;
   };
   $('#co-term').addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === st.term) return;
@@ -127,11 +127,11 @@ export async function renderCoaching(body) {
     const ck = dn ? `${u.key}:${st.mon}:${state}` : '';
     const old = ck && SEEN.has(ck); if (ck) SEEN.add(ck);
     return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}" data-key="${esc(u.key)}"
-      title="${esc(`${s.name} ${s.grade}`)}${c ? esc(` ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
+      title="${esc(`${s.name} ${s.grade}`)}${c ? esc(`, ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
       ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span>${u.type ? `<em class="co-ty">${TY_IC[u.type]}${u.type}</em>` : ''}<small>${esc(s.grade)}${slot?.moved ? ' 이번 주만' : ''}</small></button>`;
   };
 
-  /* ---------- 이전 현재 다음 타임 ---------- */
+  /* ---------- 이전, 현재, 다음 타임 ---------- */
   function nowSlots() {
     const { cfg } = st;
     const days = [...cfg.days].sort();
@@ -179,8 +179,8 @@ export async function renderCoaching(body) {
     const { cfg } = st;
     const days = [...cfg.days].sort();
     const times = slotTimes(cfg);
-    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))} ${days.map((d) => DOW[d]).join(' ')} ${cfg.start}~${cfg.end}`;
-    if (!live()) $('#cfgLabel').textContent = `${days.map((d) => DOW[d]).join(' ')} ${cfg.start}~${cfg.end} 지금은 ${modeLabel(coachMode())} 운영 중`;
+    $('#cfgLabel').textContent = `${md(st.mon)} – ${md(addDays(st.mon, 6))}, ${days.map((d) => DOW[d]).join(' ')} ${cfg.start}~${cfg.end}`;
+    if (!live()) $('#cfgLabel').textContent = `${days.map((d) => DOW[d]).join(' ')} ${cfg.start}~${cfg.end}, 지금은 ${modeLabel(coachMode())} 운영 중`;
     paintWeek();
     if (isNow()) drawNow();
 

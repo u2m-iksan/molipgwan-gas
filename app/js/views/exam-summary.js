@@ -13,7 +13,7 @@ const DIR = {
 const examName = (e) => `${e.school_year} ${e.exam_type}`;
 // 과목 이름: 세부 과목(첫 칸 뒤)은 옅게
 const nm = (n) => { const [a, ...r] = String(n || '').split(' '); return `${esc(a)}${r.length ? ` <em class="sj-d">${esc(r.join(' '))}</em>` : ''}`; };
-const subLine = (x) => `<li><b>${nm(x.name)}</b><span>${esc(x.text)}${x.raw != null && !/점$/.test(x.text) ? ` ${x.raw}점` : ''}</span></li>`;
+const subLine = (x) => `<li><b>${nm(x.name)}</b><span>${esc(x.text)}${x.raw != null && !/점$/.test(x.text) ? `, ${x.raw}점` : ''}</span></li>`;
 
 export function summaryCard(sum, { compact = false } = {}) {
   if (!sum) return compact ? '' : '';
@@ -28,7 +28,7 @@ export function summaryCard(sum, { compact = false } = {}) {
           return `<li><b>${nm(c.name)}</b><span>${esc(c.from)} → ${esc(c.to)}</span><i class="${k}">${DIR[k].icon}</i></li>`;
         }).join('')}</ul>`;
   return `<section class="${compact ? 'xs xs-compact' : 'card xs'}">
-    ${compact ? '' : `<div class="xs-h"><h3>최근 시험</h3><span>${esc(examName(latest))}${prev ? ` ${esc(examName(prev))} 대비` : ''}</span></div>`}
+    ${compact ? '' : `<div class="xs-h"><h3>최근 시험</h3><span>${esc(examName(latest))}${prev ? `, ${esc(examName(prev))} 대비` : ''}</span></div>`}
     <div class="xs-grid">
       <div class="xs-tile"><h4>성적 변화</h4>${changeBody}</div>
       <div class="xs-tile good"><h4>잘 본 과목</h4>${best.length ? `<ul class="xs-subs">${best.map(subLine).join('')}</ul>` : '<p class="xs-none">-</p>'}</div>

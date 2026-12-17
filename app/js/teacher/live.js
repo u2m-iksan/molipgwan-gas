@@ -8,7 +8,7 @@ import { sb } from '../sb.js';
 import { DOW, today, mondayOf, isoDow, toMin, toTime, hm } from '../date.js';
 import { settleStale } from '../data/student.js';
 import { satAlert, nowBlock, outInfo, isClosedNow } from '../data/att-rules.js';
-import { loadVacations, isVacation, termOk, todayWithOverrides, coachView } from '../data/schedules.js';
+import { loadVacations, isVacation, termFn, termOk, todayWithOverrides, coachView } from '../data/schedules.js';
 import { moliRank, loadHonorees, hmin } from '../data/rewards.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -35,7 +35,7 @@ async function loadLive() {
   ]);
   return { t, students: students.filter((x) => x.status === '재원' || (x.return_on && x.return_on >= t)), sessions: await settleStale(sessions), att, vac,
     sched: sched.filter((r) => r.valid_from <= t && (!r.valid_to || r.valid_to >= t))
-      .filter((r) => termOk(r, isVacation(students.find((s) => s.id === r.student_id)?.school, t, vac) ? '방학' : '학기')) };
+      .filter((r) => termOk(r, termFn(students.find((s) => s.id === r.student_id)?.school, vac)(t))) };
 }
 
 export async function openLive() {
@@ -88,9 +88,9 @@ export async function openLive() {
     if (s.status !== '휴원' && isClosedNow(isoDow(data.t), nowMin)) return { k: 'off', label: '하원', sub: '', todaySec };
     if (s.status === '휴원') return { k: 'ret', label: `복귀 예정 ${Number(s.return_on.slice(5, 7))}/${Number(s.return_on.slice(8))}`, sub: '', todaySec: 0 };
     if (att?.kind === '등원' || att?.kind === '복귀') { k = 'on'; label = active && !active.paused_at ? `${active.subject} 몰입 중` : '몰입 중'; sub = active ? clockSec(elapsed(active, at)) : ''; }
-    else if (att?.kind === '외출') { const o = outInfo(s, att, data.sched, nowMin); k = al?.kind === 'late' ? 'none' : 'out'; label = `외출 ${o.name}`; sub = al?.kind === 'late' ? al.text : o.back ? `${o.back} 복귀 예정` : ''; }
+    else if (att?.kind === '외출') { const o = outInfo(s, att, data.sched, nowMin); k = al?.kind === 'late' ? 'none' : 'out'; label = `외출, ${o.name}`; sub = al?.kind === 'late' ? al.text : o.back ? `${o.back} 복귀 예정` : ''; }
     else if (att?.kind === '하원') { k = 'off'; label = '하원'; }
-    else if (nb) { k = nb.r.category === '학교' ? 'school' : 'acad'; label = nb.moving ? `${nb.name} 끝 이동 중` : `${nb.name} ~${toTime(nb.end)}`; sub = `${toTime(nb.end + (nb.r.category === '학교' ? 60 : 20))} 등원 예정`; }
+    else if (nb) { k = nb.r.category === '학교' ? 'school' : 'acad'; label = nb.moving ? `${nb.name} 끝, 이동 중` : `${nb.name} ~${toTime(nb.end)}`; sub = `${toTime(nb.end + (nb.r.category === '학교' ? 60 : 20))} 등원 예정`; }
     else { k = al?.kind === 'late' ? 'none' : 'idle'; label = al?.kind === 'late' ? al.text : al?.text || '미등원'; }
     return { k, label, sub, todaySec };
   }
@@ -125,7 +125,7 @@ export async function openLive() {
     $$('#lv-dots i', el).forEach((d, i) => d.classList.toggle('on', i === view));
     const li = (i, name, grade, val) => `<li class="${i < 3 ? 'top' : ''}"><span class="lv-no">${i + 1}</span><b>${esc(name)}</b><small>${esc(grade || '')}</small><span class="lv-sec">${val}</span></li>`;
     if (view === 1) {
-      $('#lv-rh', el).textContent = `${kst().getMonth() + 1}월 학습왕 몰입 시간`;
+      $('#lv-rh', el).textContent = `${kst().getMonth() + 1}월 학습왕, 몰입 시간`;
       $('#lv-rank', el).innerHTML = (data.king || []).slice(0, 10).map((r, i) => li(i, r.name, r.grade, hmin(r.minutes))).join('') || '<li class="bd-muted">기록이 없습니다.</li>';
     } else if (view === 2) {
       $('#lv-rh', el).textContent = '월별 우수자';

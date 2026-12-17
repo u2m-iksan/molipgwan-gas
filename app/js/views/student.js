@@ -22,6 +22,8 @@ import { openRequests } from './request.js';
 import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
 import { openOutSheet } from './out-sheet.js';
+import { openGapForm, gapSnoozed } from './gap-form.js';
+import { gapArrivals } from '../data/schedules.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
   loadOpenPlan, saveProgress, loadAttendance, attState, isSaturday, checkIn, addAttendance, autoCheckout,
@@ -116,7 +118,7 @@ ${SUM}
     if (!s) { el.innerHTML = isSaturday() ? '<button type="button" class="att-btn need" id="att-in">등원 체크</button>' : ''; }
     else if (s === '하원') el.innerHTML = `<span class="att-state">${last.auto ? '자동 하원' : '하원'} ${tm}</span>
       <button type="button" class="att-btn" id="att-in">다시 등원</button>`;
-    else if (s === '외출') el.innerHTML = `<span class="att-state out" title="${esc(`외출 ${last.reason || ''}${last.expect_back ? ` ${hm(last.expect_back)} 복귀 예정` : ''}`)}">외출<span class="att-x"> 중 ${esc(last.reason || '')}</span>${last.expect_back ? ` ${hm(last.expect_back)}<span class="att-x"> 복귀</span>` : ''}</span>
+    else if (s === '외출') el.innerHTML = `<span class="att-state out" title="${esc(`외출, ${last.reason || ''}${last.expect_back ? `, ${hm(last.expect_back)} 복귀 예정` : ''}`)}">외출<span class="att-x"> 중, ${esc(last.reason || '')}</span>${last.expect_back ? `, ${hm(last.expect_back)}<span class="att-x"> 복귀</span>` : ''}</span>
       <button type="button" class="att-btn" data-k="복귀">복귀</button><button type="button" class="att-btn" data-k="하원">하원</button>`;
     else el.innerHTML = `<span class="att-state in">등원 ${tm}</span>
       <button type="button" class="att-btn" data-k="외출">외출</button><button type="button" class="att-btn" data-k="하원">하원</button>`;
@@ -178,6 +180,11 @@ ${SUM}
     try {
       const rows = withTerm(await loadStudentSchedules(student.id), student.school, await loadVacations());
       st.sched = rows; paintSum(); drawPlan();
+      // 방학 사이(겨울 · 봄방학이 나뉜 학교)가 2주 안으로 다가왔는데 시간표를 안 냈으면 제출 창
+      if (!PREVIEW.on && rows.gap && rows.gap.start <= addDays(today(), 14) && !gapArrivals(rows).length && !gapSnoozed(student.id) && !st.gapAsked) {
+        st.gapAsked = true;
+        openGapForm(student, { gap: rows.gap, rows, ask: true, onSaved: () => loadTT() });
+      }
       let lastKey = '';
       const draw = () => {
         if (root._view !== token || !$('#tt')) return;
@@ -185,7 +192,7 @@ ${SUM}
         if (key === lastKey && el.querySelector('.wk-grid')) return;   // 크기 그대로면 다시 그리지 않음
         lastKey = key;
         // 학교 있는 주중은 학교 시간을 줄이고 오후·저녁을 크게 (주말·학교 없는 주는 고르게)
-        const paint = (h) => { el.innerHTML = `<div class="sa-h"><h3>이번 주 시간표</h3><span>${md(mondayOf(today()))} 주${rows.termAt?.(today()) === '방학' ? ' 방학' : ''}</span><div class="tt-acts"><button type="button" class="btn-mk" data-makeup="${today()}">+ 이번 주 일정</button><button type="button" class="btn-pen" id="tt-edit" aria-label="학원 일정 수정" title="학원 일정 수정">${PEN_I}</button></div></div>${weekGrid(rows, mondayOf(today()), today(), 40, { fitH: h, squeezeSchool: true, nowLine: true })}`; };
+        const paint = (h) => { el.innerHTML = `<div class="sa-h"><h3>이번 주 시간표</h3><span>${md(mondayOf(today()))} 주${rows.termAt?.(today()) === '방학' ? ', 방학' : ''}</span><div class="tt-acts"><button type="button" class="btn-mk" data-makeup="${today()}">+ 이번 주 일정</button><button type="button" class="btn-pen" id="tt-edit" aria-label="학원 일정 수정" title="학원 일정 수정">${PEN_I}</button></div></div>${weekGrid(rows, mondayOf(today()), today(), 40, { fitH: h, squeezeSchool: true, nowLine: true })}`; };
         const min = innerWidth <= 820 ? 200 : 330;
         let h = Math.max(min, el.clientHeight - 100);
         paint(h);
@@ -228,7 +235,7 @@ ${SUM}
   // 계획 기간 공부 시간 (항목별 · 기타)
   async function loadTime() { try { st.time = await loadPlanTime(student.id, exFrom()); } catch { st.time = { byItem: new Map(), etc: [] }; } }
   const dur = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : m ? `${m}분` : '0분'; };
-  /* ---------- 폰: 이번주 한눈 요약 (계획 공부 이번 주 순공 다음 코칭) ---------- */
+  /* ---------- 폰: 이번주 한눈 요약 (계획 공부, 이번 주 순공, 다음 코칭) ---------- */
   function paintSum() {
     const set = (k, v) => $$('.sum-' + k).forEach((e) => { e.textContent = v; });
     set('pct', st.items.length ? dur([...(st.time?.byItem || new Map()).values()].reduce((a, v) => a + v, 0)) : '-');
@@ -337,7 +344,7 @@ ${SUM}
           <div class="sa-row">
             <button type="button" class="sa-item-h" data-sw="${esc(i.id)}">
               <span class="sa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
-              <span class="sa-title">${esc(i.title)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${run || sec ? `<small class="sa-tm">${run ? '<i class="sa-run"></i>공부 중 ' : ''}${sec ? dur(sec) : ''}</small>` : ''}</span>
+              <span class="sa-title">${esc(i.title)}${i.detail ? `<small>${esc(i.detail)}</small>` : ''}${run || sec ? `<small class="sa-tm">${run ? '<i class="sa-run"></i>공부 중, ' : ''}${sec ? dur(sec) : ''}</small>` : ''}</span>
             </button>
             <button type="button" class="sa-pctb${pc >= 100 ? ' full' : ''}" data-pct="${esc(i.id)}" aria-label="얼마나 했는지 입력"><b>${pc}%</b></button>
           </div>
@@ -394,7 +401,7 @@ ${SUM}
   function pickPct(item) {
     const cur = lastPct(item.id);
     const m = sheet(`<div class="modal modal-s pp" role="dialog" aria-label="얼마나 했나요">
-      <div class="drawer-head"><h3>${esc(item.subject)} ${esc(item.title)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-head"><h3>${esc(item.subject)}, ${esc(item.title)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body"><p class="pp-q">지금까지 얼마나 했나요?</p>
         <div class="pp-grid">${[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}">${v}%</button>`).join('')}</div></div></div>`, 'center');
     m.querySelector('.pp-grid').addEventListener('click', async (e) => {

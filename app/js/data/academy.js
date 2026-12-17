@@ -5,6 +5,7 @@
 import { addDays, isoDow, today, DOW } from '../date.js';
 
 // 과학·사회 세부 과목(선택): 지정하면 세부 과목까지 맞아야 연결 (예: 과학 화학 학원 ↔ 과학 화학Ⅰ 계획만)
+import { termOk } from './schedules.js';
 export const ACADEMY_DETAILS = {
   과학: ['통합과학', '물리학', '화학', '생명과학', '지구과학'],
   사회: ['통합사회', '한국지리', '세계지리', '생활과윤리', '윤리와사상', '사회문화', '정치와법', '경제', '세계사', '동아시아사'],
@@ -26,7 +27,7 @@ export function matches(item, r) {
 export const liveAcademy = (rows, from = today(), days = 14) => (r) => {
   for (let k = 0; k < days; k++) {
     const d = addDays(from, k);
-    if (r.weekday === isoDow(d) && !r.makeup && r.valid_from <= d && (!r.valid_to || r.valid_to >= d) && (!r.term || !rows?.termAt || r.term === rows.termAt(d))) return true;
+    if (r.weekday === isoDow(d) && !r.makeup && r.valid_from <= d && (!r.valid_to || r.valid_to >= d) && (!rows?.termAt || termOk(r, rows.termAt(d)))) return true;
   }
   return false;
 };
@@ -38,7 +39,7 @@ export function academyDates(item, start, end, rows) {
   const ac = rows.filter((r) => matches(item, r));
   const out = [];
   for (let d = start; d < last; d = addDays(d, 1)) {
-    if (ac.some((r) => r.weekday === isoDow(d) && !r.makeup && r.valid_from <= d && (!r.valid_to || r.valid_to >= d) && (!r.term || !rows.termAt || r.term === rows.termAt(d)))) out.push(d);
+    if (ac.some((r) => r.weekday === isoDow(d) && !r.makeup && r.valid_from <= d && (!r.valid_to || r.valid_to >= d) && (!rows.termAt || termOk(r, rows.termAt(d))))) out.push(d);
   }
   return out;
 }

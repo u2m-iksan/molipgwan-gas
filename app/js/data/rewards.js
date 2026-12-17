@@ -6,7 +6,7 @@ import { sb } from '../sb.js';
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
 import { today, isoDow, toMin, nowHM } from '../date.js';
 import { expectedArrival } from './att-rules.js';
-import { todayWithOverrides, loadVacations, isVacation, termOk, coachView } from './schedules.js';
+import { todayWithOverrides, loadVacations, termFn, termOk, coachView } from './schedules.js';
 
 export const SPIN_COST = 5;
 const nowIso = () => new Date().toISOString();
@@ -45,7 +45,7 @@ async function todaySched(student, t = today()) {
   const rows = coachView(check(await sb.from('schedules').select('*').eq('student_id', student.id).eq('weekday', isoDow(t))));
   const vac = await loadVacations().catch(() => []);
   const ov = await todayWithOverrides(rows, t);
-  return ov.filter((x) => x.student_id === student.id && x.valid_from <= t && (!x.valid_to || x.valid_to >= t) && termOk(x, isVacation(student.school, t, vac) ? '방학' : '학기'));
+  return ov.filter((x) => x.student_id === student.id && x.valid_from <= t && (!x.valid_to || x.valid_to >= t) && termOk(x, termFn(student.school, vac)(t)));
 }
 // 등원 코인: 오늘 첫 등원이 등원 기준 시각(일정 끝 + 이동 시간 반영) 안이면 → true(받음)
 export async function checkinBean(student, by = null) {
@@ -70,7 +70,7 @@ export async function syncConsultBean(sid, coachingId, { rates, absent, on, by }
   return ok;
 }
 
-/* ---------- 룰렛 상품 ---------- */
+/* ---------- 룰렛, 상품 ---------- */
 export async function loadPrizes() { return check(await sb.from('prizes').select('*').order('sort_order')); }
 export async function savePrizes(list) {
   const cur = await loadPrizes();
@@ -92,7 +92,7 @@ export async function loadLucky(sids) {
 }
 export async function setGiven(id, given) { check(await sb.from('lucky_log').update({ given_at: given ? nowIso() : null }).eq('id', id)); }
 
-/* ---------- 학습왕 월별 우수자 ---------- */
+/* ---------- 학습왕, 월별 우수자 ---------- */
 export const monthOf = (d = today()) => d.slice(0, 7);
 export const prevMonth = (m = monthOf()) => { const [y, mo] = m.split('-').map(Number); return mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, '0')}`; };
 export async function moliRank(month = monthOf()) {

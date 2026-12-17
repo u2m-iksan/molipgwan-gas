@@ -40,7 +40,7 @@ export async function renderRewards(body, { me } = {}) {
     const rows = st.students.map((s) => ({ s, w: walletOf(s.id, st.w) }));
     box.innerHTML = `<div class="set-h"><h3>학생 코인</h3></div>
       <div class="rw-list">${rows.map(({ s, w }) => `<button type="button" class="rw-row" data-sid="${esc(s.id)}">
-        <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ' 휴원' : ''}</small></span>
+        <span class="rw-nm"><b>${esc(s.name)}</b><small>${esc(s.grade || '')}${s.status === '휴원' ? ', 휴원' : ''}</small></span>
         <span class="rw-v"><b>${w.coin}</b><small>코인</small></span><svg class="rw-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`).join('') || '<div class="empty">학생이 없습니다</div>'}</div>`;
   }
   $('#rw-st').addEventListener('click', (e) => {
@@ -61,7 +61,7 @@ export async function renderRewards(body, { me } = {}) {
           <button type="button" class="rw-a spin" data-spin${w.coin < SPIN_COST ? ' disabled' : ''}><b>룰렛</b><small>코인 ${SPIN_COST}개</small></button>
         </div>
         <h4 class="rw-h4">코인 기록</h4>
-        <ul class="rw-log">${coins.slice(0, 12).map((c) => `<li data-c="${esc(c.id)}"><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ' ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em>
+        <ul class="rw-log">${coins.slice(0, 12).map((c) => `<li data-c="${esc(c.id)}"><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ', ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em>
           ${c.reason !== '이전' && c.reason !== '룰렛' ? `<button type="button" class="icon-btn sm" data-rm aria-label="기록 지우기" title="잘못된 기록 지우기">${X}</button>` : ''}</li>`).join('') || '<li class="rw-none">기록이 없습니다</li>'}${coins.length > 12 ? `<li class="rw-none">그 전 ${coins.length - 12}건</li>` : ''}</ul>
       </div></div>`);
     const reopen = async () => { st.w = await loadWallet(); drawStudents(); m.close(); setTimeout(() => openHist(s), 260); };
@@ -107,10 +107,10 @@ export async function renderRewards(body, { me } = {}) {
     if (!items.length) return toast('남은 상품이 없습니다. 오른쪽 룰렛 상품에서 잔여를 채워 주세요.', 'bad');
     const w = walletOf(s.id, st.w);
     const m = sheet(`<div class="modal modal-s rw-sp" role="dialog" aria-label="룰렛">
-      <div class="drawer-head"><h3>룰렛 ${esc(s.name)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-head"><h3>룰렛, ${esc(s.name)}</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body">
         <div class="rw-wheel" id="sp-w"><span class="rw-em" id="sp-e">🎁</span><b id="sp-n">뽑아 보세요</b></div>
-        <p class="rw-sp-sub">코인 ${w.coin}개 한 번에 ${SPIN_COST}개</p>
+        <p class="rw-sp-sub">코인 ${w.coin}개, 한 번에 ${SPIN_COST}개</p>
         <button type="button" class="btn btn-primary rw-go" id="sp-go">돌리기</button>
       </div></div>`, 'center');
     $('#sp-go', m).addEventListener('click', async () => {
@@ -149,7 +149,7 @@ export async function renderRewards(body, { me } = {}) {
     box.innerHTML = `<div class="set-h"><h3>${Number(mo.slice(5))}월 학습왕</h3>
         <span class="rw-seg rw-mo"><button type="button" data-mo="${prevMonth()}" class="${!cur ? 'on' : ''}">지난 달</button><button type="button" data-mo="${monthOf()}" class="${cur ? 'on' : ''}">이번 달</button></span></div>
       <ol class="rk">${rank.slice(0, 10).map((r, i) => rkRow(i, esc(r.name), esc(r.grade || ''), hmin(r.minutes))).join('') || '<li class="rw-none">기록이 없습니다</li>'}</ol>
-      <div class="rw-kf">${paid ? `<span class="rw-done">정산 완료 ${(paid.top || []).map(esc).join(', ')}</span>`
+      <div class="rw-kf">${paid ? `<span class="rw-done">정산 완료, ${(paid.top || []).map(esc).join(', ')}</span>`
         : `<button type="button" class="btn btn-primary btn-sm" id="k-pay"${rank.length ? '' : ' disabled'}>정산하기</button><small>1위 3개, 2위 2개, 3위 1개를 줍니다.</small>`}</div>`;
   }
   $('#rw-king').addEventListener('click', async (e) => {

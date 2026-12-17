@@ -39,6 +39,9 @@ const blocksOf = (student, todaySched) => todaySched.filter((r) => r.student_id 
 export const blockName = (r) => (r.category === '학교' ? '학교' : r.title || r.category);
 
 export function expectedArrival(student, todaySched, isoDay = 6) {
+  // 방학 사이 기간처럼 등원 시각을 따로 적어 둔 날은 그 시각 그대로
+  const fixed = todaySched.find((r) => r.student_id === student.id && r.category === '등원');
+  if (fixed) return toMin(fixed.start_time);
   let t = toMin(baseArrive(student, isoDay));
   for (const b of blocksOf(student, todaySched)) if (b.s <= t && b.e + b.g > t) t = Math.max(t, b.e + b.g);
   return t;
@@ -61,7 +64,7 @@ export function satAlert(student, rows, todaySched, nowMin, isoDay = 6) {
   const last = rows[rows.length - 1];
   if (!rows.length) {
     const nb = nowBlock(student, todaySched, nowMin);
-    if (nb) return { kind: 'sched', text: nb.moving ? `${nb.name} 끝 이동 중` : `${nb.name} ~${toTime(nb.end)}`, exp };
+    if (nb) return { kind: 'sched', text: nb.moving ? `${nb.name} 끝, 이동 중` : `${nb.name} ~${toTime(nb.end)}`, exp };
     if (nowMin >= exp) return { kind: 'late', text: `미등원 ${mm(nowMin - exp)}`, exp };
     return { kind: 'expect', text: `${toTime(exp)} 등원 예정`, exp };
   }

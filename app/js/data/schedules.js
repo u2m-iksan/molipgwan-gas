@@ -62,7 +62,7 @@ export async function loadStudentSchedules(studentId) {
   return applyOverrides(coachView(rows), ovs);
 }
 
-/* ---------- 휴강 보강 (SQL 29 schedule_overrides) ---------- */
+/* ---------- 휴강, 보강 (SQL 29, schedule_overrides) ---------- */
 // 휴강 = action '취소' (schedule_id · 날짜) / 보강 = action '추가' (그날 하루 학원)
 export async function loadOverrides(studentIds, from) {
   if (!studentIds.length) return [];
@@ -186,7 +186,7 @@ export async function loadCoachingRows(term = coachMode()) {
 // 학생들의 학교·학원 일정 (코칭 시간과 겹침 확인용)
 export async function loadAllFixedSchedules() {
   return check(await activeFilter(sb.from('schedules').select('student_id,weekday,start_time,end_time,title,category,valid_from,term'))
-    .neq('category', '코칭').lte('valid_from', today()));
+    .neq('category', '코칭').neq('category', '등원').lte('valid_from', today()));
 }
 
 // 코칭 타임 배정·변경·해제 (적용일부터). slot = {weekday, start} 또는 null(해제)
@@ -249,7 +249,54 @@ export const isVacation = (school, date, evs) => !!school && (evs || []).some((e
 export const isSchoolDay = (school, date, evs) => !!school && isoDow(date) <= 5
   && (evs || []).some((e) => e.title === SCHOOL_DAY && e.school === school && e.start_date <= date && e.end_date >= date);
 // 그날의 시기 판정 함수: date → '방학' | '학기'
-export const termFn = (school, evs) => (date) => (isVacation(school, date, evs) ? '방학' : '학기');
-export const termOk = (r, term) => !r.term || r.term === term;
+// 방학 사이: 겨울방학과 봄방학이 나뉜 학교의 그 사이 등교 기간. 학기 · 방학과 별개의 세 번째 시기(term '사이')
+//  기간 = '방학 중 등교일'로 적힌 구간 + 방학과 방학 사이가 31일 이하로 떨어진 구간
+export const GAP = '사이', GAP_LABEL = '방학 사이', ARRIVE = '등원';   // ARRIVE: 그 기간 몰입관 등원 시각을 적어 두는 일정 종류
+const dayGap = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+export function gapRanges(school, evs) {
+  if (!school) return [];
+  const mine = (evs || []).filter((e) => e.school === school);
+  const out = mine.filter((e) => e.title === SCHOOL_DAY).map((e) => ({ start: e.start_date, end: e.end_date }));
+  const vac = mine.filter((e) => e.kind === '방학').sort((a, b) => (a.start_date < b.start_date ? -1 : 1));
+  for (let i = 1; i < vac.length; i++) {
+    const a = addDays(vac[i - 1].end_date, 1), b = addDays(vac[i].start_date, -1);
+    if (a <= b && dayGap(a, b) < 31 && !out.some((g) => g.start <= b && a <= g.end)) out.push({ start: a, end: b });
+  }
+  return out.sort((a, b) => (a.start < b.start ? -1 : 1));
+}
+export const inGap = (school, date, evs) => gapRanges(school, evs).some((g) => g.start <= date && date <= g.end);
+export const nextGap = (school, evs, t = today()) => gapRanges(school, evs).find((g) => g.end >= t) || null;
+export const termLabel = (t) => (t === GAP ? GAP_LABEL : t === '학기' ? '학기 중' : t === '방학' ? '방학 중' : '');
+export const termFn = (school, evs) => (date) => (inGap(school, date, evs) ? GAP : isVacation(school, date, evs) ? '방학' : '학기');
+//  방학 사이에는 학교 일정(학기용으로 적은 것 포함)이 다시 보임
+export const termOk = (r, term) => !r.term || r.term === term || (term === GAP && r.category === '학교' && r.term === '학기');
 // 일정 목록에 시기 판정 붙이기 (시간표 · 학원 숙제 날짜 계산에서 사용)
-export function withTerm(rows, school, evs) { rows.termAt = termFn(school, evs); rows.schoolAt = (d) => isSchoolDay(school, d, evs); return rows; }
+export function withTerm(rows, school, evs) { rows.termAt = termFn(school, evs); rows.schoolAt = (d) => isoDow(d) <= 5 && inGap(school, d, evs); rows.gap = nextGap(school, evs); return rows; }
+
+/* ---------- 방학 사이 시간표 (등원 시각 + 그 기간 학원) ---------- */
+// 그 학생이 제출했는지 = '등원' 일정(term 사이)이 있는지
+export const gapArrivals = (rows) => (rows || []).filter((r) => r.category === ARRIVE && r.term === GAP && (!r.valid_to || r.valid_to >= today()));
+// 제출: 평일 · 토요일 등원 시각 저장 + 학원 일정을 학기 / 방학 것에서 복사(copy: '학기' | '방학' | null)
+export async function saveGapPlan(studentId, { weekday, saturday, copy }) {
+  const all = check(await sb.from('schedules').select('*').eq('student_id', studentId));
+  const t = today(), live = (r) => !r.valid_to || r.valid_to >= t;
+  const old = all.filter((r) => r.term === GAP && live(r) && (r.category === ARRIVE || copy)).map((r) => r.id);
+  if (old.length) check(await sb.from('schedules').delete().in('id', old));
+  const base = { student_id: studentId, term: GAP, valid_from: t, valid_to: null };
+  const rows = [1, 2, 3, 4, 5].map((d) => ({ ...base, category: ARRIVE, title: '몰입관 등원', weekday: d, start_time: weekday, end_time: weekday }));
+  if (saturday) rows.push({ ...base, category: ARRIVE, title: '몰입관 등원', weekday: 6, start_time: saturday, end_time: saturday });
+  if (copy) for (const r of all.filter((r) => live(r) && r.term === copy && (r.category === '학원' || r.category === '기타'))) {
+    rows.push({ ...base, category: r.category, title: r.title, weekday: r.weekday, start_time: r.start_time, end_time: r.end_time,
+      ...(r.subject ? { subject: r.subject } : {}), ...(r.subject_detail ? { subject_detail: r.subject_detail } : {}) });
+  }
+  check(await sb.from('schedules').insert(rows));
+}
+// 선생님 알림용: 방학 사이가 2주 안으로 다가왔는데(또는 진행 중) 아직 제출하지 않은 재원생
+export async function loadGapMissing(within = 14) {
+  const [students, evs, arr] = await Promise.all([
+    sb.from('students').select('id,name,grade,school,status').eq('status', '재원').then(check),
+    loadVacations(), sb.from('schedules').select('student_id,category,term,valid_to').eq('category', ARRIVE).then(check)]);
+  const has = new Set(gapArrivals(arr).map((r) => r.student_id)), lim = addDays(today(), within);
+  return students.map((s) => ({ s, gap: nextGap(s.school, evs) })).filter((x) => x.gap && x.gap.start <= lim && !has.has(x.s.id))
+    .map((x) => ({ id: x.s.id, name: x.s.name, grade: x.s.grade, gap: x.gap }));
+}

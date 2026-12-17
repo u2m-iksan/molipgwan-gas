@@ -141,7 +141,7 @@ export async function renderPlans(body) {
       const g = groups.get(k), redN = g.filter((r) => r.red).length;
       return `<div class="pl-day">
         <h3 class="pl-day-h">${k === 99 ? '코칭 미배정' : `${DOW[k]}요일 코칭`}${k === td ? '<span class="today">오늘</span>' : ''}
-          <span class="pl-day-n">${g.length}명${redN ? ` <b>확인 필요 ${redN}</b>` : ''}</span></h3>
+          <span class="pl-day-n">${g.length}명${redN ? `, <b>확인 필요 ${redN}</b>` : ''}</span></h3>
         <div class="pl-day-list">${g.map(card).join('')}</div></div>`;
     }).join('') : '<div class="card empty">조건에 맞는 학생이 없습니다.</div>';
   }
