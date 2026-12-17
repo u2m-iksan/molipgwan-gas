@@ -311,7 +311,7 @@ export async function renderSettings(body, { me } = {}) {
       hView = modeOn(hrs);
     }
     const DN = ['', '월', '화', '수', '목', '금', '토', '일'];
-    const sch = [...(hrs.schools || [])].sort((a, b) => (a.start < b.start ? -1 : 1)).filter((p) => p.end >= addDays(today(), -60));
+    const sch = [...(hrs.schools || [])].sort((a, b) => (a.start < b.start ? -1 : 1));
     const off = [...(hrs.off || [])].sort((a, b) => (a.date < b.date ? -1 : 1)).filter((o) => o.date >= addDays(today(), -7));
     el.innerHTML = `<div class="set-h"><h3>운영 시간, 휴원일</h3><span>등원 기준, 자동 하원</span></div>
       <div class="hr-mode"><span>지금 운영</span><b>${modeLabel(modeOn(hrs))}</b>${(() => { const t0 = today(), cur = sch.find((p) => p.start <= t0 && t0 <= p.end), nx = sch.find((p) => p.start > t0);
@@ -319,6 +319,7 @@ export async function renderSettings(body, { me } = {}) {
       <h4 class="hr-h4">윈터/썸머스쿨 기간</h4>
       <ul class="hr-off">${sch.map((p) => `<li><b>${short(p.start)} ~ ${short(p.end)}</b><span>${esc(p.name || '')}${p.end < today() ? ' 끝남' : ''}</span><button type="button" class="icon-btn sm" data-sch="${esc(p.start)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add hr-add4"><input id="hr-sn" placeholder="이름 (예: 2027 윈터스쿨)" maxlength="20"><input type="date" id="hr-ss" aria-label="시작일"><input type="date" id="hr-se" aria-label="끝나는 날"><button type="button" class="btn btn-gray btn-sm" id="hr-sadd">추가</button></div>
+      <p class="err" id="hr-serr" role="alert"></p>
       <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${modeLabel(m)} 운영 시간</button>`).join('')}</div>
       <div class="hr-grid">${[1, 2, 3, 4, 5, 6].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
         <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
@@ -327,21 +328,32 @@ export async function renderSettings(body, { me } = {}) {
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>
       <div class="hr-f"><p class="err" id="hr-err"></p><button type="button" class="btn btn-primary btn-sm" id="hr-save">저장</button></div>`;
+    // 기간 · 휴원일은 누르는 즉시 저장 (다른 데이터가 들어와 화면이 다시 그려져도 사라지지 않게)
+    const persist = async (msg) => {
+      try {
+        hrs.mode = modeOn(hrs);
+        const { error } = await sb.from('app_settings').upsert({ key: 'hours', value: hrs, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        if (error) throw error;
+        setHours(hrs); toast(msg);
+      } catch (x) { toast('저장 실패: ' + x.message); }
+    };
     $('#hr-sadd', el).addEventListener('click', () => {
       const a = $('#hr-ss', el).value, b = $('#hr-se', el).value;
-      if (!a || !b) return toast('시작일과 끝나는 날을 고르세요');
-      if (b < a) return toast('끝나는 날이 시작일보다 빠릅니다');
-      if ((hrs.schools || []).some((p) => p.start <= b && a <= p.end)) return toast('다른 기간과 겹칩니다');
-      hrs.schools = [...(hrs.schools || []), { name: $('#hr-sn', el).value.trim(), start: a, end: b }]; drawHours();
+      const bad = (t) => { $('#hr-serr', el).textContent = t; };   // 바로 아래에 이유를 보여 줌
+      if (!a || !b) return bad('시작일과 끝나는 날을 모두 고르세요.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return bad('날짜를 다시 확인해 주세요. 연도는 네 자리입니다.');
+      if (b < a) return bad('끝나는 날이 시작일보다 빠릅니다.');
+      if ((hrs.schools || []).some((p) => p.start <= b && a <= p.end)) return bad('다른 기간과 겹칩니다.');
+      hrs.schools = [...(hrs.schools || []), { name: $('#hr-sn', el).value.trim(), start: a, end: b }]; drawHours(); persist('기간을 추가했습니다');
     });
-    $$('[data-sch]', el).forEach((b) => b.addEventListener('click', () => { hrs.schools = (hrs.schools || []).filter((p) => p.start !== b.dataset.sch); drawHours(); }));
+    $$('[data-sch]', el).forEach((b) => b.addEventListener('click', () => { hrs.schools = (hrs.schools || []).filter((p) => p.start !== b.dataset.sch); drawHours(); persist('기간을 지웠습니다'); }));
     $('#hr-view', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { hView = b.dataset.v; drawHours(); } });
     $$('.hr-grid input', el).forEach((i) => i.addEventListener('change', () => { hrs[hView] = hrs[hView] || {}; const d = i.dataset.d; hrs[hView][d] = hrs[hView][d] || ['', '']; hrs[hView][d][Number(i.dataset.i)] = i.value; }));
     $('#hr-add', el).addEventListener('click', () => {
       const d = $('#hr-d', el).value; if (!d) return toast('날짜를 고르세요');
-      hrs.off = [...(hrs.off || []).filter((o) => o.date !== d), { date: d, memo: $('#hr-m', el).value.trim() }]; drawHours();
+      hrs.off = [...(hrs.off || []).filter((o) => o.date !== d), { date: d, memo: $('#hr-m', el).value.trim() }]; drawHours(); persist('휴원일을 추가했습니다');
     });
-    $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); }));
+    $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); persist('휴원일을 지웠습니다'); }));
     $('#hr-save', el).addEventListener('click', async (e) => {
       const err = $('#hr-err', el); err.textContent = '';
       for (const m of ['학기', '방학']) for (let d = 1; d <= 6; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }
