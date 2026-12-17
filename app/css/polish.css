@@ -2337,9 +2337,8 @@ button:disabled{cursor:default}
 /* 코칭: 학기 / 방학 · 플랜 / 점검 */
 .co-term button{position:relative}
 .co-term button i{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:3px;background:#0E9F55}
-.co-ty{font-style:normal;font-size:11px;font-weight:700;line-height:1;padding:3px 5px;border-radius:5px;flex:none}
-.co-ty.co-p{background:var(--ink,#191f28);color:#fff}
-.co-ty.co-c{background:#fff;color:var(--ink,#191f28);box-shadow:inset 0 0 0 1px #c9ced6}
+.co-ty{display:inline-flex;align-items:center;gap:3px;font-style:normal;font-size:12px;font-weight:600;line-height:1;color:#6b7684;flex:none}
+.co-ty svg{flex:none}
 .stu .co-ty+small{margin-left:auto}
 .co-none-t{margin:10px 0 6px;font-size:12px;font-weight:700;color:var(--sub)}
 .h-sub{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
@@ -2361,3 +2360,5 @@ button:disabled{cursor:default}
 .tt td .cell-in .stu.done .nm{color:var(--sub)}
 .picking .tt td .cell-in .stu{cursor:grab}
 @media (max-width:1100px){.tt td .cell-in .stu{padding:0 8px;font-size:13px}}
+.stu-list .stu .co-ty+small{display:none}
+.co-ty svg{width:13px;height:13px}

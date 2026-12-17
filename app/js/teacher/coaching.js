@@ -9,6 +9,9 @@ import { loadWeekCoachings, loadOpenPlans, scheduledOn } from '../data/coaching.
 import { getCoachConfig, saveCoachConfig, slotTimes, loadCoachingRows, loadAllFixedSchedules, setCoachingSlot, loadOverrides, coachMode, COACH_TYPES, coachTypeOf } from '../data/schedules.js';
 
 const SEEN = new Set();
+// 코칭 종류 표시: 선 아이콘 + 글자 (플랜 = 연필, 점검 = 돋보기)
+const svg = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const TY_IC = { 플랜: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'), 점검: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.6 11.2l1.7 1.7 3.1-3.3"/>') };
 export async function renderCoaching(body) {
   const thisMon = mondayOf(today());
   const WEEKS = 4;   // 이번 주 포함 4주까지 넘겨 보기
@@ -124,7 +127,7 @@ export async function renderCoaching(body) {
     const old = ck && SEEN.has(ck); if (ck) SEEN.add(ck);
     return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}" data-key="${esc(u.key)}"
       title="${esc(`${s.name} ${s.grade}`)}${c ? esc(` ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
-      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span>${u.type ? `<em class="co-ty co-${u.type === '플랜' ? 'p' : 'c'}">${u.type}</em>` : ''}<small>${esc(s.grade)}${slot?.moved ? ' 이번 주만' : ''}</small></button>`;
+      ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span>${u.type ? `<em class="co-ty">${TY_IC[u.type]}${u.type}</em>` : ''}<small>${esc(s.grade)}${slot?.moved ? ' 이번 주만' : ''}</small></button>`;
   };
 
   /* ---------- 이전 현재 다음 타임 ---------- */
