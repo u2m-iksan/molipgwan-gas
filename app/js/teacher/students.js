@@ -7,6 +7,7 @@ import {
   loadStudents, createStudent, updateStudent, deleteStudent, parseSheet,
 } from '../data/students.js';
 import { renderScheduleEditor } from './schedule-editor.js';
+import { renderNotes } from './notes-pane.js';
 import { mountSchoolPicker } from '../views/school-picker.js';
 import { addCustomSchool, schoolKey } from '../data/school-sync.js';
 import { WL_STATUS, loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder } from '../data/waitlist.js';
@@ -14,7 +15,7 @@ import { today, short } from '../date.js';
 
 const STATUS_PILL = { 재원: 'pill-green', 휴원: 'pill-orange', 퇴원: 'pill-gray' };
 
-export async function renderStudents(body) {
+export async function renderStudents(body, { me } = {}) {
   const state = { list: [], status: '재원', level: '전체', q: '', sort: 'name', cap: 11, wl: null };
 
   body.innerHTML = `
@@ -235,14 +236,14 @@ export async function renderStudents(body) {
         </tbody>
       </table>`;
     $$('#tbl tbody tr').forEach((tr) => {
-      const open = () => openEditor(state.list.find((s) => s.id === tr.dataset.id));
+      const open = () => { noteKind = '메모'; openEditor(state.list.find((s) => s.id === tr.dataset.id)); };
       tr.addEventListener('click', open);
       tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
   }
 
   /* ---------- 등록, 수정 패널 ---------- */
-  let lastTab = 'sched';
+  let lastTab = 'sched', noteKind = '메모';
   function openEditor(stu, swap = null, from = null) {
     const f = stu ? { ...stu, traits: [...(stu.traits || [])] }
       : { name: '', seat_no: '', grade: '', school: '', parent_phone: '', student_phone: '', status: '재원', traits: [], avoid_subject: '', trait_note: '', ...(from?.pre || {}) };
@@ -254,7 +255,7 @@ export async function renderStudents(body) {
         <div class="drawer-head"><h3>${stu ? `${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}</span>` : '학생 등록'}</h3>
           ${stu ? `<div class="pv-links"><a class="btn btn-gray btn-sm" href="#/as/s/${stu.id}" data-pv>학생 화면<span class="m-hide">보기</span></a><a class="btn btn-gray btn-sm" href="#/as/p/${stu.family_id}" data-pv>학부모 화면<span class="m-hide">보기</span></a></div>` : ''}
           <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-        ${stu ? `<div class="drawer-tabs seg seg-wide" id="d-tabs"><button type="button" data-v="sched" class="on">일정</button><button type="button" data-v="info">기본 정보</button></div>` : ''}
+        ${stu ? `<div class="drawer-tabs seg seg-wide" id="d-tabs"><button type="button" data-v="sched" class="on">일정</button><button type="button" data-v="info">기본 정보</button><button type="button" data-v="memo">메모<span id="d-memo-n"></span></button></div>` : ''}
         <form class="pane" id="ed" novalidate${stu ? ' hidden' : ''}>
         <div class="drawer-body">
           <div class="row2">
@@ -292,6 +293,7 @@ export async function renderStudents(body) {
         </div>
         </form>
         <div class="pane" id="sched"${stu ? '' : ' hidden'}></div>
+        <div class="pane" id="memo" hidden></div>
       </div>`, 'center', swap ? { instant: true } : undefined);
     if (swap) swap.remove();   // 옆 학생으로 넘길 때: 새 창을 바로 띄우고 이전 창은 지움 (깜빡임 없이)
     if (stu) {
@@ -333,9 +335,11 @@ export async function renderStudents(body) {
         $$('button', tabs).forEach((x) => x.classList.toggle('on', x === b));
         $('#ed', panel).hidden = b.dataset.v !== 'info';
         $('#sched', panel).hidden = b.dataset.v !== 'sched';
+        $('#memo', panel).hidden = b.dataset.v !== 'memo';
         if (b.dataset.v === 'sched') renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
+        if (b.dataset.v === 'memo') renderNotes($('#memo', panel), stu, { me, kind: noteKind, onCount: (n) => { const c = $('#d-memo-n', panel); if (c) c.textContent = n ? ` ${n}` : ''; } });
       });
-      if (lastTab === 'info') $('#d-tabs [data-v="info"]', panel).click();
+      if (lastTab === 'info' || lastTab === 'memo') $(`#d-tabs [data-v="${lastTab}"]`, panel).click();
       else renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
     }
 
@@ -527,7 +531,8 @@ export async function renderStudents(body) {
   }
 
   await reload();
-  const open = (id) => { const s = state.list.find((x) => x.id === id); if (s) openEditor(s); };
+  //  tab: 'memo' 로 열면 메모 탭부터 · kind: 그 창에서 쓰는 메모의 종류 ('미등원' = 미등원 목록에서 연 경우)
+  const open = (id, tab, kind) => { const s = state.list.find((x) => x.id === id); if (!s) return; const keep = lastTab; if (tab) lastTab = tab; noteKind = kind || '메모'; openEditor(s); if (tab) lastTab = keep; };
   const openId = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
   if (openId) { history.replaceState(null, '', '#/overview'); open(openId); }
   return { open, reload };

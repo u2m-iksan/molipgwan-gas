@@ -13,7 +13,7 @@ var ENGINE = (function () {
     students: [['student_private', 'student_id'], ['schedules', 'student_id'], ['schedule_overrides', 'student_id'], ['plans', 'student_id'],
       ['plan_items', 'student_id'], ['plan_progress', 'student_id'], ['coachings', 'student_id'], ['reports', 'student_id'], ['study_sessions', 'student_id'],
       ['attendance', 'student_id'], ['exams', 'student_id'], ['extra_study', 'student_id'], ['student_subjects', 'student_id'], ['schedule_requests', 'student_id'],
-      ['messages', 'student_id'], ['student_notices', 'student_id'], ['consult_presence', 'student_id']],
+      ['messages', 'student_id'], ['student_notices', 'student_id'], ['consult_presence', 'student_id'], ['student_notes', 'student_id']],
     plans: [['plan_items', 'plan_id']],
     plan_items: [['plan_progress', 'item_id']],
     exams: [['exam_scores', 'exam_id']],

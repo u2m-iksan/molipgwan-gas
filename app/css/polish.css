@@ -2403,3 +2403,50 @@ button:disabled{cursor:default}
 .gap-sec .sched-main{flex:1;display:flex;align-items:baseline;gap:10px}
 .gap-no{color:var(--red);font-weight:700;font-size:14px}
 .wk-arr{position:absolute;left:2px;right:2px;transform:translateY(-50%);z-index:3;font-style:normal;font-size:11px;font-weight:700;line-height:1;text-align:center;padding:3px 0;border-radius:6px;background:#fff;color:var(--ink,#191f28);box-shadow:0 0 0 1.5px var(--ink,#191f28);white-space:nowrap;overflow:hidden}
+
+/* 전체 현황: 미등원 목록 (연락용) */
+.ab{padding:8px 24px 12px}
+.ab-row{display:grid;grid-template-columns:minmax(0,1.5fr) 132px 132px 112px 112px 96px 72px;column-gap:16px;align-items:center}
+.ab-head{padding:12px 0;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--sub)}
+.ab-item{padding:14px 0;border-top:1px solid #F2F4F6}
+.ab-head+.ab-item{border-top:0}
+.ab-who{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ab-who>span{display:flex;align-items:baseline;gap:8px}
+.ab-who b{font-size:16px;font-weight:800}.ab-who small{font-size:13px;color:var(--sub)}
+.ab-who em{font-style:normal;font-size:13px;font-weight:600;color:var(--sub)}
+.ab-who em.late{color:var(--red)}
+.ab-tel{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink,#191f28);white-space:nowrap}
+.ab-tel.none{color:#B0B8C1;font-weight:500}
+.ab-ox{display:flex;gap:6px}
+.ab-ox button{flex:1;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;display:grid;place-items:center;cursor:pointer}
+.ab-ox button:hover{border-color:#B0B8C1}
+.ab-ck{display:inline-flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 12px 0 10px;border-radius:10px;background:#fff;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer}
+.ab-ck svg{width:16px;height:16px;flex:none}
+.ab-ck.ok{border:1px solid var(--green);box-shadow:inset 0 0 0 .5px var(--green);color:var(--green)}
+.ab-ck.no{border:1px solid var(--red);box-shadow:inset 0 0 0 .5px var(--red);color:var(--red)}
+.ab-memo,.ab-in{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:13px;font-weight:700;color:var(--sub);cursor:pointer}
+.ab-memo.has,.ab-in{color:var(--ink,#191f28)}
+.ab-memo:hover,.ab-in:hover{border-color:var(--ink,#191f28)}
+.ab-in.arm{background:var(--ink,#191f28);color:#fff}
+.ab-last{margin:10px 0 0;padding:10px 14px;border-radius:10px;background:#F7F8FA;font-size:13px;line-height:20px;color:#4e5968;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-last b{font-weight:700;color:var(--ink,#191f28);margin-right:4px}
+@media (max-width:1100px){.ab-row{grid-template-columns:minmax(0,1fr) 112px 112px;row-gap:10px}.ab-head{display:none}.ab-who{grid-column:1 / -1}}
+/* 학생 창: 메모 탭 */
+.nt{max-width:720px}
+.nt-box{position:relative;margin-bottom:8px}
+.nt-box textarea{display:block;width:100%;min-height:76px;box-sizing:border-box;padding:14px 60px 14px 16px;border:1px solid var(--line);border-radius:14px;font:inherit;font-size:15px;line-height:22px;resize:vertical;background:#fff}
+.nt-box textarea:focus{outline:0;border-color:var(--ink,#191f28)}
+.nt-send{position:absolute;right:12px;bottom:12px;width:36px;height:36px;border-radius:50%;background:var(--ink,#191f28);display:grid;place-items:center;cursor:pointer}
+.nt-list{list-style:none;margin:0;padding:0}
+.nt-list li+li{border-top:1px solid #F2F4F6}
+.nt-memo{padding:14px 0}
+.nt-h{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.nt-d{font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.nt-k{font-size:12px;font-weight:700;color:var(--sub)}.nt-k.red{color:var(--red)}
+.nt-w{margin-left:auto;font-size:12px;color:#8b95a1}
+.nt-h .link-s{font-size:12px;color:#8b95a1}.nt-h .link-s.arm{color:var(--red);font-weight:700}
+.nt-memo p{margin:0;font-size:15px;line-height:23px;color:#4e5968;white-space:pre-wrap;word-break:break-word}
+.nt-auto{display:flex;align-items:center;gap:8px;padding:9px 0;font-size:13px;color:#8b95a1}
+.nt-auto .nt-d{font-size:13px;font-weight:500}
+.nt-auto.ok svg{color:var(--green)}.nt-auto.no svg{color:var(--red)}
+.nt-none{padding:24px 0;font-size:14px;color:#a0a8b2}

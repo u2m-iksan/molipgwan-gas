@@ -9,6 +9,8 @@ import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen } from '../
 import { housekeepNow } from '../data/chat.js';
 import { sb } from '../sb.js';
 import { openOutSheet } from '../views/out-sheet.js';
+import { loadStudents } from '../data/students.js';
+import { loadNoteSummary, setContact } from '../data/notes.js';
 
 const COLOR = { red: '확인 필요', orange: '주의', green: '양호' };
 const bySeat = (a, b) => {
@@ -29,7 +31,7 @@ export async function renderOverview(body, { me } = {}) {
     <div id="ov-grid" class="ov-grid"><div class="card empty">불러오는 중</div></div>
     <div id="ov-stu" class="ov-stu"></div>`;
   // 학생 관리: 현황 카드 아래 전체 학생 목록 (카드 누르면 학생 정보 열기)
-  const stuApi = renderStudents($('#ov-stu'));
+  const stuApi = renderStudents($('#ov-stu'), { me });
 
   $('#ov-f').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.filter = b.dataset.v; paint(); });
   const lv = $('#ov-l');
@@ -182,6 +184,7 @@ export async function renderOverview(body, { me } = {}) {
     const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
     const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
     const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
+    if (st.filter === 'off') return paintAbsent(grid, list.filter((s) => !came(s)).sort(by(waitRank)));   // 미등원: 연락용 목록
     const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
@@ -194,6 +197,50 @@ export async function renderOverview(body, { me } = {}) {
       stuApi.then((api) => api?.open(c.dataset.id));
     }));
   }
+
+  /* ---------- 미등원 목록: 전화 → 연락 결과(O 받음 / X 안 받음) → 메모 ---------- */
+  const IC_O = (c) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="6.5" fill="none" stroke="${c}" stroke-width="2.2"/></svg>`;
+  const IC_X = (c) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  const IC_MEMO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5h14v10H9l-4 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  const hhmm = (iso) => new Date(iso).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
+  async function paintAbsent(grid, list) {
+    if (!st.phones) { grid.innerHTML = '<div class="card empty">불러오는 중</div>'; }
+    try {
+      const [ph, notes] = await Promise.all([st.phones || loadStudents().then((l) => new Map(l.map((x) => [x.id, x]))), loadNoteSummary()]);
+      st.phones = ph; st.notes = notes;
+    } catch (e) { grid.innerHTML = `<div class="card empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
+    if (st.filter !== 'off' || !$('#ov-grid')) return;
+    const nowMin = (() => { const n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return n.getHours() * 60 + n.getMinutes(); })();
+    const t2 = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    const dur = (n) => (n >= 60 ? `${Math.floor(n / 60)}시간${n % 60 ? ` ${n % 60}분` : ''}` : `${n}분`);
+    const tel = (p) => (p ? `<a class="ab-tel" href="tel:${esc(p.replace(/[^0-9+]/g, ''))}">${esc(p)}</a>` : '<span class="ab-tel none">없음</span>');
+    const ck = (s, target) => {
+      const n = st.notes.contact.get(`${s.id}|${target}`);
+      return n ? `<button type="button" class="ab-ck ${n.result === 'o' ? 'ok' : 'no'}" data-ct="${target}" data-r="" aria-label="${target} ${n.result === 'o' ? '받음' : '안 받음'}, 다시 고르기">${n.result === 'o' ? IC_O('currentColor') : IC_X('currentColor')}${hhmm(n.created_at)}</button>`
+        : `<span class="ab-ox"><button type="button" data-ct="${target}" data-r="o" aria-label="${target} 받음">${IC_O('#B0B8C1')}</button><button type="button" data-ct="${target}" data-r="x" aria-label="${target} 안 받음">${IC_X('#B0B8C1')}</button></span>`;
+    };
+    grid.innerHTML = `<section class="ov-sec off"><h3>미등원<span>${list.length}</span></h3>
+      <div class="card ab"><div class="ab-row ab-head"><span>학생</span><span>학생 번호</span><span>부모님 번호</span><span>학생 연락</span><span>부모님 연락</span><span>메모</span><span></span></div>
+      ${list.map((s) => { const p = st.phones.get(s.id) || {}, late = s.alert?.kind === 'late', n = st.notes.count.get(s.id) || 0, last = st.notes.last.get(s.id);
+        const sub = late ? `${t2(s.alert.exp)} 예정, ${dur(Math.max(0, nowMin - s.alert.exp))} 지남` : s.alert?.exp != null ? `${t2(s.alert.exp)} 등원 예정` : (s.alert?.text || '');
+        return `<div class="ab-item" data-id="${esc(s.id)}"><div class="ab-row">
+          <span class="ab-who"><span><b>${esc(s.name)}</b><small>${esc(s.grade)}</small></span><em class="${late ? 'late' : ''}">${esc(sub)}</em></span>
+          ${tel(p.student_phone)}${tel(p.parent_phone)}${ck(s, '학생')}${ck(s, '부모님')}
+          <button type="button" class="ab-memo${n ? ' has' : ''}" data-memo>${IC_MEMO}메모${n ? ` ${n}` : ''}</button>
+          <button type="button" class="ab-in" data-in>등원</button></div>
+          ${last ? `<p class="ab-last"><b>오늘 메모</b> ${hhmm(last.created_at)} ${esc(last.body || '')}</p>` : ''}</div>`; }).join('')}</div></section>`;
+    $$('.ab-item', grid).forEach((row) => row.addEventListener('click', async (e) => {
+      const s = st.list.find((x) => x.id === row.dataset.id); if (!s) return;
+      const c = e.target.closest('[data-ct]');
+      if (c) { c.disabled = true; try { await setContact(s.id, c.dataset.ct, c.dataset.r || null, me?.name); } catch (x) { toast('저장 실패: ' + x.message); c.disabled = false; } return; }
+      if (e.target.closest('[data-memo]')) return stuApi.then((api) => api?.open(s.id, 'memo', '미등원'));
+      const q = e.target.closest('[data-in]');
+      if (q) return quickAtt(s, '등원', q);
+    }));
+  }
+  // 메모 · 연락이 바뀌면 (학생 창에서 적은 것 포함) 목록을 다시 그림
+  const onNotes = () => { if (!$('#ov-grid')) return window.removeEventListener('notes-changed', onNotes); if (st.filter === 'off') paint(); };
+  window.addEventListener('notes-changed', onNotes);
 
   // 카드에서 바로 누르는 출결: 지금 상태에서 할 수 있는 것만
   const quick = (s) => { const k = s.att?.kind; return s.closed && k !== '등원' && k !== '복귀' && k !== '외출' ? [] : !k || k === '하원' ? ['등원'] : k === '외출' ? ['복귀', '하원'] : ['외출', '하원']; };

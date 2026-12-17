@@ -16,7 +16,7 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests', 'prefs'];
+  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests', 'prefs', 'student_notes'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
   messages: ['created_at', 30], schedule_requests: ['created_at', 60], requests: ['created_at', 90] };
@@ -326,6 +326,7 @@ function scope_(me) {
 function visible_(me, t, rows, sc) {
   if (!sc) return rows;
   if (SHARED[t]) return rows;
+  if (t === 'student_notes') return [];   // 학생 메모 · 연락 기록은 선생님만
   if (t === 'families') return rows.filter(function (r) { return sc.fids.indexOf(r.id) >= 0; });
   if (t === 'family_private') return rows.filter(function (r) { return sc.fids.indexOf(r.family_id) >= 0; });
   if (t === 'students') return rows.filter(function (r) { return sc.fids.indexOf(r.family_id) >= 0; });
