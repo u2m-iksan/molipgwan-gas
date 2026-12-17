@@ -1,4 +1,7 @@
 /* ===== 몰입관 학습코칭 · 공통 스타일 ===== */
+/* 글씨체: 나눔스퀘어 네오 (가변 굵기 한 파일). 한글이 넓게 나와 96%로 맞춤 */
+@font-face{font-family:"NanumSquareNeo";font-weight:300 900;font-style:normal;font-display:swap;size-adjust:96%;
+  src:url("https://cdn.jsdelivr.net/gh/moonspam/NanumSquareNeo@2fcec32b56150befeaddc0d751845bf8972be7f4/NanumSquareNeo-Variable.woff2") format("woff2")}
 :root{
   --bg:#FFFFFF; --surface:#F2F4F6; --surface2:#F9FAFB; --line:#E5E8EB;
   --text:#191F28; --sub:#6B7684; --faint:#B0B8C1;
@@ -11,7 +14,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--text);
-  font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  font-family:"NanumSquareNeo","Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   -webkit-font-smoothing:antialiased;letter-spacing:-0.01em;line-height:1.5;font-feature-settings:"tnum"}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:8px}
