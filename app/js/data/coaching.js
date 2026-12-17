@@ -391,6 +391,7 @@ export async function loadAllPlans() {
     students, plans: planBy, items: itemsBy, progress: group(prog, 'item_id'),
     sched: live.filter((r) => r.category === '학원'), vac,
     coach: new Map(live.filter((r) => r.category === '코칭').map((r) => [r.student_id, r])),
+    coachAll: live.filter((r) => r.category === '코칭'),   // 한 주에 두 번(플랜 · 점검)인 학생은 둘 다
   };
 }
 
@@ -404,12 +405,16 @@ export async function loadWeekReports(mon) {
     sb.from('coachings').select('id,student_id,scheduled_on,held_on,kind').gte('scheduled_on', mon).lte('scheduled_on', sun).then(check),
   ]);
   const reports = coachings.length ? check(await sb.from('reports').select('*').in('coaching_id', coachings.map((c) => c.id))) : [];
-  const slotBy = new Map();
+  // 학생 · 코칭 종류별 가장 최근 배정 (윈터/썸머스쿨에는 플랜 · 점검 둘)
+  const latest = new Map();
   for (const r of slots.filter((x) => x.valid_from <= sun && (!x.valid_to || x.valid_to >= mon))) {
-    const cur = slotBy.get(r.student_id); if (!cur || r.valid_from > cur.valid_from) slotBy.set(r.student_id, r);
+    const k = `${r.student_id}|${r.title || ''}`, cur = latest.get(k); if (!cur || r.valid_from > cur.valid_from) latest.set(k, r);
   }
+  const slotBy = new Map(), slotList = new Map(), cList = new Map();
+  for (const r of [...latest.values()].sort((a, b) => a.weekday - b.weekday)) { if (!slotBy.has(r.student_id)) slotBy.set(r.student_id, r); slotList.set(r.student_id, [...(slotList.get(r.student_id) || []), r]); }
+  for (const c of [...coachings].sort((a, b) => (a.scheduled_on < b.scheduled_on ? -1 : 1))) cList.set(c.student_id, [...(cList.get(c.student_id) || []), c]);
   return {
-    mon, students, slots: slotBy,
+    mon, students, slots: slotBy, slotList, coachingList: cList,
     coachings: new Map(coachings.map((c) => [c.student_id, c])),
     reports: new Map(reports.map((r) => [r.coaching_id, r])),
   };

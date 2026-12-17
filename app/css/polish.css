@@ -2345,3 +2345,19 @@ button:disabled{cursor:default}
 .h-sub{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
 .hr-note{margin:8px 0 14px}
 .co-term button{padding-right:16px}
+
+/* 코칭 시간표: 칸 하나가 통째로 버튼 */
+.tt td.cell{padding:0!important;height:1px;vertical-align:top}
+.tt td.multi{background:transparent}
+.tt td.cell.is-today{background:#F2F4F6}
+.cell-in{display:flex;flex-direction:column;height:100%;min-height:62px}
+.tt td .cell-in .stu{flex:1;display:flex;align-items:center;width:100%;height:auto;min-height:31px;margin:0!important;padding:0 14px;gap:6px;border:0!important;border-radius:0;background:transparent!important;box-shadow:none;font-size:15px;transition:background-color .12s}
+.tt td .cell-in .stu+.stu{border-top:1px solid var(--line)!important}
+.tt td .cell-in .stu:hover{background:rgba(25,31,40,.05)!important}
+.tt td .cell-in .stu.miss,.tt td .cell-in .stu.absent{background:var(--red-soft)!important}
+.tt td .cell-in .stu.half{background:var(--orange-soft)!important}
+.tt td .cell-in .stu.sel{background:#fff!important;box-shadow:inset 0 0 0 2px var(--ink,#191f28)}
+.tt td .cell-in .stu small{margin-left:auto}
+.tt td .cell-in .stu.done .nm{color:var(--sub)}
+.picking .tt td .cell-in .stu{cursor:grab}
+@media (max-width:1100px){.tt td .cell-in .stu{padding:0 8px;font-size:13px}}

@@ -71,11 +71,21 @@ export async function renderParents(body) {
   // 학생마다: 이번 주 상담·보고 상태 + 대화
   function build() {
     const d = st.week, mon = st.mon;
-    st.rows = st.students.map((s) => {
-      const c = d.coachings.get(s.id) || null, r = c ? d.reports.get(c.id) || null : null, slot = d.slots.get(s.id) || null;
-      const on = c?.scheduled_on || (slot ? addDays(mon, slot.weekday - 1) : null);
-      const state = !c ? (slot ? (slotOver(on, slot.end_time) ? 'miss' : 'wait') : 'none') : !r ? 'draft' : r.sent_at ? 'sent' : r.published_at ? 'pub' : 'draft';
-      return { s, c, r, slot, on, state };
+    //  한 줄 = 학생의 상담 한 번. 한 주에 두 번(플랜 · 점검)이면 두 줄
+    st.rows = st.students.flatMap((s) => {
+      const slots = d.slotList.get(s.id) || [], left = [...(d.coachingList.get(s.id) || [])];
+      const take = (fn) => { const i = left.findIndex(fn); return i < 0 ? null : left.splice(i, 1)[0]; };
+      const units = slots.map((slot) => ({ slot, c: take((c) => c.scheduled_on === addDays(mon, slot.weekday - 1)) }));
+      for (const u of units) if (!u.c) u.c = take(() => true);          // 다른 날 한 상담(보강)은 남은 칸에
+      for (const c of left) units.push({ slot: null, c });
+      if (!units.length) units.push({ slot: null, c: null });
+      return units.map(({ slot, c }) => {
+        const r = c ? d.reports.get(c.id) || null : null;
+        const on = c?.scheduled_on || (slot ? addDays(mon, slot.weekday - 1) : null);
+        const state = !c ? (slot ? (slotOver(on, slot.end_time) ? 'miss' : 'wait') : 'none') : !r ? 'draft' : r.sent_at ? 'sent' : r.published_at ? 'pub' : 'draft';
+        const type = units.length > 1 && slot ? (slot.title || '').replace(' 코칭', '') : '';
+        return { key: `${s.id}|${on || ''}|${type}`, s, c, r, slot, on, state, type };
+      });
     });
   }
 
@@ -97,8 +107,8 @@ export async function renderParents(body) {
     if (!list.length) { el.innerHTML = `<li class="empty">${st.f ? '해당하는 학생이 없습니다.' : '검색 결과가 없습니다.'}</li>`; return; }
     el.innerHTML = list.map((x) => {
       const [lbl, cls] = STATE[x.state];
-      const sub = x.on ? `상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
-      return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id ? ' on' : ''}" data-id="${esc(x.s.id)}">
+      const sub = x.on ? `${x.type ? x.type + ' ' : ''}상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
+      return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id && (!st.curKey || st.curKey === x.key) ? ' on' : ''}" data-id="${esc(x.s.id)}" data-key="${esc(x.key)}">
         <div class="pg-top"><b>${esc(x.s.name)}</b><small>${esc(x.s.grade || '')}</small>
           ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>
         <div class="pg-last"><span>${sub}</span></div>
@@ -108,10 +118,10 @@ export async function renderParents(body) {
 
   $('#pg-stu').addEventListener('click', (e) => {
     const b = e.target.closest('.pg-item'); if (!b) return;
-    open(st.students.find((s) => s.id === b.dataset.id));
+    st.curKey = b.dataset.key; open(st.students.find((s) => s.id === b.dataset.id));
   });
 
-  function rowOf(id) { return st.rows.find((x) => x.s.id === id); }
+  function rowOf(id) { return st.rows.find((x) => x.s.id === id && x.key === st.curKey) || st.rows.find((x) => x.s.id === id); }
 
   // ② 보고서
   function drawReport() {

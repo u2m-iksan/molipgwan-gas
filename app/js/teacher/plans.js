@@ -73,7 +73,12 @@ export async function renderPlans(body) {
     const preConsult = !consulted && !its.some((i) => !i.academy);
     // 코칭 끝나고 10분 지났는데 이번 주 상담 기록 없음 → 보강 필요
     const coach = st.data.coach.get(s.id);
-    const missed = !consulted && !!coach && slotOver(addDays(mondayOf(t), coach.weekday - 1), coach.end_time);
+    //  한 주에 두 번이면 코칭마다 그날 기록이 있는지 봄
+    const mine = (st.data.coachAll || []).filter((r) => r.student_id === s.id);
+    const dayOf = (r) => addDays(mondayOf(t), r.weekday - 1);
+    const missed = mine.length > 1
+      ? mine.some((r) => slotOver(dayOf(r), r.end_time) && !week.byDate?.has(`${s.id}|${dayOf(r)}`))
+      : !consulted && !!coach && slotOver(addDays(mondayOf(t), coach.weekday - 1), coach.end_time);
     const red = state !== 'ok' || miss > 0 || preConsult || missed;
     const exFrom = plan?.start_date && plan.start_date <= t ? plan.start_date : mondayOf(t);
     const ex = extra.filter((x) => x.student_id === s.id && x.on_date >= exFrom);

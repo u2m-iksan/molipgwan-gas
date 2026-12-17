@@ -190,7 +190,7 @@ export async function renderCoaching(body) {
             ${days.map((d) => {
               const list = who(d, t);
               const isCur = isNow() && cur && cur.d === d && cur.t === t;
-              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}${isNow() && d === td ? ' is-today' : ''}" data-d="${d}" data-t="${t}">${list.map((u) => chip(u)).join('')}</td>`;
+              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}${isNow() && d === td ? ' is-today' : ''}" data-d="${d}" data-t="${t}"><div class="cell-in">${list.map((u) => chip(u)).join('')}</div></td>`;
             }).join('')}</tr>`).join('')}
         </tbody>
       </table>`;
