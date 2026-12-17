@@ -72,7 +72,7 @@ export function openRequests(student) {
     // 코칭 변경: 고를 수 있는 시간 = 설정의 코칭 타임 (못 불러오면 30분 간격)
     if (kind === '코칭 변경') {
       const fill = (ts) => { const el = $('#rq-wt', m); if (el) el.innerHTML = '<option value="">시간 고르기</option>' + ts.map((t) => `<option value="${t}">${t}</option>`).join(''); };
-      getCoachConfig().then((cfg) => { coachDays = [...cfg.days].sort(); fill(slotTimes(cfg)); })
+      getCoachConfig().then((cfg) => { coachDays = [...cfg.days].sort(); fill(slotTimes(cfg, 1)); })   // 식사 시간 타임은 빼고
         .catch(() => fill(Array.from({ length: 13 }, (_, i) => `${String(16 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)));
     }
     setTimeout(() => $('#rq-r', m)?.focus(), 60);

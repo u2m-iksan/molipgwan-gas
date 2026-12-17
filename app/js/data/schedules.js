@@ -1,7 +1,7 @@
 // 일정 · 코칭 시간 · 설정
 import { sb } from '../sb.js';
 import { today, addDays, mondayOf, toMin, toTime, hm, isoDow } from '../date.js';
-import { getHours } from './att-rules.js';
+import { getHours, mealWins } from './att-rules.js';
 
 function check(res) { if (res.error) throw res.error; return res.data; }
 
@@ -31,10 +31,12 @@ export async function saveCoachConfig(cfg, term = coachMode()) {
   check(await sb.from('app_settings').upsert({ key: 'coaching', value, updated_at: new Date().toISOString() }));
 }
 // 설정으로 만들어지는 시작 시각 목록: ['19:00','19:30',…]
-export function slotTimes(cfg) {
+//  weekday를 주면 그 요일의 식사 시간에 걸리는 타임은 뺌 (식사 시간에는 코칭을 하지 않음)
+export const mealOf = (weekday, t, minutes) => mealWins(weekday).find(([s, e]) => toMin(t) < e && toMin(t) + minutes > s) || null;
+export function slotTimes(cfg, weekday = null) {
   const out = [];
   for (let m = toMin(cfg.start); m + cfg.minutes <= toMin(cfg.end); m += cfg.minutes) out.push(toTime(m));
-  return out;
+  return weekday ? out.filter((t) => !mealOf(weekday, t, cfg.minutes)) : out;
 }
 
 /* ---------- 기간 ---------- */

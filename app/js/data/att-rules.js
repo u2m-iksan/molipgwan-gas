@@ -17,6 +17,8 @@ export const DEFAULT_HOURS = {
 };
 // 학원 운영 구분의 화면 이름: 안에서는 '방학'으로 저장하지만 학교별 방학(학사일정)과 헷갈리지 않게 '윈터/썸머스쿨'로 보여줌
 export const modeLabel = (m) => (m === '방학' ? '윈터/썸머스쿨' : '학기');
+// 식사 시간 (분): 평일 12~13시 · 18~19시, 토요일 12~13시 — 외출 복귀 계산 · 코칭 시간표에서 같이 씀
+export const mealWins = (isoDay) => (isoDay <= 5 ? [[720, 780], [1080, 1140]] : [[720, 780]]);
 let HOURS = DEFAULT_HOURS;
 export const setHours = (h) => { HOURS = { ...DEFAULT_HOURS, ...(h || {}) }; };
 export const getHours = () => HOURS;

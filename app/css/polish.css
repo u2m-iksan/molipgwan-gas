@@ -2364,3 +2364,25 @@ button:disabled{cursor:default}
 .tt td .cell-in .stu.sel{box-shadow:0 0 0 2px var(--ink,#191f28),0 4px 12px rgba(25,31,40,.12)}
 .picking .tt td .cell-in .stu{cursor:grab}
 @media (max-width:1100px){.tt td .cell-in .stu{padding:0 10px;font-size:13px;height:46px}.cell-in{padding:6px}}
+
+/* 코칭 시간표: 식사 시간 (코칭 없음) */
+.tt tr.tt-meal th,.tt tr.tt-meal td{height:44px!important;padding-top:0!important;padding-bottom:0!important;vertical-align:middle!important;background:#FAFBFC!important}
+.tt tr.tt-meal th.tt-time{font-size:13px;color:#8b95a1;font-weight:600}
+.tt tr.tt-meal th.tt-time small{display:inline;margin-left:2px;font-size:12px;color:#a0a8b2}
+.tt tr.tt-meal td{cursor:default!important}
+.meal-in{display:flex;align-items:center;justify-content:center;gap:8px;height:100%;color:#8b95a1;font-size:13px}
+.meal-in b{font-weight:700;color:#6b7684}
+.meal-in svg{width:16px;height:16px;flex:none}
+.tt td.meal-cell{background:#FAFBFC;cursor:default!important;vertical-align:middle}
+.picking .tt tr.tt-meal td:hover,.picking .tt td.meal-cell:hover{background:#FAFBFC}
+
+/* 코칭 칩: 좁을 때 정리 */
+.stu-list .stu .co-ty+small{display:none}
+.co-ty svg{width:13px;height:13px}
+@container (max-width:175px){.cell-in .stu{padding:0 10px!important;gap:6px!important}.cell-in .stu small{display:none}}
+@container (max-width:125px){.cell-in .stu .co-ty{font-size:0;gap:0}}
+.tt td .cell-in .stu .co-ty+small{display:none}
+.tt td .cell-in .stu .co-ty{margin-left:auto}
+.tt td .cell-in .stu .nm{flex:0 1 auto}
+.tt td .cell-in .stu{padding:0 10px!important;gap:6px!important;font-size:14px!important}
+.tt td .cell-in{padding:6px}

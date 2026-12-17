@@ -186,11 +186,11 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     const sel = $('[data-ct]', box);
     const drawPick = () => {
       $$('[data-cd] button', box).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === pick.day));
-      sel.innerHTML = slotTimes(cfg).map((tm) => {
+      sel.innerHTML = slotTimes(cfg, pick.day).map((tm) => {
         const n = count(pick.day, tm), c = clash(pick.day, tm);
         return `<option value="${tm}"${tm === pick.time ? ' selected' : ''}>${tm}${n ? ` ${n}명` : ''}${c ? ` ${c.title} 겹침` : ''}</option>`;
       }).join('');
-      if (!pick.time || !slotTimes(cfg).includes(pick.time)) pick.time = sel.value;
+      if (!pick.time || !slotTimes(cfg, pick.day).includes(pick.time)) pick.time = sel.value;
       const c = clash(pick.day, pick.time);
       warn.textContent = c ? `선택한 시간이 ${c.title}(${hm(c.start_time)}~${hm(c.end_time)})과 겹칩니다.` : '';
     };

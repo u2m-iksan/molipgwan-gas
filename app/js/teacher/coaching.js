@@ -6,11 +6,12 @@ import { DOW, DAYS, today, isoDow, toMin, toTime, hm, mondayOf, addDays, short, 
 import { loadStudents } from '../data/students.js';
 import { modeLabel } from '../data/att-rules.js';
 import { loadWeekCoachings, loadOpenPlans, scheduledOn } from '../data/coaching.js';
-import { getCoachConfig, saveCoachConfig, slotTimes, loadCoachingRows, loadAllFixedSchedules, setCoachingSlot, loadOverrides, coachMode, COACH_TYPES, coachTypeOf } from '../data/schedules.js';
+import { getCoachConfig, saveCoachConfig, slotTimes, loadCoachingRows, loadAllFixedSchedules, setCoachingSlot, loadOverrides, coachMode, COACH_TYPES, coachTypeOf, mealOf } from '../data/schedules.js';
 
 const SEEN = new Set();
 // 코칭 종류 표시: 선 아이콘 + 글자 (플랜 = 연필, 점검 = 돋보기)
 const svg = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const MEAL_IC = svg('<path d="M7 3v8M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 11v10"/><path d="M17 21V3c-2.2 1.2-3.5 3.6-3.5 6.5S15 13 17 13"/>');
 const TY_IC = { 플랜: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>'), 점검: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/><path d="M8.6 11.2l1.7 1.7 3.1-3.3"/>') };
 export async function renderCoaching(body) {
   const thisMon = mondayOf(today());
@@ -136,7 +137,7 @@ export async function renderCoaching(body) {
     const days = [...cfg.days].sort();
     const times = slotTimes(cfg);
     const all = [];
-    for (const d of days) for (const t of times) all.push({ d, t, s: (d - 1) * 1440 + toMin(t) });
+    for (const d of days) for (const t of times) if (!mealOf(d, t, cfg.minutes)) all.push({ d, t, s: (d - 1) * 1440 + toMin(t) });
     if (!all.length) return {};
     const clock = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' });
     const nowAbs = (isoDow(today()) - 1) * 1440 + toMin(clock);
@@ -185,20 +186,37 @@ export async function renderCoaching(body) {
 
     const { cur } = nowSlots();
     const td = isoDow(today());
+    // 식사 시간(모든 요일이 식사인 타임)은 한 줄로 묶어 막음. 일부 요일만 식사면 그 칸만 막음
+    const rows = [];
+    for (const t of times) {
+      const ms = days.map((d) => mealOf(d, t, cfg.minutes));
+      const full = ms.every(Boolean) ? ms[0] : null, last = rows[rows.length - 1];
+      if (full && last?.meal && last.meal[0] === full[0]) continue;
+      rows.push(full ? { meal: full } : { t });
+    }
     $('#grid').innerHTML = `
       <table class="tt">
         <thead><tr><th class="tt-time"></th>${days.map((d) => `<th${isNow() && d === td ? ' class="is-today"' : ''}>${DOW[d]}요일 <small class="tt-date">${md(onDay(d)).replace(/^\d+\//, '')}일</small>${isNow() && d === td ? ' <span class="today">오늘</span>' : ''}</th>`).join('')}</tr></thead>
-        <tbody>${times.map((t) => `
-          <tr><th class="tt-time">${t}<small>~${toTime(toMin(t) + cfg.minutes)}</small></th>
+        <tbody>${rows.map((r) => (r.meal ? `
+          <tr class="tt-meal"><th class="tt-time">${toTime(r.meal[0])}<small>~${toTime(r.meal[1])}</small></th>
+            <td colspan="${days.length}"><div class="meal-in">${MEAL_IC}<b>${r.meal[0] < 900 ? '점심' : '저녁'} 식사</b><span>코칭 없음</span></div></td></tr>` : `
+          <tr><th class="tt-time">${r.t}<small>~${toTime(toMin(r.t) + cfg.minutes)}</small></th>
             ${days.map((d) => {
-              const list = who(d, t);
-              const isCur = isNow() && cur && cur.d === d && cur.t === t;
-              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}${isNow() && d === td ? ' is-today' : ''}" data-d="${d}" data-t="${t}"><div class="cell-in">${list.map((u) => chip(u)).join('')}</div></td>`;
-            }).join('')}</tr>`).join('')}
+              const ml = mealOf(d, r.t, cfg.minutes);
+              if (ml) {   // 일부 요일만 식사(평일 저녁 · 토요일은 아님): 평일 칸을 가로 · 세로로 묶어 한 덩어리로
+                const blocked = days.filter((x) => mealOf(x, r.t, cfg.minutes));
+                const span = times.filter((x) => { const m2 = mealOf(d, x, cfg.minutes); return m2 && m2[0] === ml[0]; });
+                if (d !== blocked[0] || r.t !== span[0]) return '';
+                return `<td class="meal-cell" colspan="${blocked.length}" rowspan="${span.length}"><div class="meal-in">${MEAL_IC}<b>${ml[0] < 900 ? '점심' : '저녁'} 식사</b><span>${toTime(ml[0])}~${toTime(ml[1])} 코칭 없음</span></div></td>`;
+              }
+              const list = who(d, r.t);
+              const isCur = isNow() && cur && cur.d === d && cur.t === r.t;
+              return `<td class="cell${list.length > 1 ? ' multi' : ''}${isCur ? ' cur' : ''}${isNow() && d === td ? ' is-today' : ''}" data-d="${d}" data-t="${r.t}"><div class="cell-in">${list.map((u) => chip(u)).join('')}</div></td>`;
+            }).join('')}</tr>`)).join('')}
         </tbody>
       </table>`;
 
-    const inGrid = (sl) => sl && days.includes(sl.weekday) && times.includes(hm(sl.start_time));
+    const inGrid = (sl) => sl && days.includes(sl.weekday) && times.includes(hm(sl.start_time)) && !mealOf(sl.weekday, hm(sl.start_time), cfg.minutes);
     const all = units(), set = all.filter((u) => u.slot);
     const none = all.filter((u) => !u.slot);
     const out = set.filter((u) => !inGrid(u.slot));
