@@ -21,8 +21,11 @@ export const modeLabel = (m) => (m === '방학' ? '윈터/썸머스쿨' : '학�
 export const mealWins = (isoDay) => (isoDay <= 5 ? [[720, 780], [1080, 1140]] : [[720, 780]]);
 let HOURS = DEFAULT_HOURS;
 export const setHours = (h) => { HOURS = { ...DEFAULT_HOURS, ...(h || {}) }; };
-export const getHours = () => HOURS;
-export const hoursOf = (isoDay) => ((HOURS[HOURS.mode] || DEFAULT_HOURS.학기)[isoDay] || ['10:00', '23:00']);
+// 지금 운영(학기 / 방학 = 윈터/썸머스쿨): 설정에 적어 둔 기간(schools) 안이면 자동으로 방학
+//  기간을 한 번도 저장하지 않은 예전 설정은 손으로 고른 mode 그대로
+export const modeOn = (h, date = today()) => (Array.isArray(h?.schools) ? (h.schools.some((p) => p.start <= date && date <= p.end) ? '방학' : '학기') : (h?.mode === '방학' ? '방학' : '학기'));
+export const getHours = () => ({ ...HOURS, mode: modeOn(HOURS) });
+export const hoursOf = (isoDay) => ((HOURS[modeOn(HOURS)] || DEFAULT_HOURS.학기)[isoDay] || ['10:00', '23:00']);
 export const offDay = (date = today()) => (HOURS.off || []).find((o) => o.date === date) || null;
 // 등원 기준 시각: 운영 시작 시각 (토요일은 학생별 시각이 있으면 그것) · 학교 · 학원 일정이 걸리면 끝 + 이동 시간으로 밀림
 export const baseArrive = (student, isoDay) => (isoDay === 6 && student.sat_arrive ? hm(student.sat_arrive) : hoursOf(isoDay)[0]);

@@ -7,7 +7,7 @@ import { getPeriods, savePeriods, DEFAULT_PERIODS } from '../data/schedules.js';
 import { loadTeachers, addTeacher, removeTeacher, updateTeacher, changeMyPassword, teacherId, promoteGrades, lastPromoted, NEXT_GRADE, EVENT_KINDS, loadSchoolEvents, addSchoolEvents, deleteSchoolEvent } from '../data/settings.js';
 import { toMin, today, short, addDays } from '../date.js';
 import { sb } from '../sb.js';
-import { DEFAULT_HOURS, setHours, modeLabel } from '../data/att-rules.js';
+import { DEFAULT_HOURS, setHours, modeLabel, modeOn } from '../data/att-rules.js';
 import { getKakao, saveKakao } from '../data/chat.js';
 import { LINKS, reloadApp } from '../app-role.js';
 import { getSync, setVacMode, setJoin, runSync, removeCustomSchool } from '../data/school-sync.js';
@@ -307,13 +307,19 @@ export async function renderSettings(body, { me } = {}) {
     if (!hrs) {
       try { const r = await sb.from('app_settings').select('value').eq('key', 'hours'); hrs = JSON.parse(JSON.stringify({ ...DEFAULT_HOURS, ...(r.data?.[0]?.value || {}) })); }
       catch { hrs = JSON.parse(JSON.stringify(DEFAULT_HOURS)); }
-      hView = hrs.mode;
+      if (!Array.isArray(hrs.schools)) hrs.schools = hrs.mode === '방학' ? [{ name: '', start: today(), end: today() }] : [];   // 예전 설정: 손으로 켜 둔 상태를 기간으로 옮김
+      hView = modeOn(hrs);
     }
     const DN = ['', '월', '화', '수', '목', '금', '토', '일'];
+    const sch = [...(hrs.schools || [])].sort((a, b) => (a.start < b.start ? -1 : 1)).filter((p) => p.end >= addDays(today(), -60));
     const off = [...(hrs.off || [])].sort((a, b) => (a.date < b.date ? -1 : 1)).filter((o) => o.date >= addDays(today(), -7));
     el.innerHTML = `<div class="set-h"><h3>운영 시간 휴원일</h3><span>등원 기준 자동 하원</span></div>
-      <div class="hr-mode"><span>지금 운영</span><div class="seg" id="hr-mode">${['학기', '방학'].map((m) => `<button type="button" data-m="${m}" class="${hrs.mode === m ? 'on' : ''}">${modeLabel(m)}</button>`).join('')}</div></div>
-      <p class="sub-s hr-note">윈터/썸머스쿨은 학원이 정한 기간에만 켭니다. 학교별 방학(학사일정)과는 따로이며, 켜면 운영 시간과 코칭(플랜 코칭, 점검 코칭)이 윈터/썸머스쿨용으로 바뀝니다.</p>
+      <div class="hr-mode"><span>지금 운영</span><b>${modeLabel(modeOn(hrs))}</b>${(() => { const t0 = today(), cur = sch.find((p) => p.start <= t0 && t0 <= p.end), nx = sch.find((p) => p.start > t0);
+        return cur ? `<em>${short(cur.end)}까지</em>` : nx ? `<em>${short(nx.start)}부터 윈터/썸머스쿨</em>` : ''; })()}</div>
+      <h4 class="hr-h4">윈터/썸머스쿨 기간</h4>
+      <ul class="hr-off">${sch.map((p) => `<li><b>${short(p.start)} ~ ${short(p.end)}</b><span>${esc(p.name || '')}${p.end < today() ? ' 끝남' : ''}</span><button type="button" class="icon-btn sm" data-sch="${esc(p.start)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
+      <div class="hr-add hr-add4"><input id="hr-sn" placeholder="이름 (예: 2027 윈터스쿨)" maxlength="20"><input type="date" id="hr-ss" aria-label="시작일"><input type="date" id="hr-se" aria-label="끝나는 날"><button type="button" class="btn btn-gray btn-sm" id="hr-sadd">추가</button></div>
+      <p class="sub-s hr-note">기간 첫날이 되면 운영 시간과 코칭(플랜 코칭, 점검 코칭)이 자동으로 윈터/썸머스쿨용으로 바뀌고, 끝난 다음 날 학기로 돌아옵니다. 학교별 방학(학사일정)과는 따로입니다.</p>
       <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${modeLabel(m)} 운영 시간</button>`).join('')}</div>
       <div class="hr-grid">${[1, 2, 3, 4, 5, 6].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
         <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
@@ -322,7 +328,14 @@ export async function renderSettings(body, { me } = {}) {
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>
       <div class="hr-f"><p class="err" id="hr-err"></p><button type="button" class="btn btn-primary btn-sm" id="hr-save">저장</button></div>`;
-    $('#hr-mode', el).addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { hrs.mode = b.dataset.m; hView = b.dataset.m; drawHours(); } });
+    $('#hr-sadd', el).addEventListener('click', () => {
+      const a = $('#hr-ss', el).value, b = $('#hr-se', el).value;
+      if (!a || !b) return toast('시작일과 끝나는 날을 고르세요');
+      if (b < a) return toast('끝나는 날이 시작일보다 빠릅니다');
+      if ((hrs.schools || []).some((p) => p.start <= b && a <= p.end)) return toast('다른 기간과 겹칩니다');
+      hrs.schools = [...(hrs.schools || []), { name: $('#hr-sn', el).value.trim(), start: a, end: b }]; drawHours();
+    });
+    $$('[data-sch]', el).forEach((b) => b.addEventListener('click', () => { hrs.schools = (hrs.schools || []).filter((p) => p.start !== b.dataset.sch); drawHours(); }));
     $('#hr-view', el).addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) { hView = b.dataset.v; drawHours(); } });
     $$('.hr-grid input', el).forEach((i) => i.addEventListener('change', () => { hrs[hView] = hrs[hView] || {}; const d = i.dataset.d; hrs[hView][d] = hrs[hView][d] || ['', '']; hrs[hView][d][Number(i.dataset.i)] = i.value; }));
     $('#hr-add', el).addEventListener('click', () => {
@@ -335,6 +348,7 @@ export async function renderSettings(body, { me } = {}) {
       for (const m of ['학기', '방학']) for (let d = 1; d <= 6; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }
       const btn = e.currentTarget; btn.disabled = true;
       try {
+        hrs.mode = modeOn(hrs);   // 예전 서버용으로 지금 상태도 같이 적어 둠
         const { error } = await sb.from('app_settings').upsert({ key: 'hours', value: hrs, updated_at: new Date().toISOString() }, { onConflict: 'key' });
         if (error) throw error;
         setHours(hrs); toast('저장했습니다');

@@ -502,7 +502,9 @@ var DEFAULT_CLOSE = { 학기: { 6: '20:00', 7: '18:00' }, 방학: { 6: '18:00', 
 function closeOf_(d) {
   var row = readTable_('app_settings').filter(function (r) { return r.key === 'hours'; })[0], h = (row && row.value) || {};
   if ((h.off || []).some(function (o) { return o.date === d; })) return null;
-  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u')), mode = h.mode || '학기';
+  // 윈터/썸머스쿨 기간(schools)이 적혀 있으면 그 날짜가 기간 안인지로 정함 (없으면 예전처럼 mode)
+  var dow = Number(Utilities.formatDate(new Date(d + 'T12:00:00+09:00'), TZ, 'u'));
+  var mode = Object.prototype.toString.call(h.schools) === '[object Array]' ? (h.schools.some(function (p) { return p.start <= d && d <= p.end; }) ? '방학' : '학기') : (h.mode || '학기');
   var v = h[mode] && h[mode][dow];
   return (v && v[1]) || (DEFAULT_CLOSE[mode] && DEFAULT_CLOSE[mode][dow]) || '23:00';
 }

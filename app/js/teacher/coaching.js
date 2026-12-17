@@ -1,4 +1,4 @@
-// 학기 / 방학을 따로 봄: 학기 = 주 1회, 방학 = 주 2회(플랜 코칭 · 점검 코칭). 지금 운영 중인 쪽은 설정 → 운영 시간에서 정함
+// 학기 / 방학(윈터/썸머스쿨)을 따로 봄: 학기 = 주 1회, 방학 = 주 2회(플랜 코칭 · 점검 코칭). 지금 어느 쪽인지는 설정에 적어 둔 기간으로 자동
 // 선생님 · 코칭: 맨 위 이전/현재/다음 타임 → 아래 코칭 요일별 시간표(보기용)
 // 이름을 누르면 상담이 열림 · [시간 변경]을 켜면 학생을 끌어다(또는 눌러서) 다른 칸으로 옮겨 코칭 시간을 바꿈 (오늘부터 적용)
 import { $, $$, esc, toast, sheet, X } from '../ui.js';
@@ -48,7 +48,7 @@ export async function renderCoaching(body) {
   $('#cfgBtn').addEventListener('click', openSettings);
   const paintTerm = () => {
     $$('#co-term button').forEach((b) => b.classList.toggle('on', b.dataset.m === st.term));
-    $('#co-edit-t').innerHTML = `학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요 <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 운영으로 바꾸면 적용`}</b> 미배정 칸에 놓으면 해제`;
+    $('#co-edit-t').innerHTML = `학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요 <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 기간이 되면 적용`}</b> 미배정 칸에 놓으면 해제`;
   };
   $('#co-term').addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === st.term) return;
@@ -169,7 +169,7 @@ export async function renderCoaching(body) {
       if (st.edit) { st.sel = st.sel === b.dataset.key ? null : b.dataset.key; $$('.coach-wrap .stu').forEach((x) => x.classList.toggle('sel', x.dataset.key === st.sel)); return; }
       const u = unitOf(b.dataset.key); if (!u) return;
       if (!u.slot) { setEdit(true); st.sel = u.key; draw(); return; }   // 미배정 → 바로 배정 모드
-      if (!live()) return toast(`설정에서 ${modeLabel(st.term)} 운영으로 바꾼 뒤에 상담을 열 수 있습니다`);
+      if (!live()) return toast(`${modeLabel(st.term)} 기간이 시작되면 상담을 열 수 있습니다`);
       location.hash = `#/consult?sid=${u.s.id}&on=${onDay(u.slot.weekday)}`;
     });
   }
