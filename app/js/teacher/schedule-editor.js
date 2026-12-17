@@ -5,7 +5,7 @@ import { $, $$, esc, toast, fadeOut, sheet, X } from '../ui.js';
 import { DOW, today, addMonths, addDays, mondayOf, isoDow, short, hm, toMin } from '../date.js';
 import {
   loadStudentSchedules, groupSchedules, addSchedule, endSchedule, periodLabel,
-  getCoachConfig, slotTimes, loadCoachingSlots, setCoachingSlot, logScheduleRequest, loadVacations, withTerm, isVacation,
+  getCoachConfig, slotTimes, loadCoachingRows, setCoachingSlot, coachMode, COACH_TYPES, coachTypeOf, logScheduleRequest, loadVacations, withTerm, isVacation,
 } from '../data/schedules.js';
 import { subjectLabel, ACADEMY_DETAILS } from '../data/academy.js';
 import { SUBJECTS } from '../data/students.js';
@@ -19,12 +19,12 @@ const DAY_START = 8 * 60, DAY_END = 23 * 60, HOUR_PX = 40;
 export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null, adding = false } = {}) {
   const keepScroll = $('.drawer-body', root)?.scrollTop || 0;   // 다시 그릴 때 스크롤 위치 유지
   if (!root.firstElementChild) root.innerHTML = '<div class="drawer-body"><div class="empty">불러오는 중</div></div>';
-  let rows, cfg = null, allSlots = new Map(), vac = [];
+  let rows, cfg = null, allSlots = [], vac = [];
   try {
     [rows, cfg, allSlots, vac] = await Promise.all([
       loadStudentSchedules(stu.id),
       canCoach ? getCoachConfig() : null,
-      canCoach ? loadCoachingSlots() : new Map(),
+      canCoach ? loadCoachingRows() : [],
       loadVacations(),
     ]);
     withTerm(rows, stu.school, vac);
@@ -33,7 +33,9 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   const t = today();
   const thisMon = mondayOf(t);
   const mon = week && week >= addDays(thisMon, -28) ? week : thisMon;
-  const coach = rows.filter((r) => r.category === '코칭' && r.valid_from <= t).sort((a, b) => b.valid_from.localeCompare(a.valid_from))[0];
+  // 코칭: 학기 = 하나, 방학 = 플랜 · 점검 (지금 운영 중인 쪽만)
+  const cTypes = COACH_TYPES[coachMode()];
+  const coachOf = (type) => rows.filter((r) => r.category === '코칭' && r.valid_from <= t && (!r.valid_to || r.valid_to >= t) && (cTypes.length === 1 || coachTypeOf({ ...r, term: '방학' }) === type)).sort((a, b) => b.valid_from.localeCompare(a.valid_from))[0];
   const groups = groupSchedules(rows.filter((r) => r.category !== '코칭' && !r.makeup && (!r.valid_to || r.valid_to >= t)));
   // 기간이 정해진 일정만 따로: 이번 주만 · ~12/31까지 · 12/1부터
   const md2 = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
@@ -96,7 +98,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           <h4>주간 시간표</h4>
           <div class="wk-nav2">
             <button type="button" class="icon-btn sm" id="wkPrev" aria-label="이전 주"${mon <= addDays(thisMon, -28) ? ' disabled' : ''}>${CHEV_L}</button>
-            <span class="wk-label">${mon === thisMon ? '이번 주' : mon === addDays(thisMon, 7) ? '다음 주' : mon === addDays(thisMon, -7) ? '지난 주' : ''} ${short(mon)} ~ ${short(addDays(mon, 6))}</span>
+            <span class="wk-label">${mon === thisMon ? '이번 주' : mon === addDays(thisMon, 7) ? '다음 주' : mon === addDays(thisMon, -7) ? '지난 주' : ''} ${short(mon)} ~ ${short(addDays(mon, 5))}</span>
             <button type="button" class="icon-btn sm" id="wkNext" aria-label="다음 주">${CHEV_R}</button>
             ${[0, 1, 2, 3, 4, 5, 6].some((i) => isVacation(stu.school, addDays(mon, i), vac)) ? '<span class="pill pill-green">방학</span>' : ''}
           </div>
@@ -110,18 +112,18 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
       <div class="sched-cols${editing || adding ? ' focus' : ''}">
         <div>
           <div class="sched-sec">
-            <h4>코칭</h4>
-            <div class="sched-row">
-              <span class="pill ${CAT_PILL['코칭']}">코칭</span>
+            <h4>코칭${cTypes.length > 1 ? ' <small class="h-sub">윈터/썸머스쿨</small>' : ''}</h4>
+            ${cTypes.map((type, k) => { const coach = coachOf(type); return `<div class="sched-row">
+              <span class="pill ${CAT_PILL['코칭']}">${type || '코칭'}</span>
               <div class="sched-main">${coach ? `<b>${DOW[coach.weekday]}요일 ${hm(coach.start_time)}~${hm(coach.end_time)}</b>` : '<span class="sub">미배정</span>'}
-                <span class="sub" id="c-warn"></span></div>
-              ${canCoach && coach ? '<button type="button" class="btn btn-sm btn-danger-text" id="c-clear">해제</button>' : ''}
+                <span class="sub" data-cw="${k}"></span></div>
+              ${canCoach && coach ? `<button type="button" class="btn btn-sm btn-danger-text" data-cx="${k}">해제</button>` : ''}
             </div>
-            ${canCoach ? `<div class="coach-pick">
-              <div class="seg" id="c-day">${[...cfg.days].sort().map((d) => `<button type="button" data-v="${d}">${DOW[d]}</button>`).join('')}</div>
-              <div class="input"><select id="c-time" aria-label="코칭 시간"></select></div>
-              <button type="button" class="btn btn-primary btn-sm" id="c-save">${coach ? '변경' : '배정'}</button>
-            </div>` : ''}
+            ${canCoach ? `<div class="coach-pick" data-cp="${k}">
+              <div class="seg" data-cd>${[...cfg.days].sort().map((d) => `<button type="button" data-v="${d}">${DOW[d]}</button>`).join('')}</div>
+              <div class="input"><select data-ct aria-label="코칭 시간"></select></div>
+              <button type="button" class="btn btn-primary btn-sm" data-cs>${coach ? '변경' : '배정'}</button>
+            </div>` : ''}`; }).join('')}
           </div>
 
           <div class="sched-sec se-sec">
@@ -146,7 +148,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
           <div data-step="2" hidden>
           <div class="field"><span class="lbl">요일 <span class="opt">여러 개 골라도 돼요</span></span>
-            <div class="chips days" id="a-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" class="chip-t" data-v="${d}">${DOW[d]}</button>`).join('')}</div></div>
+            <div class="chips days" id="a-days">${[1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="chip-t" data-v="${d}">${DOW[d]}</button>`).join('')}</div></div>
           <div class="field"><span class="lbl">시간<button type="button" class="link-s t-mode" id="a-same" hidden></button></span>
             <div id="a-times"></div></div>
           </div>
@@ -175,33 +177,36 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   if (mon >= thisMon && !student) wireGridEdit($('.wk', root), { rows, stu, isStudent: student, onChanged: () => again() });   // 지난 주는 잠금
 
   /* ---------- 코칭 타임 배정 ---------- */
-  if (canCoach) {
+  if (canCoach) cTypes.forEach((type, k) => {
+    const coach = coachOf(type), box = $(`[data-cp="${k}"]`, root), warn = $(`[data-cw="${k}"]`, root);
     const pick = { day: coach?.weekday ?? [...cfg.days].sort()[0], time: coach ? hm(coach.start_time) : null };
-    const count = (d, tm) => [...allSlots.entries()].filter(([sid, r]) => sid !== stu.id && r.weekday === d && hm(r.start_time) === tm).length;
-    const fixed = rows.filter((r) => r.category !== '코칭' && r.valid_from <= t);
+    const count = (d, tm) => allSlots.filter((r) => r.student_id !== stu.id && r.weekday === d && hm(r.start_time) === tm).length;
+    const fixed = rows.filter((r) => r.category !== '코칭' && r.valid_from <= t && !(type && r.category === '학교'));   // 방학에는 학교 수업과 겹침을 안 봄
     const clash = (d, tm) => fixed.find((r) => r.weekday === d && toMin(r.start_time) < toMin(tm) + cfg.minutes && toMin(r.end_time) > toMin(tm));
+    const sel = $('[data-ct]', box);
     const drawPick = () => {
-      $$('#c-day button', root).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === pick.day));
-      $('#c-time', root).innerHTML = slotTimes(cfg).map((tm) => {
+      $$('[data-cd] button', box).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === pick.day));
+      sel.innerHTML = slotTimes(cfg).map((tm) => {
         const n = count(pick.day, tm), c = clash(pick.day, tm);
-        return `<option value="${tm}"${tm === pick.time ? ' selected' : ''}>${tm}${n ? ` ${n}명` : ''}${c ? ` ${c.title} 겹침` : ''}</option>`;
+        return `<option value="${tm}"${tm === pick.time ? ' selected' : ''}>${tm}${n ? ` ${n}명` : ''}${c ? ` ${c.title} 겹침` : ''}</option>`;
       }).join('');
-      if (!pick.time || !slotTimes(cfg).includes(pick.time)) pick.time = $('#c-time', root).value;
+      if (!pick.time || !slotTimes(cfg).includes(pick.time)) pick.time = sel.value;
       const c = clash(pick.day, pick.time);
-      $('#c-warn', root).textContent = c ? `선택한 시간이 ${c.title}(${hm(c.start_time)}~${hm(c.end_time)})과 겹칩니다.` : '';
+      warn.textContent = c ? `선택한 시간이 ${c.title}(${hm(c.start_time)}~${hm(c.end_time)})과 겹칩니다.` : '';
     };
-    $('#c-day', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pick.day = Number(b.dataset.v); drawPick(); } });
-    $('#c-time', root).addEventListener('change', (e) => { pick.time = e.target.value; drawPick(); });
+    $('[data-cd]', box).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { pick.day = Number(b.dataset.v); drawPick(); } });
+    sel.addEventListener('change', (e) => { pick.time = e.target.value; drawPick(); });
     drawPick();
-    $('#c-save', root).addEventListener('click', async () => {
-      try { await setCoachingSlot(stu.id, { weekday: pick.day, start: pick.time }, cfg); toast(`코칭 ${DOW[pick.day]} ${pick.time}`); again(); }
+    const nm = type ? `${type} 코칭` : '코칭';
+    $('[data-cs]', box).addEventListener('click', async () => {
+      try { await setCoachingSlot(stu.id, { weekday: pick.day, start: pick.time }, cfg, { type }); toast(`${nm} ${DOW[pick.day]} ${pick.time}`); again(); }
       catch (e) { toast('저장 실패: ' + e.message); }
     });
-    $('#c-clear', root)?.addEventListener('click', async () => {
-      try { await setCoachingSlot(stu.id, null, cfg); toast('코칭 배정 해제'); again(); }
+    $(`[data-cx="${k}"]`, root)?.addEventListener('click', async () => {
+      try { await setCoachingSlot(stu.id, null, cfg, { type }); toast(`${nm} 배정 해제`); again(); }
       catch (e) { toast('저장 실패: ' + e.message); }
     });
-  }
+  });
 
   /* ---------- 일정 추가 ---------- */
   const paint = () => {
@@ -380,7 +385,7 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
       .filter((r) => toMin(r.end_time) > DAY_START && toMin(r.start_time) < DAY_END)
       .sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
   };
-  const items = [1, 2, 3, 4, 5, 6, 7].map(dayItems);
+  const items = [1, 2, 3, 4, 5, 6].map(dayItems);   // 일요일은 운영하지 않음
 
   // 눈금(scale): 분 → 높이(px)
   const mkScale = (sq) => {
@@ -442,7 +447,7 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
       const geo = `left:calc(${(it._lane / n) * 100}% + 2px);width:calc(${100 / n}% - 4px)`;
       return `<div class="blk blk-${it.category}${isTemp(it) ? ' temp' : ''}${thin ? ' thin' : ''}${off ? ' off' : ''}${it._stack ? ' st-' + it._stack : ''}${it.makeup && it.category === '학원' ? ' mk' : ''}" data-sid="${esc(String(it.id))}" data-date="${date}" style="top:${top}px;height:${h - 2}px;${geo}"
         title="${esc(`${it.title} ${hm(it.start_time)}~${hm(it.end_time)}`)}">
-        ${(() => { const tag = off ? '<em class="blk-tag">휴강</em>' : it.makeup && it.category === '학원' ? '<em class="blk-tag">보강</em>' : ''; const name = esc(it.category === '코칭' ? `코칭 ${hm(it.start_time)}` : it.title);
+        ${(() => { const tag = off ? '<em class="blk-tag">휴강</em>' : it.makeup && it.category === '학원' ? '<em class="blk-tag">보강</em>' : ''; const name = esc(it.category === '코칭' ? `${/^(플랜|점검) 코칭$/.test(it.title || '') ? it.title.slice(0, 2) : '코칭'} ${hm(it.start_time)}` : it.title);
           return thin ? `<b>${tag}${name}</b>` : `${tag}<b>${name}</b><span>${hm(it.start_time)}~<wbr>${hm(it.end_time)}</span>`; })()}</div>`;
     }).join('');
     // 지금 시각 파란 줄 (오늘 칸, 시간표 범위 안일 때)
@@ -463,7 +468,7 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
   };
 
   return `<div class="wk-grid${split ? ' split' : ''}">
-    ${axis(W)}${[1, 2, 3, 4, 5].map(col).join('')}${split ? axis(E, ' wk-axis2') : ''}${[6, 7].map(col).join('')}
+    ${axis(W)}${[1, 2, 3, 4, 5].map(col).join('')}${split ? axis(E, ' wk-axis2') : ''}${[6].map(col).join('')}
   </div>`;
 }
 

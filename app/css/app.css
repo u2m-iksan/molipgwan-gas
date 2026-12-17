@@ -386,7 +386,7 @@ button,a,input,label{touch-action:manipulation;-webkit-tap-highlight-color:trans
 .lg::before{border:1px solid rgba(0,0,0,.06)}
 .lg-학교{--c:#DDE1E6}.lg-학원{--c:#C6DCFC}.lg-기타{--c:#F5DCB8}.lg-코칭{--c:#BFE6D0}
 
-.wk-grid{position:relative;display:grid;grid-template-columns:36px repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
+.wk-grid{position:relative;display:grid;grid-template-columns:36px repeat(6,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff}
 .wk-day{height:40px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;border-bottom:1px solid var(--line);background:var(--surface2)}
 .wk-day span{font-size:12px;font-weight:500;color:var(--sub)}
 .wk-col{position:relative;border-left:1px solid var(--line);z-index:1}
@@ -398,7 +398,7 @@ button,a,input,label{touch-action:manipulation;-webkit-tap-highlight-color:trans
 .wk-axis .wk-body span:first-child{transform:none}
 .wk-ln{position:absolute;left:0;right:0;border-top:1px solid #F0F2F4;pointer-events:none}
 .wk-ln.sq{border-top-style:dashed;border-color:#F4F5F7}
-.wk-grid.split{grid-template-columns:36px repeat(5,minmax(0,1fr)) 30px repeat(2,minmax(0,1fr))}
+.wk-grid.split{grid-template-columns:36px repeat(5,minmax(0,1fr)) 30px repeat(1,minmax(0,1fr))}
 .wk-axis2,.wk-col.wk-wkend{border-left:2px solid #C4CAD2}
 .wk-axis2+.wk-col{border-left:none}
 .wk-axis2 .wk-body span{right:5px}
@@ -908,7 +908,7 @@ body.has-foot .toast{bottom:92px}
   .sa-main>.card{flex:0 0 calc(100% - 24px);margin:0 12px;scroll-snap-align:center;height:100%}
   .sa-tt{overflow:hidden;padding:12px 10px 10px!important}
   .sa-tt .sa-h{padding:0 4px}
-  .sa-tt .wk-grid{min-width:0;grid-template-columns:24px repeat(7,minmax(0,1fr));border-radius:10px}
+  .sa-tt .wk-grid{min-width:0;grid-template-columns:24px repeat(6,minmax(0,1fr));border-radius:10px}
   .sa-tt .wk-day{font-size:11.5px;height:40px;flex-direction:column;gap:0;line-height:1.2}
   .sa-tt .wk-day span{font-size:10.5px}
   .sa-tt .wk-axis .wk-body span{font-size:9.5px;right:3px}
@@ -1408,7 +1408,7 @@ body.has-foot .toast{bottom:92px}
 .pa-tt-h{display:flex;align-items:baseline;justify-content:space-between;padding:0 4px 10px}
 .pa-tt-h h3{font-size:16px;font-weight:800}
 .pa-tt-h span{font-size:13px;color:var(--sub)}
-.pa-tt .wk-grid{min-width:0;grid-template-columns:24px repeat(7,minmax(0,1fr));border-radius:10px}
+.pa-tt .wk-grid{min-width:0;grid-template-columns:24px repeat(6,minmax(0,1fr));border-radius:10px}
 .pa-tt .wk-day{font-size:11.5px;height:40px;flex-direction:column;gap:0;line-height:1.2}
 .pa-tt .wk-day span{font-size:10.5px}
 .pa-tt .wk-axis .wk-body span{font-size:9.5px;right:3px}

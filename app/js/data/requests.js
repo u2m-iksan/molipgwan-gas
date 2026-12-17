@@ -2,7 +2,7 @@
 //  승인하면: 결석 = 그날 하루 '결석' 일정(미등원 · 지각으로 안 뜸) / 외출 = 그 시간 '외출' 일정 / 코칭 변경 = 확인만(코칭 탭에서 옮김)
 import { sb } from '../sb.js';
 import { today, isoDow, toMin, toTime, DOW } from '../date.js';
-import { loadCoachingSlots, getCoachConfig } from './schedules.js';
+import { loadCoachingRows, getCoachConfig } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
 export const REQ_KINDS = ['결석', '외출', '코칭 변경'];
@@ -32,11 +32,13 @@ export async function decide(req, ok, by) {
   let override_id = null;
   const w = req.kind === '코칭 변경' ? wantSlot(req) : null;
   if (ok && w) {
-    const [slots, cfg] = await Promise.all([loadCoachingSlots(), getCoachConfig()]);
-    const cur = slots.get(req.student_id);
+    const [slots, cfg] = await Promise.all([loadCoachingRows(), getCoachConfig()]);
+    // 방학에는 코칭이 둘(플랜 · 점검): 신청한 날짜의 요일에 있는 코칭을 옮김
+    const mine = slots.filter((r) => r.student_id === req.student_id);
+    const cur = mine.find((r) => r.weekday === isoDow(req.on_date)) || mine[0];
     const base = { student_id: req.student_id, category: '코칭', note: reqNote(req), created_at: new Date().toISOString() };
     if (cur && cur.weekday === isoDow(req.on_date)) check(await sb.from('schedule_overrides').insert({ ...base, schedule_id: cur.id, on_date: req.on_date, action: '취소', title: cur.title || '대면 코칭' }));
-    override_id = check(await sb.from('schedule_overrides').insert({ ...base, on_date: w.date, action: '추가', title: '대면 코칭',
+    override_id = check(await sb.from('schedule_overrides').insert({ ...base, on_date: w.date, action: '추가', title: cur?.title || '대면 코칭',
       start_time: w.time, end_time: toTime(toMin(w.time) + (cfg.minutes || 30)) }).select('id').single()).id;
   }
   if (ok && (req.kind === '결석' || req.kind === '외출')) {

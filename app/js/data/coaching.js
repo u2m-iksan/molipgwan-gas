@@ -2,7 +2,7 @@
 // 계획 한 장 = 상담일 ~ 다음 상담일. 상담 1회 = 지난 계획 마감 + 새 계획 + 보고 1개.
 import { sb } from '../sb.js';
 import { today, addDays, mondayOf, short } from '../date.js';
-import { loadVacations, loadOverrides, applyOverrides } from './schedules.js';
+import { loadVacations, loadOverrides, applyOverrides, coachView } from './schedules.js';
 import { syncConsultBean } from './rewards.js';
 import { GAS, LINKS } from '../app-role.js';
 
@@ -23,7 +23,10 @@ export async function loadWeekCoachings(base = today()) {
   const reps = rows.length ? check(await sb.from('reports').select('coaching_id,summary,subject_feedback,published_at').in('coaching_id', rows.map((r) => r.id))) : [];
   const byC = new Map(reps.map((x) => [x.coaching_id, x]));
   for (const r of rows) { const x = byC.get(r.id); r.reported = !!(x && (x.summary || (x.subject_feedback || []).length || x.published_at)); }
-  return new Map(rows.map((r) => [r.student_id, r]));
+  // 방학에는 한 주에 두 번이라 날짜별로도 찾을 수 있게
+  const map = new Map(rows.map((r) => [r.student_id, r]));
+  map.byDate = new Map(rows.map((r) => [`${r.student_id}|${r.scheduled_on}`, r]));
+  return map;
 }
 // 진행 중인 계획: Map(studentId → plan)
 export async function loadOpenPlans() {
@@ -368,7 +371,7 @@ export async function loadAllPlans() {
   const [students, plans, sched] = await Promise.all([
     sb.from('students').select('*').eq('status', '재원').then(check).then((r) => r.filter((s) => s.coaching !== false)),   // 코칭 안 하는 학생 빼고 (SQL 32)
     sb.from('plans').select('id,student_id,start_date,due_date,author_role,status').neq('status', '마감').then(check),
-    sb.from('schedules').select('*').in('category', ['학원', '코칭']).then(check),
+    sb.from('schedules').select('*').in('category', ['학원', '코칭']).then(check).then(coachView),
   ]);
   const vac = await loadVacations();
   const t = today();
@@ -397,7 +400,7 @@ export async function loadWeekReports(mon) {
   const sun = addDays(mon, 6);
   const [students, slots, coachings] = await Promise.all([
     sb.from('students').select('*').eq('status', '재원').then(check).then((r) => r.filter((s) => s.coaching !== false)),
-    sb.from('schedules').select('student_id,weekday,start_time,valid_from,valid_to').eq('category', '코칭').then(check),
+    sb.from('schedules').select('student_id,category,title,term,weekday,start_time,valid_from,valid_to').eq('category', '코칭').then(check).then(coachView),
     sb.from('coachings').select('id,student_id,scheduled_on,held_on,kind').gte('scheduled_on', mon).lte('scheduled_on', sun).then(check),
   ]);
   const reports = coachings.length ? check(await sb.from('reports').select('*').in('coaching_id', coachings.map((c) => c.id))) : [];

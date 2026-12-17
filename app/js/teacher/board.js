@@ -3,7 +3,7 @@ import { $, esc } from '../ui.js';
 import { sb } from '../sb.js';
 import { DOW, today, isoDow, hm, toMin } from '../date.js';
 import { loadStudents } from '../data/students.js';
-import { loadCoachingSlots, getPeriods, DEFAULT_PERIODS } from '../data/schedules.js';
+import { loadCoachingRows, coachTypeOf, getPeriods, DEFAULT_PERIODS } from '../data/schedules.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const kst = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return d; };
@@ -75,15 +75,16 @@ export async function openBoard() {
 
   // 오늘 코칭 순서
   try {
-    const [students, slots] = await Promise.all([loadStudents(), loadCoachingSlots()]);
+    const [students, slots] = await Promise.all([loadStudents(), loadCoachingRows()]);
     const d = isoDow(today());
-    const list = students.filter((x) => x.status === '재원' && slots.get(x.id)?.weekday === d)
-      .map((x) => ({ s: x, slot: slots.get(x.id) })).sort((a, b) => toMin(a.slot.start_time) - toMin(b.slot.start_time));
+    const by = new Map(students.filter((x) => x.status === '재원').map((x) => [x.id, x]));
+    const list = slots.filter((r) => r.weekday === d && by.has(r.student_id))
+      .map((r) => ({ s: by.get(r.student_id), slot: r })).sort((a, b) => toMin(a.slot.start_time) - toMin(b.slot.start_time));
     const nowMin = kst().getHours() * 60 + kst().getMinutes();
     $('#bd-coach', el).innerHTML = list.length ? list.map(({ s, slot }) => {
       const st = toMin(slot.start_time), en = toMin(slot.end_time);
       const cls = nowMin >= en ? 'done' : nowMin >= st ? 'now' : '';
-      return `<li class="${cls}"><span>${hm(slot.start_time)}</span><b>${esc(s.name)}</b>${cls === 'now' ? '<em>상담 중</em>' : ''}</li>`;
+      return `<li class="${cls}"><span>${hm(slot.start_time)}</span><b>${esc(s.name)}${coachTypeOf(slot) ? ` <small>${coachTypeOf(slot)}</small>` : ''}</b>${cls === 'now' ? '<em>상담 중</em>' : ''}</li>`;
     }).join('') : '<li class="bd-muted">오늘 코칭이 없습니다.</li>';
   } catch { $('#bd-coach', el).innerHTML = '<li class="bd-muted">불러오기 실패</li>'; }
 

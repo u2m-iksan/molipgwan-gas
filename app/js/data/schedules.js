@@ -1,18 +1,34 @@
 // 일정 · 코칭 시간 · 설정
 import { sb } from '../sb.js';
 import { today, addDays, mondayOf, toMin, toTime, hm, isoDow } from '../date.js';
+import { getHours } from './att-rules.js';
 
 function check(res) { if (res.error) throw res.error; return res.data; }
 
 /* ---------- 코칭 설정 ---------- */
+// 학기 · 방학을 따로 둠. 지금 어느 쪽인지는 설정 → 운영 시간의 '지금 운영'(학기 / 방학)
+//  학기: 주 1회 '대면 코칭' / 방학: 주 2회 '플랜 코칭' + '점검 코칭'
 export const COACH_DEFAULT = { days: [1, 4], start: '19:00', end: '23:00', minutes: 30 };
+export const COACH_VAC_DEFAULT = { days: [1, 2, 3, 4, 5], start: '14:00', end: '22:00', minutes: 30 };
+export const coachMode = () => (getHours().mode === '방학' ? '방학' : '학기');
+export const COACH_TYPES = { 학기: [''], 방학: ['플랜', '점검'] };
+export const coachTitle = (type) => (type ? `${type} 코칭` : '대면 코칭');
+export const coachTermOf = (r) => r.term || '학기';
+export const coachTypeOf = (r) => (coachTermOf(r) === '방학' ? (r.title === '점검 코칭' ? '점검' : '플랜') : '');
+// 일반 화면(시간표 · 오늘 일정)에 넘길 때: 지금 운영 중인 쪽 코칭만 남김
+export const coachView = (rows) => rows.filter((r) => r.category !== '코칭' || coachTermOf(r) === coachMode())
+  .map((r) => (r.category === '코칭' && r.term ? { ...r, term: null } : r));
 
-export async function getCoachConfig() {
-  const row = check(await sb.from('app_settings').select('value').eq('key', 'coaching').maybeSingle());
-  return { ...COACH_DEFAULT, ...(row?.value || {}) };
+async function coachRaw() { return check(await sb.from('app_settings').select('value').eq('key', 'coaching').maybeSingle())?.value || {}; }
+export async function getCoachConfig(term = coachMode()) {
+  const raw = await coachRaw(), { vac, ...sem } = raw;
+  const c = term === '방학' ? { ...COACH_VAC_DEFAULT, ...(vac || {}) } : { ...COACH_DEFAULT, ...sem };
+  return { ...c, days: (c.days || []).filter((d) => d >= 1 && d <= 6) };
 }
-export async function saveCoachConfig(cfg) {
-  check(await sb.from('app_settings').upsert({ key: 'coaching', value: cfg, updated_at: new Date().toISOString() }));
+export async function saveCoachConfig(cfg, term = coachMode()) {
+  const raw = await coachRaw(), { vac, ...sem } = raw;
+  const value = term === '방학' ? { ...sem, vac: cfg } : { ...cfg, ...(vac ? { vac } : {}) };
+  check(await sb.from('app_settings').upsert({ key: 'coaching', value, updated_at: new Date().toISOString() }));
 }
 // 설정으로 만들어지는 시작 시각 목록: ['19:00','19:30',…]
 export function slotTimes(cfg) {
@@ -41,7 +57,7 @@ export async function loadStudentSchedules(studentId) {
     sb.from('schedules').select('*').eq('student_id', studentId).or(`valid_to.is.null,valid_to.gte.${addDays(mondayOf(today()), -28)}`).order('weekday').order('start_time').then(check),
     loadOverrides([studentId], addDays(mondayOf(today()), -28)),
   ]);
-  return applyOverrides(rows, ovs);
+  return applyOverrides(coachView(rows), ovs);
 }
 
 /* ---------- 휴강 보강 (SQL 29 schedule_overrides) ---------- */
@@ -150,34 +166,40 @@ export async function endSchedule(group) {
 
 /* ---------- 코칭 시간 ---------- */
 // 모든 학생의 현재 코칭 배정: Map(studentId → {id, weekday, start_time, end_time, valid_from})
-export async function loadCoachingSlots() {
-  const rows = check(await activeFilter(sb.from('schedules').select('*').eq('category', '코칭')).lte('valid_from', today()));
+//  방학에는 한 학생에게 둘(플랜 · 점검)이라, 여기서는 플랜 코칭을 대표로 돌려줌. 전부 필요하면 loadCoachingRows
+export async function loadCoachingSlots(term = coachMode()) {
   const map = new Map();
-  for (const r of rows) {
-    const prev = map.get(r.student_id);
-    if (!prev || r.valid_from > prev.valid_from) map.set(r.student_id, r);
-  }
+  for (const r of await loadCoachingRows(term)) { const prev = map.get(r.student_id); if (!prev || coachTypeOf(r) !== '점검') map.set(r.student_id, r); }
   return map;
+}
+// 그 운영(학기 / 방학)의 현재 코칭 배정 전부: 학생 · 종류별로 가장 최근 것 하나씩
+export async function loadCoachingRows(term = coachMode()) {
+  const rows = check(await activeFilter(sb.from('schedules').select('*').eq('category', '코칭')).lte('valid_from', today()))
+    .filter((r) => coachTermOf(r) === term);
+  const by = new Map();
+  for (const r of rows) { const k = `${r.student_id}|${coachTypeOf(r)}`, prev = by.get(k); if (!prev || r.valid_from > prev.valid_from) by.set(k, r); }
+  return [...by.values()];
 }
 
 // 학생들의 학교·학원 일정 (코칭 시간과 겹침 확인용)
 export async function loadAllFixedSchedules() {
-  return check(await activeFilter(sb.from('schedules').select('student_id,weekday,start_time,end_time,title,category,valid_from'))
+  return check(await activeFilter(sb.from('schedules').select('student_id,weekday,start_time,end_time,title,category,valid_from,term'))
     .neq('category', '코칭').lte('valid_from', today()));
 }
 
 // 코칭 타임 배정·변경·해제 (적용일부터). slot = {weekday, start} 또는 null(해제)
-export async function setCoachingSlot(studentId, slot, cfg) {
-  const t = today();
-  const current = check(await activeFilter(sb.from('schedules').select('id,valid_from')
-    .eq('student_id', studentId).eq('category', '코칭')));
+//  opt.term: 학기 / 방학 (기본 = 지금 운영) · opt.type: 방학의 '플랜' / '점검'
+export async function setCoachingSlot(studentId, slot, cfg, opt = {}) {
+  const t = today(), term = opt.term || coachMode(), type = term === '방학' ? (opt.type || '플랜') : '';
+  const current = check(await activeFilter(sb.from('schedules').select('id,valid_from,term,title')
+    .eq('student_id', studentId).eq('category', '코칭'))).filter((r) => coachTermOf(r) === term && coachTypeOf(r) === type);
   const future = current.filter((r) => r.valid_from >= t).map((r) => r.id);
   const past = current.filter((r) => r.valid_from < t).map((r) => r.id);
   if (future.length) check(await sb.from('schedules').delete().in('id', future));
   if (past.length) check(await sb.from('schedules').update({ valid_to: addDays(t, -1) }).in('id', past));
   if (slot) {
     check(await sb.from('schedules').insert({
-      student_id: studentId, category: '코칭', title: '대면 코칭', weekday: slot.weekday,
+      student_id: studentId, category: '코칭', title: coachTitle(type), term, weekday: slot.weekday,
       start_time: slot.start, end_time: toTime(toMin(slot.start) + cfg.minutes), valid_from: t, valid_to: null,
     }));
   }

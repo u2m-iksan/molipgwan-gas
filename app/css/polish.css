@@ -325,8 +325,8 @@ html,body{touch-action:manipulation}
 /* ---------- 폰: 일정 창 시간표도 가로 스크롤 없이 한 화면에 (학생 메인과 같은 압축 규칙) ---------- */
 @media (max-width:640px){
   .wk-scroll{overflow:visible;margin:0;padding:0}
-  .wk-scroll .wk-grid{min-width:0;grid-template-columns:24px repeat(7,minmax(0,1fr));border-radius:10px}
-  .wk-scroll .wk-grid.split{grid-template-columns:24px repeat(5,minmax(0,1fr)) 20px repeat(2,minmax(0,1fr))}
+  .wk-scroll .wk-grid{min-width:0;grid-template-columns:24px repeat(6,minmax(0,1fr));border-radius:10px}
+  .wk-scroll .wk-grid.split{grid-template-columns:24px repeat(5,minmax(0,1fr)) 20px repeat(1,minmax(0,1fr))}
   .wk-scroll .wk-day{font-size:11.5px;height:40px;flex-direction:column;gap:0;line-height:1.2}
   .wk-scroll .wk-day span{font-size:10.5px}
   .wk-scroll .wk-axis .wk-body span{font-size:9.5px;right:3px}
@@ -1377,7 +1377,7 @@ body.is-preview .push-gate{display:none!important}
 .gc-h button{width:28px;height:28px;border-radius:8px;font-size:17px;color:var(--sub)}
 .gc-h button:hover{background:var(--surface)}
 .gc-h button:disabled{opacity:.3}
-.gc-g{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px}
+.gc-g{display:grid;grid-template-columns:repeat(6,1fr);row-gap:2px}
 .gc-g i{font-style:normal;text-align:center;font-size:10.5px;color:var(--sub2,#8B95A1);padding:2px 0 4px}
 .gc-g i:nth-child(6){color:#4E8FF0}.gc-g i:nth-child(7){color:#F04452}
 .gc-g button{height:30px;font-size:12.5px;font-weight:600;color:var(--text);border-radius:0;font-feature-settings:"tnum";position:relative}
@@ -1386,7 +1386,7 @@ body.is-preview .push-gate{display:none!important}
 .gc-g button.rng{background:#F2F6FD}
 .gc-g button.on{background:var(--blue-soft,#EAF2FE);color:var(--blue-dark,#000000)}
 .gc-g button.end{background:var(--blue,#191F28);color:#fff;border-radius:8px}
-.gc-dow .gc-w{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.gc-dow .gc-w{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .gc-dow .gc-w button{height:30px;border-radius:8px;background:var(--surface);font-size:12.5px;font-weight:600;color:var(--sub)}
 .gc-dow .gc-w button.on{background:var(--blue,#191F28);color:#fff}
 .gc-sum{margin:8px 0 0;font-size:12.5px;font-weight:600;color:var(--blue-dark,#000000);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2333,3 +2333,15 @@ button:disabled{cursor:default}
 
 /* 세부 과목명은 옅게 */
 .sj-d{font-style:normal;font-weight:500;color:#8b95a1}
+
+/* 코칭: 학기 / 방학 · 플랜 / 점검 */
+.co-term button{position:relative}
+.co-term button i{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:3px;background:#0E9F55}
+.co-ty{font-style:normal;font-size:11px;font-weight:700;line-height:1;padding:3px 5px;border-radius:5px;flex:none}
+.co-ty.co-p{background:var(--ink,#191f28);color:#fff}
+.co-ty.co-c{background:#fff;color:var(--ink,#191f28);box-shadow:inset 0 0 0 1px #c9ced6}
+.stu .co-ty+small{margin-left:auto}
+.co-none-t{margin:10px 0 6px;font-size:12px;font-weight:700;color:var(--sub)}
+.h-sub{font-size:13px;font-weight:600;color:var(--sub);margin-left:6px}
+.hr-note{margin:8px 0 14px}
+.co-term button{padding-right:16px}

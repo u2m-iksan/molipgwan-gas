@@ -7,7 +7,7 @@ import { getPeriods, savePeriods, DEFAULT_PERIODS } from '../data/schedules.js';
 import { loadTeachers, addTeacher, removeTeacher, updateTeacher, changeMyPassword, teacherId, promoteGrades, lastPromoted, NEXT_GRADE, EVENT_KINDS, loadSchoolEvents, addSchoolEvents, deleteSchoolEvent } from '../data/settings.js';
 import { toMin, today, short, addDays } from '../date.js';
 import { sb } from '../sb.js';
-import { DEFAULT_HOURS, setHours } from '../data/att-rules.js';
+import { DEFAULT_HOURS, setHours, modeLabel } from '../data/att-rules.js';
 import { getKakao, saveKakao } from '../data/chat.js';
 import { LINKS, reloadApp } from '../app-role.js';
 import { getSync, setVacMode, setJoin, runSync, removeCustomSchool } from '../data/school-sync.js';
@@ -312,11 +312,12 @@ export async function renderSettings(body, { me } = {}) {
     const DN = ['', '월', '화', '수', '목', '금', '토', '일'];
     const off = [...(hrs.off || [])].sort((a, b) => (a.date < b.date ? -1 : 1)).filter((o) => o.date >= addDays(today(), -7));
     el.innerHTML = `<div class="set-h"><h3>운영 시간 휴원일</h3><span>등원 기준 자동 하원</span></div>
-      <div class="hr-mode"><span>지금 운영</span><div class="seg" id="hr-mode">${['학기', '방학'].map((m) => `<button type="button" data-m="${m}" class="${hrs.mode === m ? 'on' : ''}">${m}</button>`).join('')}</div></div>
-      <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${m} 시간표</button>`).join('')}</div>
-      <div class="hr-grid">${[1, 2, 3, 4, 5, 6, 7].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
+      <div class="hr-mode"><span>지금 운영</span><div class="seg" id="hr-mode">${['학기', '방학'].map((m) => `<button type="button" data-m="${m}" class="${hrs.mode === m ? 'on' : ''}">${modeLabel(m)}</button>`).join('')}</div></div>
+      <p class="sub-s hr-note">윈터/썸머스쿨은 학원이 정한 기간에만 켭니다. 학교별 방학(학사일정)과는 따로이며, 켜면 운영 시간과 코칭(플랜 코칭, 점검 코칭)이 윈터/썸머스쿨용으로 바뀝니다.</p>
+      <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${modeLabel(m)} 운영 시간</button>`).join('')}</div>
+      <div class="hr-grid">${[1, 2, 3, 4, 5, 6].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
         <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
-      <p class="sub-s">시작 시각은 등원 기준, 끝 시각은 자동 하원 시각입니다.</p>
+      <p class="sub-s">시작 시각은 등원 기준, 끝 시각은 자동 하원 시각입니다. 일요일은 운영하지 않습니다.</p>
       <h4 class="hr-h4">휴원일</h4>
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>
@@ -331,7 +332,7 @@ export async function renderSettings(body, { me } = {}) {
     $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); }));
     $('#hr-save', el).addEventListener('click', async (e) => {
       const err = $('#hr-err', el); err.textContent = '';
-      for (const m of ['학기', '방학']) for (let d = 1; d <= 7; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${m} ${DN[d]}요일 시간을 확인하세요.`); }
+      for (const m of ['학기', '방학']) for (let d = 1; d <= 6; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }
       const btn = e.currentTarget; btn.disabled = true;
       try {
         const { error } = await sb.from('app_settings').upsert({ key: 'hours', value: hrs, updated_at: new Date().toISOString() }, { onConflict: 'key' });

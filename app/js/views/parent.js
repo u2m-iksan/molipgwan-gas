@@ -99,9 +99,12 @@ export async function renderParentHome({ students, onLogout }) {
       const g = $('#pa-grid'); if (!g || root._view !== token || st.view !== 'home') return;
       // 고정 상담 시간 (코칭 배정)
       const t = today();
-      const c = rows.filter((r) => r.category === '코칭' && r.valid_from <= t && (!r.valid_to || r.valid_to >= t)).sort((x, y) => (x.valid_from < y.valid_from ? 1 : -1))[0];
+      //  방학에는 둘(플랜 · 점검): 종류별로 가장 최근 것
+      const cs = new Map();
+      for (const r of rows.filter((r) => r.category === '코칭' && r.valid_from <= t && (!r.valid_to || r.valid_to >= t)).sort((x, y) => (x.valid_from < y.valid_from ? -1 : 1))) cs.set(r.title || '', r);
+      const cl = [...cs.values()].sort((x, y) => x.weekday - y.weekday);
       const cb = $('#pa-coach');
-      if (cb && c) { cb.hidden = false; cb.innerHTML = `<span>정기 상담</span><b>매주 ${DOW[c.weekday]}요일 ${hm(c.start_time)}</b>`; }
+      if (cb && cl.length) { cb.hidden = false; cb.innerHTML = `<span>정기 상담</span><b>매주 ${cl.map((c) => `${DOW[c.weekday]}요일 ${hm(c.start_time)}${cl.length > 1 ? ` ${(c.title || '').replace(' 코칭', '')}` : ''}`).join(', ')}</b>`; }
       // 한 화면에 들어오게: 화면 높이에 맞춤
       const h = Math.round(Math.min(460, Math.max(320, innerHeight * 0.5)));
       g.innerHTML = weekGrid(rows, mondayOf(today()), today(), 40, { fitH: h, squeezeSchool: true, nowLine: true });

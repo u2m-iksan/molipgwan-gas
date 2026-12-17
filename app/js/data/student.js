@@ -183,7 +183,7 @@ export async function loadWeekDone(studentId) {
 //  반환: null(필요 없음) | { reason: 'makeup' | 'none', due, scheduled }
 export function selfPlanNeed(plan, sched, t = today()) {
   const coach = (sched || []).filter((r) => r.category === '코칭' && r.valid_from <= t && (!r.valid_to || r.valid_to >= t))
-    .sort((a, b) => (a.valid_from < b.valid_from ? 1 : -1))[0];
+    .sort((a, b) => (a.title === '점검 코칭') - (b.title === '점검 코칭') || (a.valid_from < b.valid_from ? 1 : -1))[0];   // 방학에는 플랜 코칭 기준
   if (!coach) return plan ? null : { reason: 'none', due: addDays(t, 7), scheduled: null };
   const scheduled = addDays(mondayOf(t), coach.weekday - 1);
   const next = scheduled > t ? scheduled : addDays(scheduled, 7);

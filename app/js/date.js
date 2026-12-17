@@ -1,5 +1,6 @@
 // 날짜 도우미 (모두 한국 시간 기준, 'YYYY-MM-DD' 문자열)
 export const DOW = ['', '월', '화', '수', '목', '금', '토', '일'];   // 1=월 … 7=일
+export const DAYS = [1, 2, 3, 4, 5, 6];   // 운영 요일 (일요일은 문을 열지 않음)
 
 export function today() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });

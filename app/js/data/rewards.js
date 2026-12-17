@@ -6,7 +6,7 @@ import { sb } from '../sb.js';
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
 import { today, isoDow, toMin, nowHM } from '../date.js';
 import { expectedArrival } from './att-rules.js';
-import { todayWithOverrides, loadVacations, isVacation, termOk } from './schedules.js';
+import { todayWithOverrides, loadVacations, isVacation, termOk, coachView } from './schedules.js';
 
 export const SPIN_COST = 5;
 const nowIso = () => new Date().toISOString();
@@ -42,7 +42,7 @@ export async function addCoins(sid, delta, reason, note = null, by = null) {
 /* ---------- 자동 코인 ---------- */
 // 오늘 그 학생 일정 (휴강 · 보강 · 학기/방학 반영)
 async function todaySched(student, t = today()) {
-  const rows = check(await sb.from('schedules').select('*').eq('student_id', student.id).eq('weekday', isoDow(t)));
+  const rows = coachView(check(await sb.from('schedules').select('*').eq('student_id', student.id).eq('weekday', isoDow(t))));
   const vac = await loadVacations().catch(() => []);
   const ov = await todayWithOverrides(rows, t);
   return ov.filter((x) => x.student_id === student.id && x.valid_from <= t && (!x.valid_to || x.valid_to >= t) && termOk(x, isVacation(student.school, t, vac) ? '방학' : '학기'));

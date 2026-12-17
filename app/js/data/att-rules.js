@@ -15,6 +15,8 @@ export const DEFAULT_HOURS = {
   방학: { 1: ['10:00', '23:00'], 2: ['10:00', '23:00'], 3: ['10:00', '23:00'], 4: ['10:00', '23:00'], 5: ['10:00', '23:00'], 6: ['10:00', '18:00'], 7: ['10:00', '18:00'] },
   off: [],
 };
+// 학원 운영 구분의 화면 이름: 안에서는 '방학'으로 저장하지만 학교별 방학(학사일정)과 헷갈리지 않게 '윈터/썸머스쿨'로 보여줌
+export const modeLabel = (m) => (m === '방학' ? '윈터/썸머스쿨' : '학기');
 let HOURS = DEFAULT_HOURS;
 export const setHours = (h) => { HOURS = { ...DEFAULT_HOURS, ...(h || {}) }; };
 export const getHours = () => HOURS;
@@ -84,4 +86,4 @@ export function outInfo(student, att, todaySched, nowMin) {
 // 운영 시간 밖 = 하원 표시 (스톱워치 기록은 그대로, '몰입 중'만 안 띄움)
 //  주중(월~금) 23:00 이후 ~ 다음 날 06:00 · 매일 00:00~06:00. 토요일은 20:00 자동 하원(출결 기록)으로 처리
 export const CLOSE_WEEKDAY = 23 * 60, OPEN_MIN = 6 * 60;
-export const isClosedNow = (isoDay, nowMin) => nowMin < OPEN_MIN || nowMin >= toMin(hoursOf(isoDay)[1]) || !!offDay();
+export const isClosedNow = (isoDay, nowMin) => isoDay === 7 || nowMin < OPEN_MIN || nowMin >= toMin(hoursOf(isoDay)[1]) || !!offDay();

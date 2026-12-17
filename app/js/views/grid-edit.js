@@ -30,7 +30,7 @@ const MAX_DAYS = 62;
 function calHtml() {
   return `<span class="gp-lbl">날짜<small>하루는 한 번 기간은 시작일과 끝날을 눌러요</small></span>
     <div class="gc" id="gc"></div>
-    <div class="gc-dow" id="gc-dow" hidden><span class="gp-lbl">반복 요일</span><div class="gc-w">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('')}</div></div>
+    <div class="gc-dow" id="gc-dow" hidden><span class="gp-lbl">반복 요일</span><div class="gc-w">${[1, 2, 3, 4, 5, 6].map((d) => `<button type="button" data-wd="${d}">${DOW[d]}</button>`).join('')}</div></div>
     <p class="gc-sum" id="gc-sum"></p>`;
 }
 function wireCal(p, d0, onChange) {
@@ -46,20 +46,21 @@ function wireCal(p, d0, onChange) {
   const md = (d) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
   const paint = () => {
     const [y, m] = st.view.split('-').map(Number);
-    const first = `${st.view}-01`, lead = isoDow(first) - 1;
+    const first = `${st.view}-01`, lead = isoDow(first) % 7 ? isoDow(first) - 1 : 0;   // 일요일 칸 없음 (월~토)
     const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const sel = new Set(dates()), maxD = addDays(st.a, MAX_DAYS);
     let cells = '';
     for (let i = 0; i < lead; i++) cells += '<span></span>';
     for (let k = 1; k <= last; k++) {
       const d = `${st.view}-${String(k).padStart(2, '0')}`;
+      if (isoDow(d) === 7) continue;
       const inR = st.b && d >= st.a && d <= st.b;
       const cls = [d === st.a || d === st.b ? 'end' : '', inR ? 'rng' : '', sel.has(d) ? 'on' : '', d === today() ? 'td' : ''].filter(Boolean).join(' ');
       cells += `<button type="button" data-d="${d}" class="${cls}"${d < min ? ' disabled' : ''}>${k}</button>`;
     }
     const prevOk = st.view > min.slice(0, 7);
     box.innerHTML = `<div class="gc-h"><button type="button" data-mv="-1"${prevOk ? '' : ' disabled'} aria-label="이전 달">‹</button><b>${y}년 ${m}월</b><button type="button" data-mv="1" aria-label="다음 달">›</button></div>
-      <div class="gc-g">${['월', '화', '수', '목', '금', '토', '일'].map((x) => `<i>${x}</i>`).join('')}${cells}</div>`;
+      <div class="gc-g">${['월', '화', '수', '목', '금', '토'].map((x) => `<i>${x}</i>`).join('')}${cells}</div>`;
     dowBox.hidden = !st.b;
     dowBox.querySelectorAll('[data-wd]').forEach((b) => b.classList.toggle('on', st.wd.has(Number(b.dataset.wd))));
     const ds = dates();
