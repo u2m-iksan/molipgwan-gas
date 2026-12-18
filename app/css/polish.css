@@ -2486,3 +2486,6 @@ button:disabled{cursor:default}
 .lc-prev-h{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#4e5968}
 .lc-prev-h svg{color:var(--green)}
 @media (max-width:720px){.lc-mode{margin-left:0}.lc-name small{display:none}}
+
+/* 학생: 인강 항목 (강의 번호마다 들음 체크) */
+.sa-item.lec .sa-ac-d{min-width:64px}

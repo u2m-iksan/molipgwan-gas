@@ -22,6 +22,7 @@ import { openRequests } from './request.js';
 import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
 import { openHistory } from './history.js';
 import { openOutSheet } from './out-sheet.js';
+import { loadLectures, lecState, lecItemPrefix, lecName, saveLessons } from '../data/lectures.js';
 import { openGapForm, gapSnoozed } from './gap-form.js';
 import { gapArrivals } from '../data/schedules.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
@@ -229,6 +230,7 @@ ${SUM}
     try { Object.assign(st, await loadOpenPlan(student.id)); }
     catch (e) { $('#plan').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
     st.extra = await loadExtra(student.id, exFrom());
+    st.lecs = st.items.some((i) => (i.title || '').startsWith('인강 ')) ? await loadLectures(student.id).catch(() => []) : [];
     await loadTime();
     drawPlan();
   }
@@ -258,6 +260,13 @@ ${SUM}
     return '-';
   }
   const ac = (i) => academyStat(i, st.plan, st.sched || [], st.progress.get(i.id));
+  // 인강 항목: 계획에 넣은 강의 번호마다 들었는지 체크 (제목 '인강 선생님 강좌 4, 6~8강 (4강)' 에서 번호를 읽음)
+  const lecFor = (i) => (st.lecs || []).find((l) => (i.title || '').startsWith(lecItemPrefix(l))) || null;
+  const lecNums = (i, l) => {
+    const t = (i.title || '').slice(lecItemPrefix(l).length).split('강')[0], out = [];
+    for (const part of t.split(',')) { const [a, b] = part.split('~').map((x) => Number(x.trim())); if (a > 0) for (let n = a; n <= (b >= a ? b : a); n++) out.push(n); }
+    return out;
+  };
   const lastPct = (id) => {
     const it = st.items.find((x) => x.id === id);
     if (it?.academy && st.plan) return ac(it).rate ?? 0;
@@ -337,6 +346,19 @@ ${SUM}
             }).join('') : '<span class="sa-ac-none">이번 기간에 학원 일정이 없습니다.</span>'}</div>
           </li>`;
         }
+        const lec = lecFor(i), ln = lec ? lecNums(i, lec) : [];
+        if (ln.length) {
+          const done = lecState(lec).done, got = ln.filter((n) => done.includes(n)).length;
+          return `<li class="sa-item ac lec" data-id="${esc(i.id)}">
+            <div class="sa-item-h sw-h" data-sw="${esc(i.id)}" role="button" tabindex="0">
+              <span class="sa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
+              <span class="sa-title">${esc(lecName(lec))}<em class="pl-ac">인강</em></span>
+              <b class="sa-pct">${got}/${ln.length}강</b>
+            </div>
+            <div class="sa-ac">${ln.map((n) => { const on = done.includes(n);
+              return `<button type="button" class="sa-ac-d ${on ? 'ok' : ''}${st.justAc === `${i.id}:${n}` ? ' just' : ''}" data-lec-n="${n}" aria-label="${n}강 ${on ? '들음' : '체크 안 함'}"><span>${n}강</span><b>${on ? 'O' : '체크'}</b></button>`; }).join('')}</div>
+          </li>`;
+        }
         // 공부한 시간 (계획 기간) · 누르면 이 항목으로 스톱워치
         const sec = st.time?.byItem.get(i.id) || 0, run = st.sess && !st.sess.ended_at && st.sess.plan_item_id === i.id;
         const pc = lastPct(i.id);
@@ -372,6 +394,21 @@ ${SUM}
     if (del) {
       try { await removeExtra(del.dataset.exDel); st.extra = (st.extra || []).filter((x) => x.id !== del.dataset.exDel); drawPlan(); }
       catch (ex) { toast('삭제 실패: ' + ex.message); }
+      return;
+    }
+    const lb = e.target.closest('[data-lec-n]');
+    if (lb) {
+      const item = st.items.find((i) => i.id === lb.closest('.sa-item').dataset.id), l = lecFor(item), n = Number(lb.dataset.lecN);
+      const cur = lecState(l), done = cur.done.includes(n) ? cur.done.filter((x) => x !== n) : [...cur.done, n];
+      try {
+        await saveLessons(l.id, { ...cur, done });
+        l.lessons = { ...(l.lessons || {}), done };
+        const ln = lecNums(item, l), pct = Math.round((ln.filter((x) => done.includes(x)).length / ln.length) * 100);
+        await saveProgress(item, pct);
+        const h = (st.progress.get(item.id) || []).filter((r) => r.on_date !== today());
+        h.push({ item_id: item.id, on_date: today(), pct }); st.progress.set(item.id, h);
+        st.justAc = `${item.id}:${n}`; drawPlan(); st.justAc = null;
+      } catch (ex) { toast('저장 실패: ' + ex.message); }
       return;
     }
     const acb = e.target.closest('[data-ac-d]');

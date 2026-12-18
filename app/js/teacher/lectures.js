@@ -49,7 +49,7 @@ export function lecItem(box, l, k) {
     </div>
     <span class="lc-bar"><i style="width:${p.pct}%"></i></span>
     <div class="lc-tools">
-      <label class="lc-upto"><div class="input sm"><input inputmode="numeric" maxlength="3" data-lec-upto placeholder="${first}" aria-label="이번 주 몇 강까지"></div><span>강까지</span><button type="button" class="btn btn-gray btn-sm" data-lec-apply>넣기</button></label>
+      <label class="lc-upto"><div class="input sm"><input inputmode="numeric" maxlength="3" data-lec-upto placeholder="${first}" aria-label="이번 주 몇 강까지"></div><span>강까지</span><button type="button" class="btn btn-gray btn-sm" data-lec-apply>듣기</button></label>
       <div class="lc-mode" role="group" aria-label="번호를 누르면">${MODES.map(([v, t]) => `<button type="button" data-lec-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
     </div>
     <div class="lc-grid">${nums.map((n) => `<button type="button" class="lc-n ${cls(n)}" data-lec-n="${n}">${n}</button>`).join('')}${total > WIN ? `<button type="button" class="lc-more" data-lec-all>${box.all.has(l.id) ? '접기' : `전체 ${total}강`}</button>` : ''}</div>

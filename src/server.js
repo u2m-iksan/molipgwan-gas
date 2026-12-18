@@ -24,7 +24,7 @@ var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120]
 var SHARED = { app_settings: 1, school_events: 1, teachers: 1, prizes: 1, honorees: 1 };
 // 가족이 쓸 수 있는 표 (자기 학생 것만)
 var FAMILY_WRITE = { study_sessions: 1, attendance: 1, schedules: 1, schedule_overrides: 1, schedule_requests: 1, plan_progress: 1,
-  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, coins: 1, requests: 1, prefs: 1 };
+  plan_items: 1, plans: 1, extra_study: 1, reports: 1, devices: 1, messages: 1, student_subjects: 1, coins: 1, requests: 1, prefs: 1, lectures: 1 };
 
 /* ============ 진입 ============ */
 function doGet(e) {
@@ -360,6 +360,8 @@ function applyOp_(me, op) {
   var t = op.table;
   if (TABLES.indexOf(t) < 0) throw new Error('없는 표: ' + t);
   var sc = scope_(me), T = load_(t), pk = ENGINE.pk(t);
+  // 인강: 학생 · 학부모는 들은 강의 체크(lessons)만 바꿀 수 있음
+  if (sc && t === 'lectures' && (op.mode !== 'update' || Object.keys(op.vals || {}).some(function (k) { return k !== 'lessons' && k !== 'updated_at'; }))) throw new Error('권한이 없습니다 (lectures)');
   if (op.mode === 'insert') {
     op.rows.forEach(function (r) {
       if (!own_(me, sc, t, r)) throw new Error('권한이 없습니다 (' + t + ')');
