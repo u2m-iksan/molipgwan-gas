@@ -212,7 +212,9 @@ export function renderTeacherLogin({ onDone, onBack }) {
     go.disabled = false;
     if (r.ok) { await ov.done('로그인 완료', '', 1400); return onDone(); }
     await ov.close();
-    err.textContent = r.locked ? '로그인이 10분간 제한되었습니다.' : '아이디 또는 비밀번호가 일치하지 않습니다.';
+    // 서버가 알려 준 이유를 그대로 보여 줌 (명단에 없음, 서버 오류 등을 비밀번호 틀림과 구별)
+    const why = r.error?.message || '';
+    err.textContent = r.locked ? '로그인이 10분간 제한되었습니다.' : !why || /Invalid login/.test(why) ? '아이디 또는 비밀번호가 일치하지 않습니다.' : why;
     $('#tpw').value = ''; $('#tpw').focus();
   });
 }
