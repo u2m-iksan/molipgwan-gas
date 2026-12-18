@@ -1,4 +1,4 @@
-var SERVER_VER = '12/19 08:53';
+var SERVER_VER = '12/19 08:57';
 /*************************************************************
  * 몰입관 2.0 — Apps Script 서버
  *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
@@ -125,7 +125,8 @@ function verify_(token) {
   var p = String(token).split('.');
   if (p.length !== 2 || b64_(Utilities.computeHmacSha256Signature(p[0], secret_())) !== p[1]) return null;
   try {
-    var me = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(p[0])).getDataAsString());
+    var b = p[0]; while (b.length % 4) b += '=';   // 잘라 둔 = 를 다시 붙여서 풂 (길이에 따라 못 푸는 경우 방지)
+    var me = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
     // 비밀번호를 바꾸거나 계정이 지워지면 예전 표는 무효
     if (me.role === 'teacher') {
       var a = authRow_(me.email);
@@ -660,6 +661,33 @@ function setup() {
 // 시트에서 직접 고치면 그 표 번호를 올려서 앱이 다시 받게 함 (간단 트리거 · 따로 설정 필요 없음)
 function onEdit(e) {
   try { var t = e.range.getSheet().getName(); if (TABLES.indexOf(t) >= 0) bump_([t]); } catch (x) { /* 무시 */ }
+}
+
+/* ============ 점검 (편집기에서 diag 실행 → 실행 로그를 그대로 보내 주세요) ============ */
+function diag() {
+  var L = [];
+  var step = function (name, f) { try { L.push(name + ': ' + f()); } catch (e) { L.push(name + ' 오류: ' + (e && e.stack || e)); } };
+  step('서버', function () { return SERVER_VER; });
+  step('속성 이름', function () { return PropertiesService.getScriptProperties().getKeys().join(', '); });
+  step('예약', function () { return ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); }).join(', '); });
+  step('탭', function () { var ss = book_(); return ss.getSheets().length + '개, 없는 탭: ' + (TABLES.filter(function (t) { return !ss.getSheetByName(t); }).join(', ') || '없음'); });
+  var v = [];
+  step('_계정', function () { v = authSheet_().getDataRange().getValues(); return v.length + '줄 / ' + v.map(function (r) { return [r[0], String(r[1]).length + '자 ' + typeof r[1], r[2] + ' ' + typeof r[2]].join(' | '); }).join(' // '); });
+  step('teachers', function () { return JSON.stringify(readTable_('teachers')); });
+  v.slice(1).forEach(function (r) {
+    if (!r[0]) return;
+    var t = sign_({ role: 'teacher', email: r[0], gen: r[2], at: Date.now() }), p = t.split('.');
+    step(r[0] + ' 표 길이', function () { return p[0].length + ' (4로 나눈 나머지 ' + (p[0].length % 4) + ')'; });
+    step(' 서명', function () { return b64_(Utilities.computeHmacSha256Signature(p[0], secret_())) === p[1]; });
+    step(' 풀기(그대로)', function () { return Utilities.newBlob(Utilities.base64DecodeWebSafe(p[0])).getDataAsString(); });
+    step(' 계정 줄', function () { var a = authRow_(r[0]); return JSON.stringify(a && { row: a.row, gen: a.gen }); });
+    step(' 확인 결과', function () { return JSON.stringify(verify_(t)); });
+    step(' 처음 받기', function () { var me = verify_(t); return me ? JSON.stringify(snapshot_(me, TABLES)).length + '자' : '확인 실패'; });
+  });
+  step('학생 수', function () { return readTable_('students').length; });
+  step('일정 수', function () { return readTable_('schedules').length; });
+  Logger.log(L.join('\n'));
+  return L;
 }
 
 /* ============ 기존 시트 → 새 시트 옮기기 ============ */
