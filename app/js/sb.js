@@ -14,7 +14,12 @@ const S = { db: {}, ver: {}, token: null, email: null, me: null, win: {} };
 const call = (fn, ...args) => new Promise((res, rej) => {
   const g = window.google?.script?.run;
   if (!g) return rej(new Error('서버 연결 없음'));
-  g.withSuccessHandler((r) => (r && r.__error ? rej(Object.assign(new Error(r.__error), { code: r.code })) : res(r)))
+  g.withSuccessHandler((r) => {
+    if (!(r && r.__error)) return res(r);
+    // 로그인이 풀렸으면(비밀번호 변경, 계정 다시 만듦 등) 어느 화면에서든 바로 로그인 화면으로
+    if (r.code === 'auth' && fn !== 'login' && S.token) { clearSession(); window.dispatchEvent(new CustomEvent('molip-auth')); }
+    rej(Object.assign(new Error(r.__error), { code: r.code }));
+  })
     .withFailureHandler((e) => rej(e instanceof Error ? e : new Error(String(e?.message || e))))
     .api(fn, S.token, args);
 });
@@ -50,7 +55,6 @@ function setSnapshot(snap) {
 function boot() {
   if (!S.token) { ready = Promise.resolve(); return; }
   fresh = call('snapshot').then((snap) => { setSnapshot(snap); }).catch((e) => {
-    if (e.code === 'auth') { clearSession(); reloadApp(''); }
     throw e;
   });
   // 폰에 지난 데이터가 있으면 바로 그걸로 시작 (최신본은 뒤에서)

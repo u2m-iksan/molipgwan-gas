@@ -54,6 +54,8 @@ if (window.MOLIP_VER && !document.getElementById('ver-tag')) {
   el.id = 'ver-tag'; el.textContent = `화면 ${v.app || '-'}, 서버 ${v.server || '-'}`;
   document.body.appendChild(el);
 }
+// 로그인이 풀리면 열려 있던 창을 닫고 로그인 화면으로
+window.addEventListener('molip-auth', () => { document.querySelectorAll('.overlay').forEach((e) => e.remove()); route(); });
 async function route() {
   let me;
   try { me = await whoAmI(); }

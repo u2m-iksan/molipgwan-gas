@@ -1,4 +1,4 @@
-var SERVER_VER = '12/19 08:33';
+var SERVER_VER = '12/19 08:53';
 /*************************************************************
  * 몰입관 2.0 — Apps Script 서버
  *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
@@ -161,7 +161,10 @@ function login_(email, pw) {
     var a = authRow_(email);
     // 처음 설치: 선생님 계정이 하나도 없으면 처음 로그인한 사람이 첫 선생님
     if (!a && authSheet_().getLastRow() < 2) {
-      setPassword_(email, pw); a = authRow_(email);
+      // 로그인 버튼이 두 번 눌려도 계정이 한 번만 만들어지게 (두 번 만들면 먼저 받은 로그인이 풀림)
+      var fl = LockService.getScriptLock(); fl.waitLock(25000);
+      try { a = authRow_(email); if (!a && authSheet_().getLastRow() < 2) setPassword_(email, pw); } finally { fl.releaseLock(); }
+      a = authRow_(email);
       var id = email.replace(/^t-/, '').replace(/@.*/, '');
       if (!readTable_('teachers').some(function (t) { return t.email === email; })) write_({ role: 'teacher' }, [{ table: 'teachers', mode: 'insert', rows: [{ email: email, name: id, created_at: new Date().toISOString() }] }]);
     }
