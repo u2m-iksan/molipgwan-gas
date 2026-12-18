@@ -16,7 +16,7 @@ var TZ = 'Asia/Seoul';
 var TABLES = ['students', 'families', 'family_private', 'student_private', 'teachers', 'app_settings', 'school_events',
   'schedules', 'schedule_overrides', 'schedule_requests', 'plans', 'plan_items', 'plan_progress', 'coachings', 'reports',
   'study_sessions', 'attendance', 'exams', 'exam_scores', 'student_subjects', 'extra_study', 'waitlist', 'consult_presence',
-  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests', 'prefs', 'student_notes'];
+  'messages', 'devices', 'coins', 'prizes', 'lucky_log', 'honorees', 'requests', 'prefs', 'student_notes', 'lectures'];
 // 쌓이는 표: 최근 것만 폰에 (칸, 일수)
 var WINDOW = { study_sessions: ['study_date', 120], attendance: ['on_date', 120], plan_progress: ['on_date', 120],
   messages: ['created_at', 30], schedule_requests: ['created_at', 60], requests: ['created_at', 90] };

@@ -5,6 +5,8 @@ import { refPanel } from './ref-panel.js';
 import { loadExtra } from '../data/extra.js';
 import { segBar } from '../views/progress-bar.js';
 import { SUBJECTS } from '../data/students.js';
+import { mountLectures } from './lectures.js';
+import { lecItemPrefix, lecItemTitle, saveLessons } from '../data/lectures.js';
 import { sb } from '../sb.js';
 import { loadStudentSchedules, loadVacations, withTerm } from '../data/schedules.js';
 import { hasAcademy, matches, academyStat, dayLabel, AC_MARK, AC_CLS, liveAcademy } from '../data/academy.js';
@@ -76,7 +78,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     d: null, me: null,
     heldOn: today(), absent: false, isNew: false, isLeaving: false,
     prevItems: [], newItems: [], removedIds: [], removedPrevIds: [], summary: '', checkItems: [],
-    carry: null, report: null, coachingId: null,
+    carry: null, report: null, coachingId: null, lec: {},
     profile: { goal: stu.goal || '', strong: [...(stu.strong_subjects || [])], weak: [...(stu.weak_subjects || [])], habits: stu.habits?.length ? [...stu.habits] : [''] },
   };
 
@@ -330,6 +332,10 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             ${nextHtml()}
           </section>
         </div>
+        <section class="cs-card cs-lec">
+          <div class="cs-card-h"><h4>인강</h4></div>
+          <div id="cs-lec"></div>
+        </section>
         <section class="cs-card">
           <div class="cs-card-h"><h4>총평</h4></div>
           <textarea class="textarea" id="cs-sum" rows="4" aria-label="총평" placeholder="상담 내용, 학생 상태, 지도 방향">${esc(st.summary)}</textarea>
@@ -340,6 +346,19 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <button type="button" class="btn btn-primary btn-sm" id="cs-save">${st.coachingId ? '저장, 다음' : '상담 저장, 다음'}</button></div>`;
     paintKind();
     wireConsult(body);
+    mountLectures($('#cs-lec', body), stu, scheduled, st.lec, { onPlan: lecPlan });
+  }
+
+  // 인강에서 이번 계획에 넣은 강의 → 다음 계획 항목으로 (없으면 만들고, 다 빼면 지움)
+  function lecPlan(l, plan, old) {
+    const pre = lecItemPrefix(old || l);
+    const k = st.newItems.findIndex((i) => i._lec === l.id || (i.title || '').startsWith(pre));
+    if (plan.length && !(st.absent && !st.d.newPlan)) {
+      const v = { subject: l.subject || '기타', subject_detail: l.subject_detail || '', title: lecItemTitle(l, plan), _lec: l.id };
+      if (k >= 0) Object.assign(st.newItems[k], v); else st.newItems.push({ detail: '', source: '계획', academy: false, acManual: true, ...v });
+    } else if (k >= 0) { const it = st.newItems[k]; if (it.id) st.removedIds.push(it.id); st.newItems.splice(k, 1); }
+    const y = window.scrollY; drawConsult(); window.scrollTo(0, y);
+    try { queueDraft(); } catch { /* 초안 저장은 없어도 됨 */ }
   }
 
   function paintKind() {
@@ -436,6 +455,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         fadeOut(t.closest('.cs-item')).then(() => {
           const [it] = st.newItems.splice(k, 1);
           if (it?.id) st.removedIds.push(it.id);
+          // 인강 항목을 지우면 그 인강의 이번 계획도 비움
+          const lc = it && (st.lec.list || []).find((l) => l.id === it._lec || (it.title || '').startsWith(lecItemPrefix(l)));
+          if (lc?._s?.plan.length) { lc._s.plan = []; saveLessons(lc.id, { ...lc._s, plan_on: scheduled }).catch(() => {}); }
           keepScroll(drawConsult); queueDraft();
         });
         return;
