@@ -1,10 +1,10 @@
 // 인강 관리: 학생이 듣는 인강(사이트 · 선생님 · 과목 · 강좌 · 총 강수 · 목표 완강)과 강의별 상태
-//  lessons = { done: [들은 강], skip: [건너뛰는 강], plan: [이번 계획에 넣은 강], plan_on: 그 계획을 짠 상담 날짜 }
+//  lessons = { done: [들은 강], skip: [건너뛰는 강], plan: [이번 계획에 넣은 강], plan_on: 그 계획을 짠 상담 날짜, last: [그 전 계획에 넣었던 강] }
 import { sb } from '../sb.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data || []; };
 const nums = (a) => [...new Set((a || []).map(Number).filter((n) => n > 0))].sort((x, y) => x - y);
-export const lecState = (l) => ({ done: nums(l.lessons?.done), skip: nums(l.lessons?.skip), plan: nums(l.lessons?.plan), plan_on: l.lessons?.plan_on || null });
+export const lecState = (l) => ({ done: nums(l.lessons?.done), skip: nums(l.lessons?.skip), plan: nums(l.lessons?.plan), last: nums(l.lessons?.last), plan_on: l.lessons?.plan_on || null });
 // 진도율: 들은 강 / (총 강수 - 건너뛰는 강)
 export function lecProgress(l) {
   const s = lecState(l), total = Math.max(0, (Number(l.total) || 0) - s.skip.length), done = s.done.filter((n) => !s.skip.includes(n)).length;
@@ -32,7 +32,7 @@ export async function saveLecture(row) {
   if (r.error) throw r.error; return r.data.id;
 }
 export async function saveLessons(id, st) {
-  check(await sb.from('lectures').update({ lessons: { done: nums(st.done), skip: nums(st.skip), plan: nums(st.plan), plan_on: st.plan_on || null } }).eq('id', id));
+  check(await sb.from('lectures').update({ lessons: { done: nums(st.done), skip: nums(st.skip), plan: nums(st.plan), last: nums(st.last), plan_on: st.plan_on || null } }).eq('id', id));
 }
 export async function setLectureStatus(id, status) { check(await sb.from('lectures').update({ status }).eq('id', id)); }
 export async function removeLecture(id) { check(await sb.from('lectures').delete().eq('id', id)); }

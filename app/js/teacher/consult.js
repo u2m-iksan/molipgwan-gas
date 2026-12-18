@@ -5,7 +5,7 @@ import { refPanel } from './ref-panel.js';
 import { loadExtra } from '../data/extra.js';
 import { segBar } from '../views/progress-bar.js';
 import { SUBJECTS } from '../data/students.js';
-import { mountLectures } from './lectures.js';
+import { loadLecBox, lecOf, lecChips, lecItem, lecPrev, lecPrevRate, wireLec } from './lectures.js';
 import { lecItemPrefix, lecItemTitle, saveLessons } from '../data/lectures.js';
 import { sb } from '../sb.js';
 import { loadStudentSchedules, loadVacations, withTerm } from '../data/schedules.js';
@@ -187,6 +187,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         DFIELDS.forEach((k) => { if (dr[k] !== undefined) st[k] = dr[k]; });
         toast('작성 중이던 내용을 이어서 불러왔습니다');
       } else if (dr) clearDraft();
+      await loadLecBox(st.lec, stu, scheduled).catch(() => { st.lec.list = st.lec.list || []; st.lec.mode = {}; st.lec.all = new Set(); st.lec.stu = stu; st.lec.on = scheduled; });
+      wireLec($('#p-c', panel), st.lec, lecHandlers);
       drawConsult();
       dReady = true;
       if (dr && readDraft()) saveState($('#cs-draft', panel)).saved('임시저장됨');
@@ -269,7 +271,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             ${i.id && !i._editing ? `<button type="button" class="icon-btn sm" data-edit-prev="${k}" aria-label="지난 계획 수정" title="지난 계획 수정">${PEN_S}</button>` : ''}
             ${!i.id || i._editing ? `<button type="button" class="icon-btn sm" data-del-prev="${k}" aria-label="삭제">${X}</button>` : ''}
           </div>
-          ${i.academy && st.d.prevPlan ? acHist(i, h) : h.length ? segBar(h) : (i.id ? '<div class="cs-hist none">진행률 입력 없음</div>' : '')}
+          ${i.academy && st.d.prevPlan ? acHist(i, h) : h.length ? segBar(h) : (i.id && !lecOf(st.lec, i)?._s.last.length ? '<div class="cs-hist none">진행률 입력 없음</div>' : '')}
+          ${lecOf(st.lec, i) ? lecPrev(st.lec, lecOf(st.lec, i)) : ''}
           ${i.academy ? `<div class="ac-fb">
             <div class="input sm"><em>진도</em><input data-f="academy_progress" value="${esc(i.academy_progress || '')}" placeholder="예: 수특 6강까지"></div>
             <div class="input sm"><em>피드백</em><input data-f="final_note" value="${esc(i.final_note || '')}" placeholder="숙제 상태, 보완할 점"></div></div>`
@@ -286,9 +289,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     return `
       <div class="cs-quick">${mine.map((s, k) => `<button type="button" class="chip-t" data-quick="${k}">+ ${esc(s.subject)}${s.subject_detail ? ' ' + esc(s.subject_detail) : ''}</button>`).join('')}
         <button type="button" class="chip-t" data-quick="-1">+ 과목</button>
-</div>
+        ${lecChips(st.lec, st.newItems.map((i) => lecOf(st.lec, i)).filter(Boolean))}</div>
       <div id="carry"></div>
-      <div class="cs-list" id="next-list">${st.newItems.map((i, k) => (fold(i), `
+      <div class="cs-list" id="next-list">${st.newItems.map((i, k) => (fold(i), lecOf(st.lec, i) ? lecItem(st.lec, lecOf(st.lec, i), k) : `
         <div class="cs-item" data-k="${k}">
           <div class="cs-item-top">
             <div class="input sm cs-subsel"><select data-f="subject">${subOpts(i.subject)}</select></div>
@@ -332,10 +335,6 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             ${nextHtml()}
           </section>
         </div>
-        <section class="cs-card cs-lec">
-          <div class="cs-card-h"><h4>인강</h4></div>
-          <div id="cs-lec"></div>
-        </section>
         <section class="cs-card">
           <div class="cs-card-h"><h4>총평</h4></div>
           <textarea class="textarea" id="cs-sum" rows="4" aria-label="총평" placeholder="상담 내용, 학생 상태, 지도 방향">${esc(st.summary)}</textarea>
@@ -346,20 +345,27 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <button type="button" class="btn btn-primary btn-sm" id="cs-save">${st.coachingId ? '저장, 다음' : '상담 저장, 다음'}</button></div>`;
     paintKind();
     wireConsult(body);
-    mountLectures($('#cs-lec', body), stu, scheduled, st.lec, { onPlan: lecPlan });
   }
 
-  // 인강에서 이번 계획에 넣은 강의 → 다음 계획 항목으로 (없으면 만들고, 다 빼면 지움)
-  function lecPlan(l, plan, old) {
-    const pre = lecItemPrefix(old || l);
-    const k = st.newItems.findIndex((i) => i._lec === l.id || (i.title || '').startsWith(pre));
-    if (plan.length && !(st.absent && !st.d.newPlan)) {
-      const v = { subject: l.subject || '기타', subject_detail: l.subject_detail || '', title: lecItemTitle(l, plan), _lec: l.id };
-      if (k >= 0) Object.assign(st.newItems[k], v); else st.newItems.push({ detail: '', source: '계획', academy: false, acManual: true, ...v });
-    } else if (k >= 0) { const it = st.newItems[k]; if (it.id) st.removedIds.push(it.id); st.newItems.splice(k, 1); }
-    const y = window.scrollY; drawConsult(); window.scrollTo(0, y);
-    try { queueDraft(); } catch { /* 초안 저장은 없어도 됨 */ }
+  /* ---------- 인강 (두 단 안에 들어감) ---------- */
+  const redrawKeep = () => { const y = window.scrollY; drawConsult(); window.scrollTo(0, y); try { queueDraft(); } catch { /* 초안 저장은 없어도 됨 */ } };
+  const lecIdx = (l, old) => st.newItems.findIndex((i) => i._lec === l.id || (i.title || '').startsWith(lecItemPrefix(old || l)));
+  // 이번 계획에 넣은 강의 → 그 인강의 계획 줄 글자를 맞춤 (강의를 다 빼면 줄은 남고 저장 때 빠짐)
+  function lecPlan(l, old) {
+    const k = lecIdx(l, old), plan = l._s.plan, gone = l.status !== '수강' || !st.lec.list.includes(l);
+    if (gone) { if (k >= 0) { const [it] = st.newItems.splice(k, 1); if (it.id) st.removedIds.push(it.id); } return redrawKeep(); }
+    const v = { subject: l.subject || '기타', subject_detail: l.subject_detail || '', title: plan.length ? lecItemTitle(l, plan) : '', _lec: l.id };
+    if (k >= 0) { const it = st.newItems[k]; if (!plan.length && it.id) { st.removedIds.push(it.id); delete it.id; } Object.assign(it, v); }
+    else if (plan.length) st.newItems.push({ detail: '', source: '계획', academy: false, acManual: true, ...v });
+    redrawKeep();
   }
+  const lecHandlers = {
+    add: (l) => { if (lecIdx(l) < 0) st.newItems.push({ detail: '', source: '계획', academy: false, acManual: true, subject: l.subject || '기타', subject_detail: l.subject_detail || '', title: '', _lec: l.id }); redrawKeep(); },
+    plan: lecPlan,
+    // 지난 계획에서 들은 강의를 표시하면 그 항목의 이행률을 맞춤
+    prev: (l) => { const it = st.prevItems.find((i) => (i.title || '').startsWith(lecItemPrefix(l))); if (it) it.final_rate = lecPrevRate(l); redrawKeep(); },
+    redraw: redrawKeep,
+  };
 
   function paintKind() {
     const el = $('#cs-kind', panel); if (!el) return;
