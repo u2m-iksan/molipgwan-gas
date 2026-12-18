@@ -643,7 +643,9 @@ function nightly() {
 function setup() {
   TABLES.forEach(function (t) { sheet_(t); });
   authSheet_();
-  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'nightly') ScriptApp.deleteTrigger(tr); });
+  // 예전 예약도 정리: nightly 는 다시 만들고, 이 코드에 없는 함수를 부르는 옛 예약(기존 앱 것)은 지움
+  var G = this;
+  ScriptApp.getProjectTriggers().forEach(function (tr) { var f = tr.getHandlerFunction(); if (f === 'nightly' || typeof G[f] !== 'function') ScriptApp.deleteTrigger(tr); });
   // 마감 시각(18 · 20 · 23시) 지나고 자동 하원
   [18, 20, 23].forEach(function (h) { ScriptApp.newTrigger('nightly').timeBased().everyDays(1).atHour(h).nearMinute(5).inTimezone(TZ).create(); });
   var s1 = book_().getSheetByName('시트1') || book_().getSheetByName('Sheet1');

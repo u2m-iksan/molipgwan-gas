@@ -9,8 +9,7 @@ function oldSheetId_() {
   var p = PropertiesService.getScriptProperties();
   if (OLD_SHEET_ID) p.setProperty('old_sheet', OLD_SHEET_ID);
   var id = OLD_SHEET_ID || p.getProperty('old_sheet');
-  if (!id) throw new Error('OLD_SHEET_ID 에 기존 시트 주소의 ID 를 넣고 다시 실행하세요');
-  return id;
+  return id || null;   // 비어 있으면 이 시트 안의 옛 탭에서 옮김 (기존 시트에 그대로 붙여 쓰는 경우)
 }
 var M_DOW = { 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6, 일: 7 };
 var M_SUBJ = { 국어: 1, 수학: 1, 영어: 1, 사회: 1, 과학: 1, 한국사: 1 };
@@ -37,7 +36,8 @@ function mRead_(ss, name) {
   return v.filter(function (r) { return r.join('') !== ''; }).map(function (r) { var o = {}; head.forEach(function (h, i) { o[h] = r[i]; }); return o; });
 }
 function migrate() {
-  var old = SpreadsheetApp.openById(oldSheetId_());
+  var oid = oldSheetId_(), old = oid ? SpreadsheetApp.openById(oid) : book_();
+  if (!old.getSheetByName('학생')) throw new Error("기존 시트에 '학생' 탭이 없습니다 (옛 탭을 이미 지웠다면 다시 옮길 수 없습니다)");
   var stu = mRead_(old, '학생').filter(function (s) { return s.재원여부 === '재원' || s.재원여부 === '휴원'; });
   var conf = {}; mRead_(old, '설정').forEach(function (r) { conf[r.항목] = r.값; });
   var now = new Date().toISOString(), log = [];
@@ -66,18 +66,18 @@ function migrate() {
   // 시간표: 같은 학생 · 요일 줄이 여럿이면 몰입등원 · 학원목록이 있는 마지막 줄 (하교만 있는 옛 줄 무시)
   var pick = {};
   mRead_(old, '시간표').forEach(function (r) {
-    if (!sidOf[r.학생ID] || !M_DOW[r.요일]) return;
+    if (!sidOf[r.학생ID] || !M_DOW[r.요일] || M_DOW[r.요일] === 7) return;   // 일요일은 운영 안 함
     var k = r.학생ID + '|' + r.요일, full = !!(r.몰입등원 || r.몰입하원 || r.학원목록);
     if (!pick[k] || full || !pick[k].full) pick[k] = { r: r, full: full };
   });
   var vac = {};
   Object.keys(conf).forEach(function (k) {
     var m = /^방학학원_(\d+)_(.)$/.exec(k);
-    if (m && sidOf[m[1]] && conf[k] && conf[k] !== 'NONE') (vac[m[1]] = vac[m[1]] || []).push([M_DOW[m[2]], conf[k]]);
+    if (m && sidOf[m[1]] && M_DOW[m[2]] && M_DOW[m[2]] !== 7 && conf[k] && conf[k] !== 'NONE') (vac[m[1]] = vac[m[1]] || []).push([M_DOW[m[2]], conf[k]]);
   });
   var coach = {};
   mRead_(old, '코칭시간').forEach(function (r) {
-    if (!sidOf[r.학생ID] || r.상태 !== '확정' || !M_DOW[r.요일]) return;
+    if (!sidOf[r.학생ID] || r.상태 !== '확정' || !M_DOW[r.요일] || M_DOW[r.요일] === 7) return;
     if (!coach[r.학생ID] || String(r.코칭시간ID) > String(coach[r.학생ID].코칭시간ID)) coach[r.학생ID] = r;
   });
   var sched = [];
@@ -102,7 +102,7 @@ function migrate() {
   });
   Object.keys(coach).forEach(function (oid) {
     var c = coach[oid], term = c.기간구분 === '방학' ? '방학' : c.기간구분 === '학기중' ? '학기' : null;
-    add(oid, { category: '코칭', title: '대면 코칭', weekday: M_DOW[c.요일], start_time: mTime_(c.시작), end_time: mTime_(c.끝), valid_from: today_(), term: term });
+    add(oid, { category: '코칭', title: term === '방학' ? '플랜 코칭' : '대면 코칭', weekday: M_DOW[c.요일], start_time: mTime_(c.시작), end_time: mTime_(c.끝), valid_from: today_(), term: term });
   });
   students.forEach(function (s) { s.coaching = !!coach[s.old_id]; });
 
@@ -143,7 +143,7 @@ function migrate() {
 
   // 운영 시간: 설정의 운영_월 '14-23' · 방학운영_월 (이미 앱에서 저장했으면 그대로)
   var DN = { 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6, 일: 7 }, hours = { mode: '학기', 학기: {}, 방학: {}, off: [] }, hh = function (v) { var m = /(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?/.exec(String(v || '')); return m ? [('0' + m[1]).slice(-2) + ':' + (m[2] || '00'), ('0' + m[3]).slice(-2) + ':' + (m[4] || '00')] : null; };
-  Object.keys(DN).forEach(function (d) { var a1 = hh(conf['운영_' + d]), a2 = hh(conf['방학운영_' + d]); if (a1) hours.학기[DN[d]] = a1; if (a2) hours.방학[DN[d]] = a2; });
+  Object.keys(DN).forEach(function (d) { if (DN[d] === 7) return; var a1 = hh(conf['운영_' + d]), a2 = hh(conf['방학운영_' + d]); if (a1) hours.학기[DN[d]] = a1; if (a2) hours.방학[DN[d]] = a2; });
 
   // 휴원일 (운영예외 '휴원')
   mRead_(old, '운영예외').forEach(function (r) { var d = String(r.날짜 || '').slice(0, 10); if (d && r.구분 === '휴원' && d >= today_()) hours.off.push({ date: d, memo: r.메모 || '' }); });
@@ -171,7 +171,7 @@ function migrate() {
     var me = { role: 'teacher' };
     applyOp_(me, { table: 'families', mode: 'upsert', keys: ['id'], rows: families });
     applyOp_(me, { table: 'family_private', mode: 'upsert', keys: ['family_id'], rows: fprivate });
-    applyOp_(me, { table: 'students', mode: 'upsert', keys: ['id'], rows: students });
+    applyOp_(me, { table: 'students', mode: 'upsert', keys: ['id'], rows: students.map(function (s) { var o = {}; for (var k in s) if (k !== 'coin' && k !== 'coin_total' && k !== 'old_id') o[k] = s[k]; return o; }) });
     applyOp_(me, { table: 'student_private', mode: 'upsert', keys: ['student_id'], rows: sprivate });
     var S = load_('schedules'); S.rows = S.rows.filter(function (r) { return ids.indexOf(r.student_id) < 0; }).concat(sched);
     applyOp_(me, { table: 'attendance', mode: 'upsert', keys: ['id'], rows: att });
@@ -182,7 +182,7 @@ function migrate() {
     applyOp_(me, { table: 'honorees', mode: 'upsert', keys: ['id'], rows: hon });
     applyOp_(me, { table: 'schedule_overrides', mode: 'upsert', keys: ['id'], rows: ovs });
     applyOp_(me, { table: 'requests', mode: 'upsert', keys: ['id'], rows: reqs });
-    if (!load_('app_settings').rows.some(function (r) { return r.key === 'hours'; }) && Object.keys(hours.학기).length === 7) applyOp_(me, { table: 'app_settings', mode: 'upsert', keys: ['key'], rows: [{ key: 'hours', value: hours, updated_at: now }] });
+    if (!load_('app_settings').rows.some(function (r) { return r.key === 'hours'; }) && Object.keys(hours.학기).length >= 6) applyOp_(me, { table: 'app_settings', mode: 'upsert', keys: ['key'], rows: [{ key: 'hours', value: hours, updated_at: now }] });
     var list = ['families', 'family_private', 'students', 'student_private', 'schedules', 'attendance', 'coins', 'lucky_log', 'prizes', 'honorees', 'app_settings', 'schedule_overrides', 'requests'];
     list.forEach(writeAll_);
     SpreadsheetApp.flush();
@@ -197,4 +197,23 @@ function migrate() {
   });
   Logger.log(log.join('\n'));
   return log;
+}
+
+/* ============ 넘긴 뒤: 옛 탭 지우기 ============ */
+// 새 앱이 잘 도는 걸 확인한 뒤 편집기에서 removeOldTabs 실행.
+//  1) 시트 전체를 사본으로 남기고 (내 드라이브에 '몰입관 기존 시트 백업 날짜')  2) 앱이 쓰는 탭만 남기고 옛 탭을 지움
+//  지운 탭은 사본에서만 볼 수 있음. 다시 옮기기(migrate)도 이 뒤로는 안 됨.
+function removeOldTabs() {
+  var ss = book_();
+  if (!ss.getSheetByName('students') || ss.getSheetByName('students').getLastRow() < 2) throw new Error('students 탭이 비어 있습니다. migrate 를 먼저 실행하세요');
+  var keep = TABLES.concat(['_계정']);
+  var gone = ss.getSheets().filter(function (sh) { return keep.indexOf(sh.getName()) < 0; });
+  if (!gone.length) { Logger.log('지울 옛 탭이 없습니다'); return []; }
+  var copy = ss.copy('몰입관 기존 시트 백업 ' + today_());
+  if (!copy || !copy.getSheetByName(gone[0].getName())) throw new Error('사본을 만들지 못해서 아무것도 지우지 않았습니다');
+  var names = gone.map(function (sh) { return sh.getName(); });
+  gone.forEach(function (sh) { ss.deleteSheet(sh); });
+  SpreadsheetApp.flush();
+  Logger.log('사본: ' + copy.getUrl() + '\n지운 탭 ' + names.length + '개: ' + names.join(', '));
+  return names;
 }
