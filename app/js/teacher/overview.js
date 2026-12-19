@@ -167,12 +167,12 @@ export async function renderOverview(body, { me } = {}) {
     const lvl = st.list.filter((s) => st.level === '전체' || s.grade.startsWith(st.level === '중등' ? '중' : '고'));
     // 위 네 칸 = 요약이자 필터 (전체 / 등원 / 미등원 / 하원)
     const came = (s) => (s.attRows || []).length > 0;
-    const left = (s) => s.att?.kind === '하원' || (came(s) && s.closed);   // 하원(자동 하원 포함) · 운영 끝난 뒤
-    const G = { on: (s) => came(s) && !left(s), off: (s) => !came(s), gone: left };
+    const left = (s) => s.att?.kind === '하원' || (came(s) && s.closed) || s.absent;   // 하원(자동 하원 포함) · 운영 끝난 뒤 · 오늘 결석
+    const G = { on: (s) => came(s) && !left(s), off: (s) => !came(s) && !s.absent, gone: left };
     const cnt = (f) => lvl.filter(f).length;
     const lateN = cnt((s) => G.off(s) && s.alert?.kind === 'late'), redN = cnt((s) => s.color === 'red');
     const tiles = [['전체', '전체', lvl.length, redN ? `확인 필요 ${redN}명` : '재원생', false], ['on', '등원', cnt(G.on), `몰입 중 ${cnt((s) => G.on(s) && s.on)}명${cnt((s) => G.on(s) && s.att?.kind === '외출') ? ` 외출 ${cnt((s) => G.on(s) && s.att?.kind === '외출')}명` : ''}`, false],
-      ['off', '미등원', cnt(G.off), lateN ? `늦음 ${lateN}명` : '등원 전', lateN > 0], ['gone', '하원', cnt(G.gone), '오늘 귀가', false]];
+      ['off', '미등원', cnt(G.off), lateN ? `늦음 ${lateN}명` : '등원 전', lateN > 0], ['gone', '하원', cnt(G.gone), cnt((s) => s.absent) ? `결석 ${cnt((s) => s.absent)}명` : '오늘 귀가', false]];
     $('#ov-f').innerHTML = tiles.map(([v, label, c, sub, warn]) => `<button type="button" class="mg-tab${st.filter === v ? ' on' : ''}" data-v="${v}" aria-pressed="${st.filter === v}">
       <span class="mg-l"><b>${label}</b><small>${sub}</small></span><span class="mg-n${warn ? ' warn' : ''}${c ? '' : ' zero'}"><b>${c}</b></span></button>`).join('');
     $$('button', lv).forEach((b) => b.classList.toggle('on', b.dataset.v === st.level));
@@ -184,8 +184,8 @@ export async function renderOverview(body, { me } = {}) {
     const inRank = (s) => (s.on ? 0 : s.att?.kind === '외출' ? 1 : s.att?.kind === '하원' ? 2 : 1);
     const waitRank = (s) => (s.alert?.kind === 'late' ? 0 : s.autoOut ? 1 : 2);
     const by = (f) => (x, y) => (f(x) - f(y)) || (RANK[x.color] - RANK[y.color]) || bySeat(x, y);
-    if (st.filter === 'off') return paintAbsent(grid, list.filter((s) => !came(s)).sort(by(waitRank)));   // 미등원: 연락용 목록
-    const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter((s) => !came(s)).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
+    if (st.filter === 'off') return paintAbsent(grid, list.filter(G.off).sort(by(waitRank)));   // 미등원: 연락용 목록
+    const groups = [['등원', list.filter((s) => came(s) && !left(s)).sort(by(inRank)), 'on'], ['미등원', list.filter(G.off).sort(by(waitRank)), 'off'], ['하원', list.filter(left), 'gone']];
     grid.innerHTML = groups.filter(([, a]) => a.length).map(([t, a, k]) => `
       <section class="ov-sec ${k}"><h3>${k === 'on' ? '<i></i>' : ''}${t}<span>${a.length}</span></h3>
         <div class="ov-cards">${a.map(card).join('')}</div></section>`).join('');
@@ -265,7 +265,7 @@ export async function renderOverview(body, { me } = {}) {
       : s.closed ? '' : !sat && s.active ? '<span class="oc-st pause">일시정지</span>' : '';
     // 토요일 출결 (눌러서 수정)
     // 외출: 어디 + 복귀 예정 (짧게 한 줄)
-    const attPill = s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출, '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
+    const attPill = s.absent ? '<span class="pill pill-gray">결석</span>' : s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출, '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];

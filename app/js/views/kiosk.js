@@ -41,7 +41,7 @@ export async function renderKiosk({ me }) {
       <header class="kl-h"><div><span class="kl-brand">U2M 몰입관</span><h1>이름을 눌러 주세요</h1></div><div class="kl-now"><span class="kiosk-clock" id="k-clock">${clock()}</span><small id="k-date">${dateLabel()}</small></div></header>
       <p class="kl-sum" id="k-sum"></p>
       <div class="kl-grid" id="k-grid"><p class="kl-load">불러오는 중</p></div>
-      <footer class="kl-f"><button type="button" class="link" id="k-exit">키오스크 끄기</button></footer>
+      <footer class="kl-f"><button type="button" class="kl-full" id="k-full" aria-label="전체 화면" title="전체 화면"></button><button type="button" class="link" id="k-exit">키오스크 끄기</button></footer>
       <div class="kl-sheet" id="k-sheet" hidden></div>
     </main>`);
   const tick = setInterval(() => { const c = $('#k-clock'); if (!c) return clearInterval(tick); c.textContent = clock(); $('#k-date').textContent = dateLabel(); }, 10000);
@@ -146,6 +146,20 @@ export async function renderKiosk({ me }) {
   const poll = setInterval(() => { if (!$('#k-grid')) return clearInterval(poll); if ($('#k-sheet').hidden) load().catch(() => {}); }, 30000);
 
   // 끄기: 선생님 비밀번호 확인
+  // 전체 화면 (다시 누르면 원래대로)
+  const FS_IN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>';
+  const FS_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v4a1 1 0 0 1-1 1H4M20 9h-4a1 1 0 0 1-1-1V4M15 20v-4a1 1 0 0 1 1-1h4M4 15h4a1 1 0 0 1 1 1v4"/></svg>';
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const paintFs = () => { const b = $('#k-full'); if (!b) return document.removeEventListener('fullscreenchange', paintFs); b.innerHTML = fsEl() ? FS_OUT : FS_IN; b.setAttribute('aria-label', fsEl() ? '전체 화면 끄기' : '전체 화면'); b.title = b.getAttribute('aria-label'); };
+  paintFs(); document.addEventListener('fullscreenchange', paintFs);
+  $('#k-full').addEventListener('click', async () => {
+    const d = document.documentElement;
+    try {
+      if (fsEl()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+    } catch { toast('이 기기에서는 전체 화면을 켤 수 없습니다.'); }
+    paintFs();
+  });
   $('#k-exit').addEventListener('click', async () => {
     const pw = prompt('키오스크를 끄려면 선생님 비밀번호를 입력하세요');
     if (!pw) return;

@@ -87,6 +87,8 @@ export function judge(d, at = Date.now()) {
     // 학생 입력 우선: 등원·외출·복귀·하원 기록이 하나라도 있으면 그대로, 기록이 없을 때만 일정으로 '외출'
     const autoOut = !!blk && !att;   // 토요일은 등원을 찍어야 몰입 중 (학원에서 스톱워치 켜도 외출)
     const out = attDay(d.t) && (autoOut || att?.kind === '외출') ? outInfo(s, autoOut ? null : att, d.sched, nowMin) : null;
-    return { ...s, color, reasons, winSec, todaySec, active, att, attRows: rows, alert, plan, blk, autoOut, out, closed: isClosedNow(isoDow(d.t), nowMin), on: autoOut || isClosedNow(isoDow(d.t), nowMin) ? false : isImmersed(d.t, active, att) };
+    // 오늘 승인된 결석이 있고 등원 기록이 없으면 '결석' (미등원 목록에 넣지 않고 하원 쪽에)
+    const absent = !rows.length && d.sched.some((r) => r.student_id === s.id && r.title === '결석');
+    return { ...s, color, reasons, winSec, todaySec, active, att, attRows: rows, alert, plan, blk, autoOut, out, absent, closed: isClosedNow(isoDow(d.t), nowMin), on: autoOut || isClosedNow(isoDow(d.t), nowMin) ? false : isImmersed(d.t, active, att) };
   });
 }
