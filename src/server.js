@@ -149,6 +149,7 @@ function authRow_(email) {
   for (var i = 1; i < v.length; i++) if (v[i][0] === email) return { row: i + 1, email: v[i][0], pw: v[i][1], gen: v[i][2] };
   return null;
 }
+function reissue_(email) { var a = authRow_(email); return a ? sign_({ role: 'teacher', email: email, gen: a.gen, at: Date.now() }) : null; }
 function setPassword_(email, pw) {
   var sh = authSheet_(), a = authRow_(email);
   if (a) sh.getRange(a.row, 2, 1, 2).setValues([[hash_(pw), (Number(a.gen) || 0) + 1]]);
@@ -473,9 +474,12 @@ function rpc_(me, name, a) {
     }
     if (a.new_name) ops.push({ table: 'teachers', mode: 'update', filters: [['eq', 'email', a.new_email || a.old_email]], vals: { name: a.new_name } });
     if (ops.length) write_(me, ops);
-    return Object.assign({ data: null }, snapshot_(me, ['teachers']));
+    var out = Object.assign({ data: null }, snapshot_(me, ['teachers']));
+    // 내 계정을 바꿨으면 로그인이 풀리지 않게 새 표를 같이 보냄
+    if (a.old_email === me.email) { out.email = a.new_email || me.email; out.token = reissue_(out.email); }
+    return out;
   }
-  if (name === 'change_password') { setPassword_(me.email, a.password); return { data: null }; }
+  if (name === 'change_password') { setPassword_(me.email, a.password); return { data: null, email: me.email, token: reissue_(me.email) }; }
   if (name === 'promote_grades') {
     var NEXT = { 중1: '중2', 중2: '중3', 중3: '고1', 고1: '고2', 고2: '고3' }, moved = 0, grad = 0;
     var lock = LockService.getScriptLock(); lock.waitLock(25000);

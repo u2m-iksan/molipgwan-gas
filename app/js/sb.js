@@ -254,6 +254,7 @@ async function rpc(name, args = {}) {
     if (SERVER_RPC.has(name)) {
       await flush();
       const r = await call('rpc', name, args);
+      keepLogin(r);
       if (r && r.tables) setSnapshot(r);
       return { data: r ? r.data : null, error: null };
     }
@@ -261,6 +262,13 @@ async function rpc(name, args = {}) {
   } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; }
 }
 
+// 내 아이디 · 비밀번호를 바꾸면 서버가 새 로그인 표를 줌 → 바꿔 끼워서 로그인 유지
+function keepLogin(r) {
+  if (!r || !r.token) return;
+  S.token = r.token;
+  if (r.email) { S.email = r.email; if (S.me) S.me.email = r.email; }
+  saveLocal();
+}
 /* ---------- sb.auth ---------- */
 function clearSession() {
   S.token = null; S.email = null; S.me = null; S.db = {}; S.ver = {}; S.win = {};
@@ -284,7 +292,7 @@ const auth = {
   // 학생 · 학부모 '가입' = 로그인과 같음 (시트에는 따로 계정이 없음)
   async signUp({ email, password }) { const r = await auth.signInWithPassword({ email, password }); return r.error ? r : { data: { session: {} }, error: null }; },
   async updateUser({ password }) {
-    try { await call('rpc', 'change_password', { password }); return { error: null }; } catch (e) { return { error: { message: e.message } }; }
+    try { keepLogin(await call('rpc', 'change_password', { password })); return { error: null }; } catch (e) { return { error: { message: e.message } }; }
   },
   async signOut() { clearSession(); return { error: null }; },
   onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
