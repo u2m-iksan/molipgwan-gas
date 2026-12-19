@@ -123,16 +123,18 @@ function verify_(token) {
   if (!token) return null;
   var p = String(token).split('.');
   if (p.length !== 2 || b64_(Utilities.computeHmacSha256Signature(p[0], secret_())) !== p[1]) return null;
+  var me;
   try {
     var b = p[0]; while (b.length % 4) b += '=';   // 잘라 둔 = 를 다시 붙여서 풂 (길이에 따라 못 푸는 경우 방지)
-    var me = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
-    // 비밀번호를 바꾸거나 계정이 지워지면 예전 표는 무효
-    if (me.role === 'teacher') {
-      var a = authRow_(me.email);
-      if (!a || String(a.gen || 0) !== String(me.gen || 0)) return null;
-    }
-    return me;
+    me = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
   } catch (e) { return null; }
+  // 비밀번호를 바꾸거나 계정이 지워지면 예전 표는 무효
+  //  (시트를 읽다가 생긴 일시 오류는 여기서 던져서 '잠시 뒤 다시'로 처리 — 로그인이 풀린 것으로 보지 않음)
+  if (me.role === 'teacher') {
+    var a = authRow_(me.email);
+    if (!a || String(a.gen || 0) !== String(me.gen || 0)) return null;
+  }
+  return me;
 }
 function hash_(pw) {
   return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, secret_() + ':' + pw)
@@ -144,16 +146,27 @@ function authSheet_() {
   if (!sh) { sh = ss.insertSheet('_계정'); sh.appendRow(['email', 'pw', 'gen']); sh.hideSheet(); }
   return sh;
 }
-function authRow_(email) {
+// 계정 줄은 요청마다 읽으므로 잠깐(2분) 기억해 둠 → 시트 읽기 줄이고, 읽기 오류에도 덜 흔들림
+function authRows_() {
+  var c = CacheService.getScriptCache(), hit = c.get('acct');
+  if (hit) { try { return JSON.parse(hit); } catch (e) { /* 다시 읽음 */ } }
   var v = authSheet_().getDataRange().getValues();
+  try { c.put('acct', JSON.stringify(v), 120); } catch (e) { /* 기억 못 해도 됨 */ }
+  return v;
+}
+function authDirty_() { try { CacheService.getScriptCache().remove('acct'); } catch (e) { /* */ } }
+function authRow_(email) {
+  var v = authRows_();
   for (var i = 1; i < v.length; i++) if (v[i][0] === email) return { row: i + 1, email: v[i][0], pw: v[i][1], gen: v[i][2] };
   return null;
 }
 function reissue_(email) { var a = authRow_(email); return a ? sign_({ role: 'teacher', email: email, gen: a.gen, at: Date.now() }) : null; }
 function setPassword_(email, pw) {
+  authDirty_();
   var sh = authSheet_(), a = authRow_(email);
   if (a) sh.getRange(a.row, 2, 1, 2).setValues([[hash_(pw), (Number(a.gen) || 0) + 1]]);
   else sh.appendRow([email, hash_(pw), 1]);
+  SpreadsheetApp.flush(); authDirty_();
 }
 function login_(email, pw) {
   email = String(email || '').trim().toLowerCase();
@@ -161,6 +174,7 @@ function login_(email, pw) {
   if (/^t-/.test(email)) {
     var a = authRow_(email);
     // 처음 설치: 선생님 계정이 하나도 없으면 처음 로그인한 사람이 첫 선생님
+    if (!a) { authDirty_(); a = authRow_(email); }
     if (!a && authSheet_().getLastRow() < 2) {
       // 로그인 버튼이 두 번 눌려도 계정이 한 번만 만들어지게 (두 번 만들면 먼저 받은 로그인이 풀림)
       var fl = LockService.getScriptLock(); fl.waitLock(25000);
@@ -460,7 +474,7 @@ function rpc_(me, name, a) {
   }
   if (name === 'admin_create_teacher') { if (authRow_(a.email)) throw new Error('이미 있는 아이디입니다.'); setPassword_(a.email, a.password); return { data: null }; }
   if (name === 'admin_delete_teacher') {
-    var ar = authRow_(a.target); if (ar) authSheet_().deleteRow(ar.row);
+    authDirty_(); var ar = authRow_(a.target); if (ar) authSheet_().deleteRow(ar.row); authDirty_();
     write_(me, [{ table: 'teachers', mode: 'delete', filters: [['eq', 'email', a.target]] }]);
     return Object.assign({ data: null }, snapshot_(me, ['teachers']));
   }
@@ -469,7 +483,7 @@ function rpc_(me, name, a) {
     if (a.new_password) setPassword_(a.old_email, a.new_password);
     if (a.new_email && a.new_email !== a.old_email) {
       if (authRow_(a.new_email)) throw new Error('이미 있는 아이디입니다.');
-      var r0 = authRow_(a.old_email); if (r0) authSheet_().getRange(r0.row, 1).setValue(a.new_email);
+      authDirty_(); var r0 = authRow_(a.old_email); if (r0) authSheet_().getRange(r0.row, 1).setValue(a.new_email); SpreadsheetApp.flush(); authDirty_();
       ops.push({ table: 'teachers', mode: 'update', filters: [['eq', 'email', a.old_email]], vals: { email: a.new_email } });
     }
     if (a.new_name) ops.push({ table: 'teachers', mode: 'update', filters: [['eq', 'email', a.new_email || a.old_email]], vals: { name: a.new_name } });
