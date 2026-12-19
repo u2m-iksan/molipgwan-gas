@@ -195,7 +195,7 @@ export async function renderCoaching(body) {
       rows.push(full ? { meal: full } : { t });
     }
     $('#grid').innerHTML = `
-      <table class="tt">
+      <table class="tt" data-fx="tt:${st.term}:${st.mon}">
         <thead><tr><th class="tt-time"></th>${days.map((d) => `<th${isNow() && d === td ? ' class="is-today"' : ''}>${DOW[d]}요일 <small class="tt-date">${md(onDay(d)).replace(/^\d+\//, '')}일</small>${isNow() && d === td ? ' <span class="today">오늘</span>' : ''}</th>`).join('')}</tr></thead>
         <tbody>${rows.map((r) => (r.meal ? `
           <tr class="tt-meal"><th class="tt-time">${toTime(r.meal[0])}<small>~${toTime(r.meal[1])}</small></th>

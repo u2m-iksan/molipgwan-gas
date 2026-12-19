@@ -261,7 +261,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     if (!prevPlan && !st.prevItems.length) return `<div class="cs-empty">지난 계획이 없습니다.
       <button type="button" class="btn btn-gray btn-sm cs-manual" id="prev-add">지난 계획 직접 입력</button></div>`;
     return `
-      <div class="cs-list" id="prev-list">${st.prevItems.map((i, k) => {
+      <div class="cs-list" id="prev-list" data-fx="cs-prev">${st.prevItems.map((i, k) => {
         const h = i.id ? st.d.progress.get(i.id) || [] : [];
         return `<div class="cs-item" data-k="${k}">
           <div class="cs-item-top">
@@ -319,10 +319,10 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
           <span class="cs-div"></span>
           <div class="cs-info-g"><span class="lbl">구분</span>
             <div class="chips" id="cs-flags">
-              <button type="button" class="chip-t${st.isNew ? ' on' : ''}" data-flag="isNew">신규생</button>
-              <button type="button" class="chip-t${st.absent ? ' on' : ''}" data-flag="absent">결석</button>
-              <button type="button" class="chip-t${st.isLeaving ? ' on' : ''}" data-flag="isLeaving">퇴원</button>
-              ${st.isNew ? '' : `<button type="button" class="chip-t${st.skipPrev ? ' on' : ''}" data-flag="skipPrev" title="지난 계획은 점검하지 않고 다음 계획만 세웁니다 (지난주 결석, 시험 직후)">이행도 생략</button>`}
+              <button type="button" class="chip-t${st.isNew ? ' on' : ''}" data-fx="fl:isNew" data-fx-s="${st.isNew ? 1 : 0}" data-fx-in="0" data-flag="isNew">신규생</button>
+              <button type="button" class="chip-t${st.absent ? ' on' : ''}" data-fx="fl:absent" data-fx-s="${st.absent ? 1 : 0}" data-fx-in="0" data-flag="absent">결석</button>
+              <button type="button" class="chip-t${st.isLeaving ? ' on' : ''}" data-fx="fl:leave" data-fx-s="${st.isLeaving ? 1 : 0}" data-fx-in="0" data-flag="isLeaving">퇴원</button>
+              ${st.isNew ? '' : `<button type="button" class="chip-t${st.skipPrev ? ' on' : ''}" data-fx="fl:skip" data-fx-s="${st.skipPrev ? 1 : 0}" data-fx-in="0" data-flag="skipPrev" title="지난 계획은 점검하지 않고 다음 계획만 세웁니다 (지난주 결석, 시험 직후)">이행도 생략</button>`}
             </div></div>
           <span class="cs-kind" id="cs-kind"></span>
         </section>
@@ -330,7 +330,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <div class="cs-cols${st.isNew ? ' one' : ''}">
           ${st.isNew ? '' : `<section class="cs-card">
             <div class="cs-card-h"><h4>지난 계획 이행도</h4>${prevMeta()}</div>
-            ${st.skipPrev ? '<div class="cs-empty">이번 상담은 지난 계획 이행도를 점검하지 않습니다.</div>' : prevHtml()}
+            ${st.skipPrev ? '<div class="cs-empty" data-fx="cs-skip">이번 상담은 지난 계획 이행도를 점검하지 않습니다.</div>' : prevHtml()}
           </section>`}
           <section class="cs-card">
             <div class="cs-card-h"><h4>다음 계획</h4>${st.d.newPlan?.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}

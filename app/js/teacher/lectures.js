@@ -26,7 +26,7 @@ const sub = (l) => [l.teacher, l.site].filter(Boolean).join(', ');
 /* ---------- 다음 계획: 과목 칩 옆의 인강 칩 ---------- */
 export function lecChips(box, taken) {
   const live = (box.list || []).filter((l) => l.status === '수강' && !taken.includes(l));
-  return `${live.map((l) => `<button type="button" class="chip-t lc-chip" data-lec-add="${esc(l.id)}">${PLAY}${esc(l.title)}<em>${prog(l).pct}%</em></button>`).join('')}
+  return `${live.map((l) => `<button type="button" class="chip-t lc-chip" data-fx="lcc:${esc(l.id)}" data-lec-add="${esc(l.id)}">${PLAY}${esc(l.title)}<em>${prog(l).pct}%</em></button>`).join('')}
     <button type="button" class="chip-t" data-lec-new>+ 인강</button>`;
 }
 
@@ -39,7 +39,7 @@ export function lecItem(box, l, k) {
   if (box.all.has(l.id)) { from = 1; to = total; }
   const cls = (n) => (s.skip.includes(n) ? 'skip' : s.done.includes(n) ? 'done' : s.plan.includes(n) ? 'plan' : '');
   const nums = []; for (let n = from; n <= to; n++) nums.push(n);
-  return `<div class="cs-item lc-item" data-k="${k}" data-lec="${esc(l.id)}">
+  return `<div class="cs-item lc-item" data-fx="li:${esc(l.id)}" data-k="${k}" data-lec="${esc(l.id)}">
     <div class="lc-top">
       <span class="cs-sub">${esc(l.subject_detail ? `${l.subject} ${l.subject_detail}` : l.subject || '기타')}</span>
       <span class="lc-name">${PLAY}<b>${esc(l.title)}</b><small>${esc(sub(l))}</small></span>
@@ -50,9 +50,9 @@ export function lecItem(box, l, k) {
     <span class="lc-bar"><i style="width:${p.pct}%"></i></span>
     <div class="lc-tools">
       <label class="lc-upto"><div class="input sm"><input inputmode="numeric" maxlength="3" data-lec-upto placeholder="${first}" aria-label="이번 주 몇 강까지"></div><span>강까지</span><button type="button" class="btn btn-gray btn-sm" data-lec-apply>듣기</button></label>
-      <div class="lc-mode" role="group" aria-label="번호를 누르면">${MODES.map(([v, t]) => `<button type="button" data-lec-mode="${v}" class="${mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="lc-mode" role="group" aria-label="번호를 누르면">${MODES.map(([v, t]) => `<button type="button" data-lec-mode="${v}" data-fx="lm:${esc(l.id)}:${v}" data-fx-s="${mode === v ? 1 : 0}" data-fx-in="0" class="${mode === v ? 'on' : ''}">${t}</button>`).join('')}</div>
     </div>
-    <div class="lc-grid">${nums.map((n) => `<button type="button" class="lc-n ${cls(n)}" data-lec-n="${n}">${n}</button>`).join('')}${total > WIN ? `<button type="button" class="lc-more" data-lec-all>${box.all.has(l.id) ? '접기' : `전체 ${total}강`}</button>` : ''}</div>
+    <div class="lc-grid">${nums.map((n) => `<button type="button" class="lc-n ${cls(n)}" data-fx="ln:${esc(l.id)}:${n}" data-fx-s="${cls(n)}" data-fx-in="0" data-lec-n="${n}">${n}</button>`).join('')}${total > WIN ? `<button type="button" class="lc-more" data-lec-all>${box.all.has(l.id) ? '접기' : `전체 ${total}강`}</button>` : ''}</div>
     <p class="lc-sum">${s.plan.length ? `<b>${esc(lessonText(s.plan))}</b><span>${s.plan.length}강</span>` : '<span>들을 강의를 골라 주세요</span>'}${l.target_date ? `<em${left < 0 ? ' class="late"' : ''}>목표 ${Number(l.target_date.slice(5, 7))}/${Number(l.target_date.slice(8, 10))}, ${left >= 0 ? `${left}일 남음` : `${-left}일 지남`}</em>` : ''}</p>
   </div>`;
 }
@@ -63,8 +63,8 @@ const nextOf = (l) => { const s = l._s; for (let n = 1; n <= (Number(l.total) ||
 export function lecPrev(box, l) {
   const s = l._s; if (!s.last.length) return '';
   const got = s.last.filter((n) => s.done.includes(n)).length;
-  return `<div class="lc-prev" data-lec="${esc(l.id)}"><span class="lc-prev-h">${PLAY}들은 강의 ${got}/${s.last.length}</span>
-    <div class="lc-grid">${s.last.map((n) => `<button type="button" class="lc-n ${s.done.includes(n) ? 'done' : ''}" data-lec-prev="${n}">${n}</button>`).join('')}
+  return `<div class="lc-prev" data-fx="lp:${esc(l.id)}" data-lec="${esc(l.id)}"><span class="lc-prev-h">${PLAY}들은 강의 ${got}/${s.last.length}</span>
+    <div class="lc-grid">${s.last.map((n) => `<button type="button" class="lc-n ${s.done.includes(n) ? 'done' : ''}" data-fx="lq:${esc(l.id)}:${n}" data-fx-s="${s.done.includes(n) ? 1 : 0}" data-fx-in="0" data-lec-prev="${n}">${n}</button>`).join('')}
       ${got < s.last.length ? '<button type="button" class="lc-more" data-lec-prevall>다 들음</button>' : ''}</div></div>`;
 }
 export const lecPrevRate = (l) => { const s = l._s; return s.last.length ? Math.round((s.last.filter((n) => s.done.includes(n)).length / s.last.length) * 100) : null; };

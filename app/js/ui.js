@@ -287,6 +287,40 @@ function dragToClose(wrap) {
   addEventListener('resize', () => document.querySelectorAll(SEG).forEach((g) => syncSeg(g, true)));
   document.fonts?.ready.then(() => document.querySelectorAll(SEG).forEach((g) => syncSeg(g, true)));
 
+  // ② 다시 그리기(innerHTML 교체)에서도 딱딱하지 않게
+  //    data-fx="열쇠" 가 붙은 요소: 방금 지워진 것 중에 같은 열쇠가 없으면 → 새로 생긴 것 → 살짝 떠오름 (여럿이면 차례로)
+  //    같은 열쇠가 있었는데 data-fx-s(상태)가 달라졌으면 → 톡 튐 (선택 · 체크 · 등원 등)
+  //    data-fx-in="0" 이면 등장 움직임은 없이 상태 바뀔 때만
+  if (motion) {
+    const keys = (nodes, map) => { for (const n of nodes) { if (n.nodeType !== 1) continue; if (n.dataset.fx) map.set(n.dataset.fx, n.dataset.fxS ?? ''); n.querySelectorAll?.('[data-fx]').forEach((e) => map.set(e.dataset.fx, e.dataset.fxS ?? '')); } };
+    const play = (el, cls, delay) => {
+      el.classList.remove('fx-new', 'fx-pop'); el.style.animationDelay = delay ? `${delay}ms` : '';
+      el.classList.add(cls);
+      el.addEventListener('animationend', () => { el.classList.remove(cls); el.style.animationDelay = ''; }, { once: true });
+    };
+    const born = new Map();   // 방금 떠오르기 시작한 것 (곧바로 한 번 더 그려져도 이어서 움직이게)
+    new MutationObserver((muts) => {
+      const gone = new Map(), added = [];
+      for (const m of muts) { keys(m.removedNodes, gone); for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.dataset.fx) added.push(n); n.querySelectorAll?.('[data-fx]').forEach((e) => added.push(e)); } }
+      if (!added.length) return;
+      let i = 0;
+      for (const el of added) {
+        if (!el.isConnected) continue;
+        const k = el.dataset.fx, s = el.dataset.fxS ?? '';
+        if (gone.has(k)) {
+          const b = born.get(k), past = b ? performance.now() - b.at : 1e9;
+          if (past < b?.delay + 300) play(el, 'fx-new', Math.round(b.delay - past));          // 떠오르는 중에 다시 그려짐 → 끊기지 않게 이어서
+          else if (gone.get(k) !== s && s !== '' && s !== '0') play(el, 'fx-pop');           // 켜짐 · 체크 · 등원 → 톡 (꺼질 때는 조용히)
+          continue;
+        }
+        if (el.dataset.fxIn === '0' || el.closest('.fx-in') || el.parentElement?.closest('.fx-new')) continue;
+        const delay = Math.min(i++, 10) * 28;
+        born.set(k, { at: performance.now(), delay }); if (born.size > 400) born.clear();
+        play(el, 'fx-new', delay);
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   // ③ 저장 중 표시: 버튼을 누른 직후 그 버튼이 잠기면(disabled) 원이 돌고, 풀리면 사라짐
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('.btn');

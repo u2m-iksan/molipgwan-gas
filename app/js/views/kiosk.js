@@ -59,7 +59,7 @@ export async function renderKiosk({ me }) {
   function draw() {
     $('#k-grid').innerHTML = list.map((x) => {
       const k = state.get(x.id), cls = k === '외출' ? 'out' : k === '하원' ? 'off' : k ? 'in' : '';
-      return `<button type="button" class="kl-n ${cls}" data-id="${esc(x.id)}"><span class="kl-nm"><b>${esc(x.name)}</b><i>${esc(x.grade || '')}</i></span><small>${k ? LBL[k] : '눌러서 등원'}</small></button>`;
+      return `<button type="button" class="kl-n ${cls}" data-fx="kn:${esc(x.id)}" data-fx-s="${cls}" data-fx-in="0" data-id="${esc(x.id)}"><span class="kl-nm"><b>${esc(x.name)}</b><i>${esc(x.grade || '')}</i></span><small>${k ? LBL[k] : '눌러서 등원'}</small></button>`;
     }).join('') || '<p class="kl-load">학생이 없습니다</p>';
     const cnt = (f) => list.filter((x) => f(state.get(x.id))).length;
     $('#k-sum').innerHTML = `<span>등원 <b class="ok">${cnt((k) => k === '등원' || k === '복귀')}</b></span><span>아직 <b>${cnt((k) => !k)}</b></span><span>외출 ${cnt((k) => k === '외출')}</span><span>하원 ${cnt((k) => k === '하원')}</span>`;

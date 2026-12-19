@@ -21,8 +21,8 @@ export async function renderNotes(el, stu, { me, kind = '메모', onCount } = {}
     try { rows = await loadNotes(stu.id); } catch (e) { $('#nt-l', el).innerHTML = `<li class="nt-none">불러오기 실패: ${esc(e.message)}</li>`; return; }
     onCount?.(rows.filter((n) => !isContact(n)).length);
     $('#nt-l', el).innerHTML = rows.map((n) => (isContact(n)
-      ? `<li class="nt-auto ${n.result === 'o' ? 'ok' : 'no'}">${n.result === 'o' ? O : XI}<span class="nt-d">${when(n.created_at)}</span><span>${esc(contactText(n))}</span></li>`
-      : `<li class="nt-memo"><div class="nt-h"><b class="nt-d">${when(n.created_at)}</b><span class="nt-k${n.kind === '미등원' ? ' red' : ''}">${esc(n.kind)}</span><span class="nt-w">${esc(n.author || '')}</span>
+      ? `<li class="nt-auto ${n.result === 'o' ? 'ok' : 'no'}" data-fx="nt:${esc(n.id)}">${n.result === 'o' ? O : XI}<span class="nt-d">${when(n.created_at)}</span><span>${esc(contactText(n))}</span></li>`
+      : `<li class="nt-memo" data-fx="nt:${esc(n.id)}"><div class="nt-h"><b class="nt-d">${when(n.created_at)}</b><span class="nt-k${n.kind === '미등원' ? ' red' : ''}">${esc(n.kind)}</span><span class="nt-w">${esc(n.author || '')}</span>
           <button type="button" class="link-s" data-del="${esc(n.id)}">삭제</button></div><p>${esc(n.body || '')}</p></li>`)).join('') || '<li class="nt-none">아직 메모가 없습니다</li>';
     $$('[data-del]', el).forEach((b) => b.addEventListener('click', async () => {
       if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = '삭제 확인'; return; }

@@ -216,14 +216,14 @@ export async function renderOverview(body, { me } = {}) {
     const tel = (p) => (p ? `<a class="ab-tel" href="tel:${esc(p.replace(/[^0-9+]/g, ''))}">${esc(p)}</a>` : '<span class="ab-tel none">없음</span>');
     const ck = (s, target) => {
       const n = st.notes.contact.get(`${s.id}|${target}`);
-      return n ? `<button type="button" class="ab-ck ${n.result === 'o' ? 'ok' : 'no'}" data-ct="${target}" data-r="" aria-label="${target} ${n.result === 'o' ? '받음' : '안 받음'}, 다시 고르기">${n.result === 'o' ? IC_O('currentColor') : IC_X('currentColor')}${hhmm(n.created_at)}</button>`
+      return n ? `<button type="button" class="ab-ck ${n.result === 'o' ? 'ok' : 'no'}" data-fx="ck:${esc(s.id)}:${target}" data-ct="${target}" data-r="" aria-label="${target} ${n.result === 'o' ? '받음' : '안 받음'}, 다시 고르기">${n.result === 'o' ? IC_O('currentColor') : IC_X('currentColor')}${hhmm(n.created_at)}</button>`
         : `<span class="ab-ox"><button type="button" data-ct="${target}" data-r="o" aria-label="${target} 받음">${IC_O('#B0B8C1')}</button><button type="button" data-ct="${target}" data-r="x" aria-label="${target} 안 받음">${IC_X('#B0B8C1')}</button></span>`;
     };
     grid.innerHTML = `<section class="ov-sec off"><h3>미등원<span>${list.length}</span></h3>
       <div class="card ab"><div class="ab-row ab-head"><span>학생</span><span>학생 번호</span><span>부모님 번호</span><span>학생 연락</span><span>부모님 연락</span><span>메모</span><span></span></div>
       ${list.map((s) => { const p = st.phones.get(s.id) || {}, late = s.alert?.kind === 'late', n = st.notes.count.get(s.id) || 0, last = st.notes.last.get(s.id);
         const sub = late ? `${t2(s.alert.exp)} 예정, ${dur(Math.max(0, nowMin - s.alert.exp))} 지남` : s.alert?.exp != null ? `${t2(s.alert.exp)} 등원 예정` : (s.alert?.text || '');
-        return `<div class="ab-item" data-id="${esc(s.id)}"><div class="ab-row">
+        return `<div class="ab-item" data-fx="ab:${esc(s.id)}" data-id="${esc(s.id)}"><div class="ab-row">
           <span class="ab-who"><span><b>${esc(s.name)}</b><small>${esc(s.grade)}</small></span><em class="${late ? 'late' : ''}">${esc(sub)}</em></span>
           ${tel(p.student_phone)}${tel(p.parent_phone)}${ck(s, '학생')}${ck(s, '부모님')}
           <button type="button" class="ab-memo${n ? ' has' : ''}" data-memo>${IC_MEMO}메모${n ? ` ${n}` : ''}</button>
@@ -269,7 +269,7 @@ export async function renderOverview(body, { me } = {}) {
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];
-    return `<button type="button" class="ov-card oc ${s.color}${s.att?.kind === '외출' && !s.closed ? ' is-away' : ''}" data-id="${esc(s.id)}">
+    return `<button type="button" class="ov-card oc ${s.color}${s.att?.kind === '외출' && !s.closed ? ' is-away' : ''}" data-fx="ov:${st.filter}:${st.level}:${esc(s.id)}:${s.absent ? 'x' : !(s.attRows || []).length ? 'w' : s.att?.kind === '하원' ? 'g' : 'i'}" data-fx-s="${esc(s.att?.kind || '')}" data-id="${esc(s.id)}">
       <div class="oc-h"><b class="oc-name">${esc(s.name)}</b><span class="oc-grade">${esc(s.grade)}</span>${state}</div>
       <div class="oc-time"><span>오늘 순공</span><b>${s.todaySec ? hm(s.todaySec) : '-'}</b></div>
       ${issues.length ? `<ul class="oc-iss">${issues.map(([c, x]) => `<li class="${c}">${esc(x)}</li>`).join('')}</ul>` : '<div class="oc-ok">특이사항 없음</div>'}
