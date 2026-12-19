@@ -191,7 +191,8 @@ export async function saveConsult(s, me) {
     coaching_id: coaching.id, student_id: sid,
     period_start: s.prevPlan?.start_date || null, period_end: s.absent ? s.scheduled : s.heldOn,
     is_absent: s.absent, rates, next_plan, check_items: s.checkItems, author: me,
-    ...(s.isNew ? { stats: { is_new: true, profile: s.profile || {} } } : {}),
+    // 이행도 생략(다음 계획 중심 보고) · 껐으면 원래 보고로 되돌림
+    ...(s.isNew ? { stats: { is_new: true, profile: s.profile || {} } } : s.planOnly ? { stats: { plan_only: true }, badges: [], badge: '없음' } : s.wasPlanOnly ? { stats: null } : {}),
   }, { onConflict: 'coaching_id' }));
   // 코인: 모든 과목 이행도 90% 이상
   try { await syncConsultBean(sid, coaching.id, { rates, absent: s.absent, on: s.heldOn, by: me }); } catch { /* 코인은 실패해도 상담 저장은 그대로 */ }
@@ -220,7 +221,7 @@ export async function saveConsultTx(s, me) {
     removed_prev_ids: s.removedPrevIds || [],
     new_items: s.newItems.map((i) => ({ id: i.id || null, subject: i.subject, subject_detail: i.subject_detail || null, title: i.title,
       detail: i.detail || null, academy: !!i.academy, source: i.source || '계획', carried_from: i.carried_from || null })),
-    removed_ids: s.removedIds || [], rates, next_plan,
+    removed_ids: s.removedIds || [], rates, next_plan, plan_only: !!s.planOnly,
   };
   const { data, error } = await sb.rpc('save_consult', { p: payload });
   if (error) {
@@ -261,7 +262,7 @@ export async function saveReport(coachingId, patch) {
 
 /* ---------- GPT ---------- */
 export function reportSubjects(report) {
-  const src = report.rates?.length ? report.rates : report.next_plan || [];
+  const src = report.rates?.length && !report.stats?.plan_only ? report.rates : report.next_plan || [];
   return [...new Set(src.map((r) => r.subject))];
 }
 
@@ -284,7 +285,8 @@ export function buildPrompt({ student, scheduled, report, prevItems, summary, ch
   lines.push('[상담 기록]');
   lines.push(`학생: ${student.name} (${student.grade})`);
   lines.push(`상담일: ${short(scheduled)}${report.is_absent ? ', 상담 결석' : ''}`);
-  if (prevItems.length) {
+  if (report.stats?.plan_only) lines.push('지난 계획 이행도: 이번 상담에서는 점검하지 않음 (지난주 결석 또는 시험 직후). 이행도 이야기는 쓰지 말고 다음 계획과 공부 방향 중심으로 씁니다.');
+  else if (prevItems.length) {
     lines.push('지난 계획 이행도:');
     for (const i of prevItems) {
       const sub = i.subject + (i.subject_detail ? `(${i.subject_detail})` : '');

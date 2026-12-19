@@ -76,7 +76,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   const st = {
     d: null, me: null,
-    heldOn: today(), absent: false, isNew: false, isLeaving: false,
+    heldOn: today(), absent: false, isNew: false, isLeaving: false, skipPrev: false,
     prevItems: [], newItems: [], removedIds: [], removedPrevIds: [], summary: '', checkItems: [],
     carry: null, report: null, coachingId: null, lec: {},
     profile: { goal: stu.goal || '', strong: [...(stu.strong_subjects || [])], weak: [...(stu.weak_subjects || [])], habits: stu.habits?.length ? [...stu.habits] : [''] },
@@ -107,7 +107,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   /* ---------- 작성 중 내용 임시저장 (이 기기) — 다른 화면으로 가거나 창을 닫아도 유실 안 됨 ---------- */
   const DKEY = `molip-draft:${stu.id}:${scheduled}`;
-  const DFIELDS = ['heldOn', 'absent', 'isNew', 'isLeaving', 'summary', 'checkItems', 'profile', 'prevItems', 'newItems', 'removedIds', 'removedPrevIds'];
+  const DFIELDS = ['heldOn', 'absent', 'isNew', 'isLeaving', 'skipPrev', 'summary', 'checkItems', 'profile', 'prevItems', 'newItems', 'removedIds', 'removedPrevIds'];
   let dTimer = 0, dReady = false;
   const readDraft = () => { try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch { return null; } };
   const clearDraft = () => { clearTimeout(dTimer); try { localStorage.removeItem(DKEY); } catch { /* 무시 */ } };
@@ -177,6 +177,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         });
       }   // 신규생은 선생님이 직접 체크 (기존 재원생은 지난 계획을 직접 입력)
       st.report = d.report;
+      // 이행도 생략: 저장된 상담이면 그 값 그대로, 처음 여는 상담이면 지난 계획이 두 주 가까이 묵었을 때(지난주 결석 · 시험 주간 뒤) 자동으로 켬
+      st.skipPrev = c ? !!d.report?.stats?.plan_only : !!(d.prevPlan && d.prevPlan.start_date <= addDays(scheduled, -12));
       const last = (id) => { const h = d.progress.get(id); return h?.length ? h[h.length - 1].pct : null; };
       const acRate = (i) => (i.academy && d.prevPlan ? academyStat(i, d.prevPlan, sched, d.progress.get(i.id), d.prevPlan.due_date ? d.prevPlan.due_date : today()).rate : null);
       st.prevItems = d.prevItems.map((i) => ({ ...i, final_rate: i.final_rate ?? (i.academy ? acRate(i) : last(i.id)) }));
@@ -320,6 +322,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
               <button type="button" class="chip-t${st.isNew ? ' on' : ''}" data-flag="isNew">신규생</button>
               <button type="button" class="chip-t${st.absent ? ' on' : ''}" data-flag="absent">결석</button>
               <button type="button" class="chip-t${st.isLeaving ? ' on' : ''}" data-flag="isLeaving">퇴원</button>
+              ${st.isNew ? '' : `<button type="button" class="chip-t${st.skipPrev ? ' on' : ''}" data-flag="skipPrev" title="지난 계획은 점검하지 않고 다음 계획만 세웁니다 (지난주 결석, 시험 직후)">이행도 생략</button>`}
             </div></div>
           <span class="cs-kind" id="cs-kind"></span>
         </section>
@@ -327,7 +330,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <div class="cs-cols${st.isNew ? ' one' : ''}">
           ${st.isNew ? '' : `<section class="cs-card">
             <div class="cs-card-h"><h4>지난 계획 이행도</h4>${prevMeta()}</div>
-            ${prevHtml()}
+            ${st.skipPrev ? '<div class="cs-empty">이번 상담은 지난 계획 이행도를 점검하지 않습니다.</div>' : prevHtml()}
           </section>`}
           <section class="cs-card">
             <div class="cs-card-h"><h4>다음 계획</h4>${st.d.newPlan?.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}
@@ -515,7 +518,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   async function save(btn) {
     const err = $('#cs-err', panel); err.textContent = '';
-    const prevItems = st.prevItems.filter((i) => i.id || i.title.trim());
+    // 이행도 생략: 지난 계획 항목은 그대로 두고 이행률만 비움
+    const prevItems = st.prevItems.filter((i) => i.id || i.title.trim()).map((i) => (st.skipPrev ? { ...i, final_rate: null } : i));
     const newItems = st.newItems.map((i) => (i.academy && !i.title.trim() ? { ...i, title: '학원 숙제' } : i)).filter((i) => i.title.trim()).map((i) => ({ ...i, academy: !!i.academy && !!st.acHas?.(i) }));
     if (st.newItems.some((i) => !i.title.trim() && (i.detail || '').trim())) { toast('분량이 비어 있는 계획이 있습니다', 'bad'); return (err.textContent = '분량이 비어 있는 계획이 있습니다.'); }
     if (!st.absent && !newItems.length && !st.isLeaving) { toast('다음 계획을 하나 이상 입력하세요', 'bad'); return (err.textContent = '다음 계획을 하나 이상 입력하세요.'); }
@@ -529,7 +533,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       // 1순위: DB 함수 한 번으로 저장 (중간에 끊겨도 반쪽 저장 없음)
       let coachingId = await saveConsultTx({ profile: prof,
         student: stu, scheduled, heldOn: st.heldOn, absent: st.absent, isNew: st.isNew, isLeaving: st.isLeaving,
-        summary: st.summary.trim(), checkItems: st.checkItems,
+        summary: st.summary.trim(), checkItems: st.checkItems, planOnly: !st.isNew && st.skipPrev, wasPlanOnly: !!st.report?.stats?.plan_only,
         prevPlan: st.isNew ? null : st.d.prevPlan, prevItems: st.isNew ? [] : prevItems, newPlan: st.d.newPlan,
         newItems, removedIds: st.removedIds, removedPrevIds: st.isNew ? [] : st.removedPrevIds,
       }, st.me);
@@ -565,7 +569,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       }
       coachingId = await saveConsult({ profile,
         student: stu, scheduled, heldOn: st.heldOn, absent: st.absent, isNew: st.isNew, isLeaving: st.isLeaving,
-        summary: st.summary.trim(), checkItems: st.checkItems,
+        summary: st.summary.trim(), checkItems: st.checkItems, planOnly: !st.isNew && st.skipPrev, wasPlanOnly: !!st.report?.stats?.plan_only,
         prevPlan: st.isNew ? null : st.d.prevPlan, prevItems: st.isNew ? [] : prevItems.filter((i) => i.id), newPlan: st.d.newPlan,
         newItems, removedIds: st.removedIds, removedPrevIds: st.isNew ? [] : st.removedPrevIds, subjects: st.d.subjects,
       }, st.me);

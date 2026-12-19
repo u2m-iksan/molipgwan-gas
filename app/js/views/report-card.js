@@ -55,6 +55,7 @@ const acLine = (x) => {
 };
 export function reportCard(r, student) {
   if (r.stats?.is_new) return newReportCard(r, student);
+  if (r.stats?.plan_only) return planReportCard(r, student);
   const rates = (r.rates || []).filter((x) => x.rate != null);
   const avg = rates.length ? Math.round(rates.reduce((a, x) => a + x.rate, 0) / rates.length) : null;
   const done = rates.filter((x) => x.rate >= 90).length, low = rates.filter((x) => x.rate < 50).length;
@@ -96,6 +97,28 @@ export function reportCard(r, student) {
         <h4>총평</h4>
         <p class="wr-sum">${esc(r.summary)}</p>
       </section>` : ''}
+    </main>
+  </article>`;
+}
+
+/* ---------- 다음 계획 중심 보고서 (이행도 생략: 지난주 결석 · 시험 직후) ---------- */
+function planReportCard(r, student) {
+  const plan = r.next_plan || [], fb = (r.subject_feedback || []).filter((x) => x.text);
+  const subs = [...new Set(plan.map((x) => x.subject))];
+  return `<article class="wr">
+    <aside class="wr-side">
+      <span class="wr-logo">U2M</span>
+      <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)}, ` : ''}${r.period_end ? `${md(r.period_end)} 상담` : ''}</span></h3>
+      ${plan.length ? `<div class="wr-pn"><small>다음 주 계획</small><b>${plan.length}<i>개</i></b><span>${esc(subs.join(', '))}</span></div>` : ''}
+    </aside>
+    <main class="wr-main">
+      <div class="wr-mh"><h2>주간 학습 보고서</h2><span>상담일 ${dot(r.period_end)}</span></div>
+      <p class="wr-note">이번 상담은 지난 계획 점검 없이 다음 주 계획을 세웠습니다.</p>
+      ${plan.length ? `<section class="wr-sec"><h4>다음 주 계획</h4>
+        <ul class="wr-fb wr-plan">${plan.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><span>${esc(x.academy && x.title !== '학원 숙제' ? `학원 숙제, ${x.title}` : x.title)}</span></li>`).join('')}</ul></section>` : ''}
+      ${fb.length ? `<section class="wr-sec"><h4>과목별 피드백</h4>
+        <ul class="wr-fb">${fb.map((x) => `<li><b>${esc(x.subject)}</b><span>${esc(x.text)}</span></li>`).join('')}</ul></section>` : ''}
+      ${r.summary ? `<section class="wr-sec"><h4>총평</h4><p class="wr-sum">${esc(r.summary)}</p></section>` : ''}
     </main>
   </article>`;
 }
