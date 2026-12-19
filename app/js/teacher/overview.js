@@ -265,7 +265,7 @@ export async function renderOverview(body, { me } = {}) {
       : s.closed ? '' : !sat && s.active ? '<span class="oc-st pause">일시정지</span>' : '';
     // 토요일 출결 (눌러서 수정)
     // 외출: 어디 + 복귀 예정 (짧게 한 줄)
-    const attPill = s.absent ? '<span class="pill pill-gray">결석</span>' : s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}"${s.autoOut ? ' title="일정 시간이라 자동 표시"' : ''}>${s.autoOut ? '' : '외출, '}${esc(s.out.name)}${s.out.back && s.out.name !== '결석' ? ` <small>~${s.out.back}</small>` : ''}</span>`
+    const attPill = s.absent ? '<span class="pill pill-gray">결석</span>' : s.out ? `<span class="pill ${s.autoOut ? (s.out.name === '결석' ? 'pill-red' : 'pill-gray') : 'pill-orange'}" title="${s.autoOut ? '일정 시간이라 자동 표시' : esc(`외출, ${s.out.name}${s.out.back ? ` ~${s.out.back}` : ''}`)}"><span class="pl-t">${esc(s.autoOut ? s.out.name : (!s.out.name || s.out.name === '기타' || s.out.name === '외출' ? '외출' : String(s.out.name).replace(/^학원 /, '')))}</span>${s.out.back && s.out.name !== '결석' ? `<small>~${s.out.back}</small>` : ''}</span>`
       : !s.att ? (s.alert?.kind === 'late' ? '<span class="pill pill-red">미등원</span>' : `<span class="pill pill-gray">${s.alert?.exp != null ? `${String(Math.floor(s.alert.exp / 60)).padStart(2, '0')}:${String(s.alert.exp % 60).padStart(2, '0')} 등원 예정` : '등원 전'}</span>`)
         : s.att.kind === '하원' ? `<span class="pill pill-gray">하원 ${t(s.att.at)}</span>` : `<span class="pill pill-green">${esc(s.att.kind)} ${t(s.att.at)}</span>`;
     const issues = [...(s.alert?.text && s.alert.kind !== 'sched' && s.alert.kind !== 'expect' ? [[s.alert.kind === 'late' ? 'red' : 'orange', s.alert.text]] : []), ...s.reasons.map((r) => [s.color, r])];
