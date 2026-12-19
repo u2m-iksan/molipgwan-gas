@@ -1,4 +1,4 @@
-var SERVER_VER = '12/19 09:01';
+var SERVER_VER = '12/19 09:04';
 /*************************************************************
  * 몰입관 2.0 — Apps Script 서버
  *  · 화면 코드는 GitHub(u2m-iksan/molipgwan-gas)에서 jsDelivr 로 불러옴
@@ -116,7 +116,8 @@ function secret_() {
 }
 function b64_(s) { return Utilities.base64EncodeWebSafe(s).replace(/=+$/, ''); }
 function sign_(payload) {
-  var body = b64_(JSON.stringify(payload));
+  // 한글 아이디 등 영문이 아닌 글자는 \\uXXXX 로 바꿔서 담음 (그대로 담으면 풀 때 글자가 깨져 계정을 못 찾음)
+  var body = b64_(JSON.stringify(payload).replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4); }));
   var sig = b64_(Utilities.computeHmacSha256Signature(body, secret_()));
   return body + '.' + sig;
 }
