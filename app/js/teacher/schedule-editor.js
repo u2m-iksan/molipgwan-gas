@@ -21,7 +21,7 @@ const DAY_START = 8 * 60, DAY_END = 23 * 60, HOUR_PX = 40;
 const IC_DAYS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M12 5v14M19 5v14"/></svg>';
 const IC_LIST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
 const IC_FOLD = '<svg class="se-fold-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-const seShut = () => { try { return localStorage.getItem('molip-se-shut') === '1'; } catch { return false; } };
+let sideOpen = null;   // 일정 관리 칸을 펴 둔 학생 (다른 학생을 열면 다시 시간표만)
 const seView = () => { try { return localStorage.getItem('molip-se-view') === 'list' ? 'list' : 'day'; } catch { return 'day'; } };
 export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null, adding = false } = {}) {
   const keepScroll = $('.drawer-body', root)?.scrollTop || 0;   // 다시 그릴 때 스크롤 위치 유지
@@ -113,7 +113,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   }
 
   root.innerHTML = `
-    <div class="drawer-body${student || editing || adding ? '' : ' se-2col'}">
+    <div class="drawer-body${student || editing || adding ? '' : ' se-2col' + (sideOpen === stu.id ? '' : ' se-only')}">
       <section class="wk"${student || editing || adding ? ' hidden' : ''}>
         <div class="wk-head">
           <h4>주간 시간표</h4>
@@ -125,6 +125,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
           <div class="spacer"></div>
           <div class="wk-legend">${['학교', '학원', '기타', '코칭'].map((c) => `<span class="lg lg-${c}">${c}</span>`).join('')}</div>
+          ${student ? '' : `<button type="button" class="btn-mk" id="se-side" aria-expanded="${sideOpen === stu.id}">${sideOpen === stu.id ? '시간표만 보기' : '일정 관리'}</button>`}
           ${mon >= thisMon ? `<button type="button" class="btn-mk" data-makeup="${mon === thisMon ? t : mon}">+ 이번 주 일정</button>` : '<span class="wk-lock">지난 주, 보기만</span>'}
         </div>
         <div class="wk-scroll">${weekGrid(rows, mon, t, HOUR_PX, { fitH: Math.round(Math.min(520, Math.max(300, innerHeight * 0.46))), squeezeSchool: true })}</div>
@@ -153,9 +154,9 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
             <div class="ha-foot"><p class="err" id="ha-err" role="alert"></p><button type="button" class="btn btn-primary btn-sm" id="ha-save" disabled>저장</button></div>
           </div>`}
           <div class="sched-sec se-sec">
-            <h4><button type="button" class="se-fold" id="se-fold" aria-expanded="${!seShut()}" aria-controls="se-box">다니는 곳${IC_FOLD}</button><span class="se-view" id="se-view" role="group" aria-label="보기"${seShut() ? ' hidden' : ''}>
+            <h4>다니는 곳<span class="se-view" id="se-view" role="group" aria-label="보기">
               <button type="button" data-v="day" aria-label="요일별로 보기" title="요일별">${IC_DAYS}</button><button type="button" data-v="list" aria-label="목록으로 보기" title="목록">${IC_LIST}</button></span></h4>
-            <div id="se-box" class="se-box${seShut() ? ' shut' : ''}"><div class="se-box-in">${seView() === 'day' ? dayHtml() : listHtml()}</div></div>
+            <div id="se-box">${seView() === 'day' ? dayHtml() : listHtml()}</div>
           </div>
           ${gap ? `<div class="sched-sec gap-sec">
             <h4>${GAP_LABEL} <small class="h-sub">${short(gap.start)} ~ ${short(gap.end)}</small></h4>
@@ -244,12 +245,12 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
 
   $('#gap-open', root)?.addEventListener('click', () => openGapForm(stu, { gap, rows, teacher: !student, onSaved: again }));
 
-  /* ---------- 다니는 곳: 접기 / 펴기 (다시 열어도 그대로) ---------- */
-  $('#se-fold', root).addEventListener('click', (e) => {
-    const shut = !$('#se-box', root).classList.contains('shut');
-    $('#se-box', root).classList.toggle('shut', shut); $('#se-view', root).hidden = shut;
-    e.currentTarget.setAttribute('aria-expanded', String(!shut));
-    try { localStorage.setItem('molip-se-shut', shut ? '1' : '0'); } catch { /* 저장 못 해도 됨 */ }
+  /* ---------- 첫 화면은 시간표만, 버튼으로 일정 관리 칸을 펴고 접음 ---------- */
+  $('#se-side', root)?.addEventListener('click', (e) => {
+    const body = $('.drawer-body', root), open = body.classList.contains('se-only');
+    sideOpen = open ? stu.id : null; body.classList.toggle('se-only', !open);
+    e.currentTarget.textContent = open ? '시간표만 보기' : '일정 관리'; e.currentTarget.setAttribute('aria-expanded', String(open));
+    if (open) { const c = $('.sched-cols', root); c.classList.remove('fx-in'); void c.offsetWidth; c.classList.add('fx-in'); }
   });
   /* ---------- 다니는 곳: 요일별 / 목록 ---------- */
   $$('#se-view button', root).forEach((b) => b.classList.toggle('on', b.dataset.v === seView()));

@@ -2672,3 +2672,9 @@ button.st-math{height:32px;padding:0 10px;border:1px solid var(--line);border-ra
 button.st-math.in{color:var(--green);border-color:#CDE8D6;background:#F6FBF8}
 button.st-math.no{color:#4e5968}
 button.st-math.none{color:#B0B8C1;border-style:dashed;font-weight:500}
+
+/* 학생 일정: 첫 화면은 시간표만 */
+.drawer-body.se-only{display:block!important}
+.drawer-body.se-only>.sched-cols{display:none!important}
+
+td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}

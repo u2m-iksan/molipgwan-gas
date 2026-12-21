@@ -4,7 +4,7 @@ import { studentDevices, kickDevice } from '../device.js';
 import { $, $$, esc, toast, sheet, X } from '../ui.js';
 import {
   GRADES, STATUSES, SUBJECTS, TRAITS, digits, fmtPhone, validPhone,
-  loadStudents, createStudent, updateStudent, deleteStudent, parseSheet, setMath,
+  loadStudents, createStudent, updateStudent, deleteStudent, parseSheet,
 } from '../data/students.js';
 import { renderScheduleEditor } from './schedule-editor.js';
 import { renderNotes } from './notes-pane.js';
@@ -222,9 +222,10 @@ export async function renderStudents(body, { me } = {}) {
       $('#tbl').innerHTML = `<div class="empty">${state.list.length ? '조건에 맞는 학생이 없습니다.' : '<b>등록된 학생이 없습니다</b>학생 등록 또는 가져오기로 추가하세요.'}</div>`;
       return;
     }
+    const allIn = rows.every((s) => s.status === '재원');   // 전부 재원이면 상태 칸은 뺌
     $('#tbl').innerHTML = `
       <table class="tbl">
-        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">수학학원</th><th>상태</th><th class="st-mc">메모</th></tr></thead>
+        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">수학학원</th>${allIn ? '' : '<th>상태</th>'}<th class="st-mc">메모</th></tr></thead>
         <tbody>${rows.map((s) => `
           <tr data-id="${esc(s.id)}" tabindex="0">
             
@@ -234,8 +235,8 @@ export async function renderStudents(body, { me } = {}) {
             <td class="m-hide">${esc(s.parent_phone)}</td>
             <td><span class="code">${esc(s.login_code)}</span></td>
             <td class="sub m-hide">${esc(s.student_phone || '')}</td>
-            <td class="m-hide"><button type="button" class="st-math${s.math === '재원' ? ' in' : s.math === '비재원' ? ' no' : ' none'}" data-math data-fx="mt:${esc(s.id)}" data-fx-s="${esc(s.math || '')}" data-fx-in="0" title="눌러서 바꾸기">${s.math === '재원' ? '재원생' : s.math === '비재원' ? '비재원생' : '미입력'}</button></td>
-            <td><span class="pill ${STATUS_PILL[s.status]}">${esc(s.status)}</span></td>
+            <td class="m-hide st-math">${s.math === '비재원' ? '비재원생' : ''}</td>
+            ${allIn ? '' : `<td>${s.status === '재원' ? '' : `<span class="pill ${STATUS_PILL[s.status]}">${esc(s.status)}</span>`}</td>`}
             <td class="st-mc"><button type="button" class="st-memo${noteN(s) ? ' has' : ''}" data-memo aria-label="${esc(s.name)} 메모${noteN(s) ? ` ${noteN(s)}개` : ''}" title="메모">${IC_MEMO}${noteN(s) ? `<em>${noteN(s)}</em>` : ''}</button></td>
           </tr>`).join('')}
         </tbody>
@@ -244,11 +245,6 @@ export async function renderStudents(body, { me } = {}) {
       const open = () => { noteKind = '메모'; openEditor(state.list.find((s) => s.id === tr.dataset.id)); };
       tr.addEventListener('click', async (e) => {
         if (e.target.closest('[data-memo]')) return open2(tr.dataset.id, 'memo');
-        if (e.target.closest('[data-math]')) {   // 수학학원: 미입력 → 재원생 → 비재원생 → 재원생
-          const s = state.list.find((x) => x.id === tr.dataset.id), next = s.math === '재원' ? '비재원' : '재원';
-          try { await setMath(s.id, next); s.math = next; draw(); } catch (x) { toast('저장 실패: ' + x.message); }
-          return;
-        }
         open();
       });
       tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
