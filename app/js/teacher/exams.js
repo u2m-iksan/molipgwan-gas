@@ -16,10 +16,12 @@ const bySeat = (a, b) => {
 const subName = (s) => `${s.subject}${s.subject_detail ? ` ${s.subject_detail}` : ''}`;
 const subHtml = (s) => `${esc(s.subject)}${s.subject_detail ? ` <em class="sj-d">${esc(s.subject_detail)}</em>` : ''}`;   // 세부 과목은 옅게
 
-// 점수 한 칸: "92 · 2등급" / "88 · A" / "84 · 91%"
-function scoreText(s, type) {
-  const v = isMock(type) ? (s.percentile != null ? `${s.percentile}%` : '') : (s.grade_level ?? s.achievement ?? '');
-  return [s.raw_score ?? '', v].filter((x) => x !== '').join(', ') || '-';
+// 점수 한 칸: 등급(성취도, 백분위)을 크게, 원점수는 옆에 옅게. 등급이 없으면 원점수만
+function scoreHtml(s, type) {
+  const v = isMock(type) ? (s.percentile != null ? `${s.percentile}%` : '') : s.grade_level != null ? `${s.grade_level}등급` : (s.achievement ?? '');
+  const raw = s.raw_score != null ? `${s.raw_score}점` : '';
+  if (v === '' && !raw) return '-';
+  return v === '' ? `<b class="sg-m">${esc(raw)}</b>` : `<b class="sg-m">${esc(v)}</b>${raw ? `<small class="sg-r">${esc(raw)}</small>` : ''}`;
 }
 
 export async function renderExams(body) {
@@ -155,7 +157,7 @@ export async function renderExams(body) {
         return `<tr data-id="${esc(s.id)}" tabindex="0"${sc.length ? '' : ' class="dim"'}>
           
           <td><b>${esc(s.name)}</b></td><td>${esc(s.grade)}</td>
-          <td class="ex-cells-td"><div class="ex-cells">${sc.length ? sc.map((x) => `<span class="ex-cell"><i style="background:${SUB_COLOR[x.subject]}"></i>${subHtml(x)}<b>${esc(scoreText(x, st.type))}</b></span>`).join('') : '<span class="sub">미입력</span>'}</div></td>
+          <td class="ex-cells-td"><div class="ex-cells">${sc.length ? sc.map((x) => `<span class="ex-cell"><i style="background:${SUB_COLOR[x.subject]}"></i>${subHtml(x)}${scoreHtml(x, st.type)}</span>`).join('') : '<span class="sub">미입력</span>'}</div></td>
           <td>${ex?.feedback ? '<span class="pill pill-green">작성</span>' : '<span class="sub">-</span>'}</td>
         </tr>`;
       }).join('')}</tbody></table>`;
@@ -194,12 +196,12 @@ function openDetail(stu, exams, allMap, onChanged) {
     const mock = title === '모의고사';
     const subs = [...new Set(l.flatMap((e) => e.scores.map(subName)))];
     const asc = [...l].sort(examOrder);
-    return `<section class="xd-sec"><div class="xd-sec-h"><h4>${title} 기록</h4><span>${mock ? '원점수, 백분위' : '원점수, 등급(성취도)'}</span></div>
+    return `<section class="xd-sec"><div class="xd-sec-h"><h4>${title} 기록</h4><span>${mock ? '백분위, 원점수' : '등급(성취도), 원점수'}</span></div>
       <div class="table-wrap"><table class="tbl tbl-s ex-hist">
         <thead><tr><th>시험</th>${subs.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead>
         <tbody>${asc.map((e) => `<tr data-ex="${esc(e.id)}"${e.id === cur ? ' class="on"' : ''}>
           <td><b>${e.school_year} ${esc(e.exam_type)}</b><small>${esc(e.grade)}</small></td>
-          ${subs.map((n) => { const x = e.scores.find((q) => subName(q) === n); return `<td>${x ? esc(scoreText(x, e.exam_type)) : '<span class="sub">-</span>'}</td>`; }).join('')}
+          ${subs.map((n) => { const x = e.scores.find((q) => subName(q) === n); return `<td class="sg-td">${x ? scoreHtml(x, e.exam_type) : '<span class="sub">-</span>'}</td>`; }).join('')}
         </tr>`).join('')}</tbody></table></div></section>`;
   };
 
@@ -213,7 +215,7 @@ function openDetail(stu, exams, allMap, onChanged) {
       return `<li class="xd-row">
         <div class="xd-line">
           <b class="xd-sub"><i style="background:${SUB_COLOR[s.subject] || SUB_COLOR.기타}"></i>${subHtml(s)}</b>
-          <span class="xd-score">${s.raw_score != null ? `<strong>${s.raw_score}</strong>점` : ''}${valLabel(s, e.exam_type) ? `<em>${esc(valLabel(s, e.exam_type))}</em>` : ''}</span>
+          <span class="xd-score">${valLabel(s, e.exam_type) ? `<strong>${esc(valLabel(s, e.exam_type))}</strong>${s.raw_score != null ? `<em>${s.raw_score}점</em>` : ''}` : s.raw_score != null ? `<strong>${s.raw_score}점</strong>` : ''}</span>
           <span class="xd-chg ${c ? c.k : ''}">${c ? `${esc(c.from)} → ${esc(c.to)}<i>${icon}</i>` : ''}</span>
         </div>
         ${s.note ? `<p class="xd-note">${esc(s.note)}</p>` : ''}
@@ -347,14 +349,14 @@ async function openEditor(stu, year, type, exam, onSaved, { takenOn } = {}) {
     const have = new Set(rows.map((r) => subName(r)));
     const quick = subs.filter((s) => !have.has(subName(s)));
     bodyEl.innerHTML = `
-      <div class="ex-rows-h"><span>과목</span><span>세부 과목</span><span>원점수</span><span>${scale.label}${scale.kind === 'grade' ? ` (${scale.max}등급제)` : ''}</span><span></span></div>
+      <div class="ex-rows-h"><span>과목</span><span>세부 과목</span><span>${scale.label}${scale.kind === 'grade' ? ` (${scale.max}등급제)` : ''}</span><span>원점수</span><span></span></div>
       <div class="ex-rows">${rows.map((r, k) => `
         <div class="ex-row" data-k="${k}">
           <div class="ex-line">
             <div class="input sm ex-sub"><select data-f="subject" data-k="${k}">${SUBJECTS.map((s) => `<option${s === r.subject ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="input sm ex-det"><input data-f="subject_detail" data-k="${k}" value="${esc(r.subject_detail || '')}" placeholder="예: 미적분"></div>
-            <div class="input sm ex-raw"><input data-f="raw_score" data-k="${k}" inputmode="decimal" maxlength="5" value="${r.raw_score ?? ''}" placeholder="-"><em>점</em></div>
             ${valCell(r, k)}
+            <div class="input sm ex-raw"><input data-f="raw_score" data-k="${k}" inputmode="decimal" maxlength="5" value="${r.raw_score ?? ''}" placeholder="-"><em>점</em></div>
             <div class="ex-acts">
               <button type="button" class="icon-btn sm" data-del="${k}" aria-label="삭제">${X}</button>
             </div>
