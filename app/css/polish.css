@@ -2742,3 +2742,7 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .ep-tr-r b small{margin-left:0}
 .ep-tr-c{font-size:12px}
 .pane-im[hidden]{display:none!important}
+
+/* 선생님 학생 창 시간표: 지금 시각은 얇은 초록 줄 하나 */
+#sched .wk-now{height:1.5px;margin-top:-.75px;background:var(--green,#0E9F55);box-shadow:none}
+#sched .wk-now::before{display:none}

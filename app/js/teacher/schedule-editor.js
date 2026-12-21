@@ -128,7 +128,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           ${student ? '' : `<button type="button" class="btn-mk" id="se-side" aria-expanded="${sideOpen === stu.id}">${sideOpen === stu.id ? '시간표만 보기' : '일정 관리'}</button>`}
           ${mon >= thisMon ? `<button type="button" class="btn-mk" data-makeup="${mon === thisMon ? t : mon}">+ 이번 주 일정</button>` : '<span class="wk-lock">지난 주, 보기만</span>'}
         </div>
-        <div class="wk-scroll">${weekGrid(rows, mon, t, HOUR_PX, { fitH: Math.round(Math.min(520, Math.max(300, innerHeight * 0.46))), squeezeSchool: true })}</div>
+        <div class="wk-scroll">${weekGrid(rows, mon, t, HOUR_PX, { fitH: Math.round(Math.min(520, Math.max(300, innerHeight * 0.46))), squeezeSchool: true , nowLine: true })}</div>
       </section>
 
       <div class="sched-cols${editing || adding ? ' focus' : ''}">
