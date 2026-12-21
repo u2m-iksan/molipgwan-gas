@@ -2741,3 +2741,4 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .ep-tr-r b{display:flex;flex-direction:column;line-height:1.25;overflow:visible}
 .ep-tr-r b small{margin-left:0}
 .ep-tr-c{font-size:12px}
+.pane-im[hidden]{display:none!important}
