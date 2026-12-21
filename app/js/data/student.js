@@ -1,7 +1,7 @@
 // 학생 앱 데이터: 이번 계획 · 진행률 · 등원 기록 · 스톱워치
 import { sb } from '../sb.js';
 import { mondayOf, today, isoDow, addDays } from '../date.js';
-import { hoursOf } from './att-rules.js';
+import { hoursOf, isOpenDay } from './att-rules.js';
 import { toMin } from '../date.js';
 
 function check(res) { if (res.error) throw res.error; return res.data; }
@@ -41,9 +41,11 @@ export const isSaturday = () => true;
 export const AUTO_OUT_HOUR = 20;   // 토요일 20:00 자동 하원 (그 외 23:00)
 
 export async function checkIn(studentId, code, kind = '등원') {
+  if (kind === '등원' && !isOpenDay(isoDow(today()))) throw new Error('오늘은 학원을 열지 않는 날입니다.');
   return check(await sb.rpc('check_in', { sid: studentId, code, kind }));
 }
 export async function addAttendance(studentId, kind, reason = null, auto = false, expectBack = null) {
+  if (kind === '등원' && !auto && !isOpenDay(isoDow(today()))) throw new Error('오늘은 학원을 열지 않는 날입니다.');
   const row = { student_id: studentId, on_date: today(), kind, reason, auto, at: nowIso() };
   if (expectBack) row.expect_back = expectBack;
   check(await sb.from('attendance').insert(row));

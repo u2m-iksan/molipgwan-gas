@@ -2641,3 +2641,13 @@ body{word-break:keep-all;overflow-wrap:break-word}
   .sa-tt .sa-h>.tt-acts{width:100%;margin-left:0!important}
   .sa-tt .sa-h>.tt-acts .btn-pen{margin-left:auto}
 }
+
+/* 설정: 학원 여는 요일 */
+.hr-days{gap:8px;margin-bottom:16px}
+.hr-days .chip-t{min-width:46px;justify-content:center}
+/* 일요일도 여는 학원: 시간표 · 날짜 고르기에 일요일 칸 */
+.wk-grid.wk-7{grid-template-columns:var(--wk-ax,36px) repeat(7,minmax(0,1fr))!important}
+.wk-grid.wk-7.split{grid-template-columns:var(--wk-ax,36px) repeat(5,minmax(0,1fr)) var(--wk-ax2,30px) repeat(2,minmax(0,1fr))!important}
+.sa-tt .wk-grid,.pa-tt .wk-grid{--wk-ax:24px;--wk-ax2:20px}
+@media (max-width:820px){.wk-scroll .wk-grid{--wk-ax:24px;--wk-ax2:20px}}
+.gc-g.gc-7{grid-template-columns:repeat(7,1fr)}

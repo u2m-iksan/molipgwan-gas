@@ -311,6 +311,7 @@ export async function renderSettings(body, { me } = {}) {
       hView = modeOn(hrs);
     }
     const DN = ['', '월', '화', '수', '목', '금', '토', '일'];
+    const hrDays = () => (Array.isArray(hrs.days) && hrs.days.length ? hrs.days : [1, 2, 3, 4, 5, 6]);
     const sch = [...(hrs.schools || [])].sort((a, b) => (a.start < b.start ? -1 : 1));
     const off = [...(hrs.off || [])].sort((a, b) => (a.date < b.date ? -1 : 1)).filter((o) => o.date >= addDays(today(), -7));
     el.innerHTML = `<div class="set-h"><h3>운영 시간, 휴원일</h3><span>등원 기준, 자동 하원</span></div>
@@ -321,10 +322,12 @@ export async function renderSettings(body, { me } = {}) {
       <div class="hr-add hr-add4"><input id="hr-sn" placeholder="이름 (예: 2027 윈터스쿨)" maxlength="20"><input type="date" id="hr-ss" aria-label="시작일"><input type="date" id="hr-se" aria-label="끝나는 날"><button type="button" class="btn btn-gray btn-sm" id="hr-sadd">추가</button></div>
       <p class="err" id="hr-serr" role="alert"></p>
       <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${modeLabel(m)} 운영 시간</button>`).join('')}</div>
-      <div class="hr-grid">${[1, 2, 3, 4, 5, 6].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
+      <h4 class="hr-h4">여는 요일</h4>
+      <div class="chips hr-days" id="hr-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" class="chip-t${hrDays().includes(d) ? ' on' : ''}" data-fx="hd:${d}" data-fx-s="${hrDays().includes(d) ? 1 : 0}" data-fx-in="0" data-v="${d}" aria-pressed="${hrDays().includes(d)}">${DN[d]}</button>`).join('')}</div>
+      <div class="hr-grid">${hrDays().map((d) => { const v = (hrs[hView] || {})[d] || (hrs[hView] ||= {}, hrs[hView][d] = [...(DEFAULT_HOURS[hView][d] || ['10:00', '18:00'])]); return `<div class="hr-row"><b>${DN[d]}</b>
         <input type="time" step="600" data-t10 data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-t10 data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
       <p class="sub-s">시작 시각은 등원 기준, 끝 시각은 자동 하원 시각입니다.</p>
-      ${hView === '학기' ? `<div class="hr-sat"><b>토요일 등원 기준</b><input type="time" step="600" data-t10 id="hr-sat" value="${esc(hrs.sat_arrive || '08:00')}" aria-label="토요일 등원 기준 시각"></div>`
+      ${!hrDays().includes(6) ? '' : hView === '학기' ? `<div class="hr-sat"><b>토요일 등원 기준</b><input type="time" step="600" data-t10 id="hr-sat" value="${esc(hrs.sat_arrive || '08:00')}" aria-label="토요일 등원 기준 시각"></div>`
         : '<div class="hr-sat"><b>토요일 등원 기준</b><span>자율 등원</span></div>'}
       <h4 class="hr-h4">휴원일</h4>
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
@@ -356,10 +359,18 @@ export async function renderSettings(body, { me } = {}) {
       hrs.off = [...(hrs.off || []).filter((o) => o.date !== d), { date: d, memo: $('#hr-m', el).value.trim() }]; drawHours(); persist('휴원일을 추가했습니다');
     });
     $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); persist('휴원일을 지웠습니다'); }));
+    // 여는 요일: 누르면 바로 저장 (하나는 남아야 함)
+    $('#hr-days', el).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]'); if (!b) return;
+      const d = Number(b.dataset.v), cur = hrDays();
+      if (cur.includes(d) && cur.length === 1) return toast('여는 요일이 하나는 있어야 합니다');
+      hrs.days = (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]).sort((a, b2) => a - b2);
+      drawHours(); persist(`${DN[d]}요일을 ${hrs.days.includes(d) ? '여는 날로 했습니다' : '쉬는 날로 했습니다'}`);
+    });
     $('#hr-sat', el)?.addEventListener('input', (e) => { hrs.sat_arrive = e.target.value || '08:00'; });
     $('#hr-save', el).addEventListener('click', async (e) => {
       const err = $('#hr-err', el); err.textContent = '';
-      for (const m of ['학기', '방학']) for (let d = 1; d <= 6; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }
+      for (const m of ['학기', '방학']) for (const d of hrDays()) { const v = hrs[m]?.[d] || (hrs[m][d] = [...(DEFAULT_HOURS[m][d] || ['10:00', '18:00'])]); if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }
       const btn = e.currentTarget; btn.disabled = true;
       try {
         hrs.mode = modeOn(hrs);   // 예전 서버용으로 지금 상태도 같이 적어 둠

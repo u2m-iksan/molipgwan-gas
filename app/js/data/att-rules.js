@@ -25,7 +25,12 @@ export const setHours = (h) => { HOURS = { ...DEFAULT_HOURS, ...(h || {}) }; };
 //  기간을 한 번도 저장하지 않은 예전 설정은 손으로 고른 mode 그대로
 export const modeOn = (h, date = today()) => (Array.isArray(h?.schools) ? (h.schools.some((p) => p.start <= date && date <= p.end) ? '방학' : '학기') : (h?.mode === '방학' ? '방학' : '학기'));
 export const getHours = () => ({ ...HOURS, mode: modeOn(HOURS) });
-export const hoursOf = (isoDay) => ((HOURS[modeOn(HOURS)] || DEFAULT_HOURS.학기)[isoDay] || ['10:00', '23:00']);
+export const hoursOf = (isoDay) => ((HOURS[modeOn(HOURS)] || DEFAULT_HOURS.학기)[isoDay] || DEFAULT_HOURS.학기[isoDay] || ['10:00', '23:00']);
+// 학원 여는 요일 (설정에서 고름 · 기본 월~토). 안 여는 요일은 등원 체크를 받지 않고 지각도 안 따짐
+export const openDays = () => (Array.isArray(HOURS.days) && HOURS.days.length ? HOURS.days.map(Number) : [1, 2, 3, 4, 5, 6]);
+export const isOpenDay = (isoDay) => openDays().includes(Number(isoDay));
+// 시간표 · 요일 고르기에 보이는 요일: 월~토는 항상, 일요일은 여는 날일 때만
+export const weekDays = () => (isOpenDay(7) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]);
 export const offDay = (date = today()) => (HOURS.off || []).find((o) => o.date === date) || null;
 // 등원 기준 시각: 운영 시작 시각 · 학교 · 학원 일정이 걸리면 끝 + 이동 시간으로 밀림
 //  토요일: 학기 중에는 설정의 기준 시각(기본 08:00), 윈터/썸머스쿨에는 자율(기준 없음 → null)
@@ -99,4 +104,4 @@ export function outInfo(student, att, todaySched, nowMin) {
 // 운영 시간 밖 = 하원 표시 (스톱워치 기록은 그대로, '몰입 중'만 안 띄움)
 //  주중(월~금) 23:00 이후 ~ 다음 날 06:00 · 매일 00:00~06:00. 토요일은 20:00 자동 하원(출결 기록)으로 처리
 export const CLOSE_WEEKDAY = 23 * 60, OPEN_MIN = 6 * 60;
-export const isClosedNow = (isoDay, nowMin) => isoDay === 7 || nowMin < OPEN_MIN || nowMin >= toMin(hoursOf(isoDay)[1]) || !!offDay();
+export const isClosedNow = (isoDay, nowMin) => !isOpenDay(isoDay) || nowMin < OPEN_MIN || nowMin >= toMin(hoursOf(isoDay)[1]) || !!offDay();

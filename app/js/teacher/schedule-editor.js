@@ -11,6 +11,7 @@ import {
 import { subjectLabel, ACADEMY_DETAILS } from '../data/academy.js';
 import { SUBJECTS } from '../data/students.js';
 import { wireGridEdit } from '../views/grid-edit.js';
+import { weekDays } from '../data/att-rules.js';
 
 const CATS = ['학교', '학원', '기타'];
 const CAT_PILL = { 학교: 'pill-gray', 학원: 'pill-blue', 기타: 'pill-orange', 코칭: 'pill-green' };
@@ -74,7 +75,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   function dayHtml() {
     const vis = groups.map((g, i) => [g, i]).filter(([g]) => g.category !== '코칭' && g.category !== '학교' && (!g.term || g.term === curTerm) && g.valid_from <= addDays(thisMon, 6));
     if (!vis.length) return '<p class="se-none">등록된 일정이 없습니다</p>';
-    return `<div class="se-days">${[1, 2, 3, 4, 5, 6].map((d) => {
+    return `<div class="se-days">${weekDays().map((d) => {
       const day = vis.filter(([g]) => g.weekdays.includes(d)).sort((a, b) => (hm(a[0].start_time) < hm(b[0].start_time) ? -1 : 1));
       return `<div class="se-day${d === isoDow(t) ? ' is-today' : ''}"><h5>${DOW[d]}</h5><div class="se-dl">${day.map(([g, i]) => `<button type="button" class="se-dv" data-pick="${i}"${mine(g) ? '' : ' disabled'}>
         <b>${esc(g.title)}</b><span>${hm(g.start_time)}<i>~</i>${hm(g.end_time)}</span></button>`).join('') || '<span class="se-dn">없음</span>'}</div></div>`;
@@ -179,7 +180,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           </div>
           <div data-step="2" hidden>
           <div class="field"><span class="lbl">요일 <span class="opt">여러 개 골라도 돼요</span></span>
-            <div class="chips days" id="a-days">${[1, 2, 3, 4, 5, 6].map((d) => `<button type="button" class="chip-t" data-v="${d}">${DOW[d]}</button>`).join('')}</div></div>
+            <div class="chips days" id="a-days">${weekDays().map((d) => `<button type="button" class="chip-t" data-v="${d}">${DOW[d]}</button>`).join('')}</div></div>
           <div class="field"><span class="lbl">시간<button type="button" class="link-s t-mode" id="a-same" hidden></button></span>
             <div id="a-times"></div></div>
           </div>
@@ -465,7 +466,7 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
       .filter((r) => toMin(r.end_time) > DAY_START && toMin(r.start_time) < DAY_END)
       .sort((a, b) => toMin(a.start_time) - toMin(b.start_time));
   };
-  const items = [1, 2, 3, 4, 5, 6].map(dayItems);   // 일요일은 운영하지 않음
+  const WD = weekDays(), items = WD.map(dayItems);   // 일요일은 여는 날일 때만 보임
 
   // 눈금(scale): 분 → 높이(px)
   const mkScale = (sq) => {
@@ -544,13 +545,14 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
     const vac = termAt?.(date) === '방학';
     const arr = rows.find((r) => r.category === ARRIVE && r.term === (termAt?.(date) || '학기') && r.weekday === d && r.valid_from <= date && (!r.valid_to || r.valid_to >= date)) || null;
     const arrive = arr && toMin(arr.start_time) >= DAY_START && toMin(arr.start_time) <= DAY_END ? `<i class="wk-arr" style="top:${S.y(toMin(arr.start_time))}px">등원 ${hm(arr.start_time)}</i>` : '';
-    return `<div class="wk-col${date === t ? ' today-col' : ''}${d === 6 && !split ? ' wk-wkend' : ''}${vac ? ' vac' : ''}">
+    return `<div class="wk-col${date === t ? ' today-col' : ''}${d >= 6 && !split ? ' wk-wkend' : ''}${vac ? ' vac' : ''}">
       <div class="wk-day">${DOW[d]}<span>${Number(date.slice(8))}</span></div>
       <div class="wk-body" style="height:${H}px" data-date="${date}" data-ticks="${ticks.map((x) => x.join(':')).join(',')}">${lines(S)}${blocks}${arrive}${now}${rows.schoolAt?.(date) ? '<i class="wk-school" title="방학 중 등교일">학교</i>' : ''}</div></div>`;
   };
 
-  return `<div class="wk-grid${split ? ' split' : ''}">
-    ${axis(W)}${[1, 2, 3, 4, 5].map(col).join('')}${split ? axis(E, ' wk-axis2') : ''}${[6].map(col).join('')}
+  const wkend = WD.filter((d) => d > 5);
+  return `<div class="wk-grid${split ? ' split' : ''}${wkend.length > 1 ? ' wk-7' : ''}">
+    ${axis(W)}${[1, 2, 3, 4, 5].map(col).join('')}${split ? axis(E, ' wk-axis2') : ''}${wkend.map(col).join('')}
   </div>`;
 }
 

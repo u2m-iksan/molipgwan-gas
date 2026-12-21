@@ -6,7 +6,7 @@
 import { sb } from '../sb.js';
 import { today, addDays, isoDow } from '../date.js';
 import { settleStale } from './student.js';
-import { satAlert, nowBlock, outInfo, isClosedNow, attDay } from './att-rules.js';
+import { satAlert, nowBlock, outInfo, isClosedNow, attDay, isOpenDay } from './att-rules.js';
 import { loadVacations, isVacation, termFn, termOk, todayWithOverrides, coachView } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data || []; };
@@ -41,7 +41,7 @@ export async function loadOverview() {
 export const LATE_MIN = 20;
 export async function loadLate(min = LATE_MIN) {
   const at = Date.now(), n = new Date(new Date(at).toLocaleString('en-US', { timeZone: 'Asia/Seoul' })), nowMin = n.getHours() * 60 + n.getMinutes();
-  if (n.getDay() === 0) return [];   // 일요일은 운영하지 않음
+  if (!isOpenDay(n.getDay() || 7)) return [];   // 여는 날이 아니면 지각을 따지지 않음
   return judge(await loadOverview(), at)
     .filter((s) => !s.closed && !s.att && s.alert?.kind === 'late' && nowMin - s.alert.exp >= min)
     .map((s) => ({ id: s.id, name: s.name, grade: s.grade, exp: s.alert.exp, late: nowMin - s.alert.exp }))

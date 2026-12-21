@@ -3,6 +3,7 @@
 import { mount, $, esc, BRAND, toast, celebrate } from '../ui.js';
 import { sb, teacherEmail } from '../sb.js';
 import { today, isoDow, toMin, toTime, hm } from '../date.js';
+import { isOpenDay } from '../data/att-rules.js';
 import { reloadApp, ROOT } from '../app-role.js';
 import { checkinBean } from '../data/rewards.js';
 import { endOpenSessions } from '../data/student.js';
@@ -67,6 +68,7 @@ export async function renderKiosk({ me }) {
   const close = () => { const sh = $('#k-sheet'); sh.hidden = true; sh.innerHTML = ''; };
   // 저장 → 화면 반영 → 축하
   async function save(x, kind, extra = {}, label = kind) {
+    if (kind === '등원' && !isOpenDay(isoDow(today()))) { toast('오늘은 학원을 열지 않는 날입니다.', 'bad'); return false; }
     const { error } = await sb.from('attendance').insert({ student_id: x.id, on_date: today(), kind, at: new Date().toISOString(), auto: false, memo: '키오스크', ...extra });
     if (error) { toast('저장 실패: ' + error.message, 'bad'); return false; }
     if (kind === '하원') await endOpenSessions(x.id);   // 켜 둔 스톱워치도 같이 멈춤
