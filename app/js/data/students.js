@@ -147,3 +147,5 @@ export function parseSheet(text) {
 
 // 예전 '지도 방향 메모'(학생 정보에 적던 것)를 메모 탭에서 지움
 export async function clearTraitNote(id) { check(await sb.from('students').update({ trait_note: null }).eq('id', id)); }
+// 수학학원 재원 여부만 바꿈 (학생 목록에서 바로)
+export async function setMath(id, v) { check(await sb.from('students').update({ math: v || null }).eq('id', id)); }

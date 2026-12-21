@@ -2651,3 +2651,24 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .sa-tt .wk-grid,.pa-tt .wk-grid{--wk-ax:24px;--wk-ax2:20px}
 @media (max-width:820px){.wk-scroll .wk-grid{--wk-ax:24px;--wk-ax2:20px}}
 .gc-g.gc-7{grid-template-columns:repeat(7,1fr)}
+
+/* 다니는 곳: 접기 / 펴기 */
+.se-fold{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+.se-fold-ic{color:#8B95A1;transition:transform .22s var(--ease)}
+.se-fold[aria-expanded=false] .se-fold-ic{transform:rotate(-90deg)}
+.se-box{display:grid;grid-template-rows:1fr;transition:grid-template-rows .26s var(--ease),opacity .2s}
+.se-box.shut{grid-template-rows:0fr;opacity:0}
+.se-box-in{min-height:0;overflow:hidden}
+.se-sec:has(.se-box.shut) h4{margin-bottom:0}
+/* 다니는 곳 목록: 학기 중 · 방학 중 표시가 잘리지 않게 시간 아래 줄로 */
+.se-row{grid-template-columns:112px minmax(0,1fr)!important}
+.se-line{grid-template-columns:68px minmax(0,1fr) 16px!important;grid-template-areas:"d t c" "d x c";height:auto!important;min-height:46px;padding:7px 10px!important;row-gap:1px!important;align-content:center}
+.se-line .se-d{grid-area:d}.se-line .se-t{grid-area:t;white-space:nowrap}.se-line .se-chev{grid-area:c}
+.se-line .se-x{grid-area:x;text-align:left!important;overflow:visible;white-space:normal;line-height:1.3}
+.se-line .se-x:empty{display:none}
+@media (max-width:640px){.se-row{grid-template-columns:1fr!important}}
+/* 학생 목록: 수학학원 칸은 항상 표시, 누르면 바뀜 */
+button.st-math{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:13px;font-weight:600;color:#4e5968;cursor:pointer;white-space:nowrap}
+button.st-math.in{color:var(--green);border-color:#CDE8D6;background:#F6FBF8}
+button.st-math.no{color:#4e5968}
+button.st-math.none{color:#B0B8C1;border-style:dashed;font-weight:500}
