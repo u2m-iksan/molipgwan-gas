@@ -64,6 +64,19 @@ export async function decide(req, ok, by) {
   }
   check(await sb.from('requests').update({ status: ok ? '승인' : '반려', override_id, decided_by: by || null, decided_at: new Date().toISOString() }).eq('id', req.id));
 }
+// 선생님이 바로 결석 처리 (신청 없이): 그날 하루 '결석' 일정 → 지각으로 안 뜨고 하원 쪽에 표시
+export async function markAbsent(studentId, by, date = today()) {
+  check(await sb.from('schedule_overrides').insert({ student_id: studentId, on_date: date, action: '추가', category: '기타', title: '결석',
+    start_time: '06:00', end_time: '23:00', note: `선생님 처리 (${by || '선생님'})`, created_at: new Date().toISOString() }));
+}
+// 결석 취소: 그날 '결석' 일정을 지움 (학생 신청을 승인한 것이면 그 신청은 다시 대기로)
+export async function unmarkAbsent(studentId, date = today()) {
+  const rows = check(await sb.from('schedule_overrides').select('id').eq('student_id', studentId).eq('on_date', date).eq('title', '결석'));
+  for (const r of rows) {
+    check(await sb.from('requests').update({ status: '대기', override_id: null, decided_by: null, decided_at: null }).eq('override_id', r.id));
+    check(await sb.from('schedule_overrides').delete().eq('id', r.id));
+  }
+}
 // 승인 취소 → 다시 대기 (만든 일정도 지움)
 export async function undoDecide(req) {
   if (req.override_id) check(await sb.from('schedule_overrides').delete().eq('id', req.override_id));

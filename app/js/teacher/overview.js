@@ -5,7 +5,7 @@ import { teacherAttendance, deleteAttendance } from '../data/student.js';
 import { isoDow, today } from '../date.js';
 import { loadOverview, judge } from '../data/overview.js';
 import { loadOpenRequests, checkRequests } from '../data/schedules.js';
-import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen } from '../data/requests.js';
+import { loadPending, loadRecentDecided, decide, undoDecide, reqWhen, markAbsent, unmarkAbsent } from '../data/requests.js';
 import { housekeepNow } from '../data/chat.js';
 import { sb } from '../sb.js';
 import { openOutSheet } from '../views/out-sheet.js';
@@ -252,13 +252,22 @@ export async function renderOverview(body, { me } = {}) {
   window.addEventListener('notes-changed', onNotes);
 
   // 카드에서 바로 누르는 출결: 지금 상태에서 할 수 있는 것만
-  const quick = (s) => { const k = s.att?.kind; return s.closed && k !== '등원' && k !== '복귀' && k !== '외출' ? [] : !k || k === '하원' ? ['등원'] : k === '외출' ? ['복귀', '하원'] : ['외출', '하원']; };
+  const quick = (s) => { const k = s.att?.kind; if (s.absent) return ['결석 취소']; if (!s.closed && !(s.attRows || []).length) return ['등원', '결석']; return s.closed && k !== '등원' && k !== '복귀' && k !== '외출' ? [] : !k || k === '하원' ? ['등원'] : k === '외출' ? ['복귀', '하원'] : ['외출', '하원']; };
   const nowT = () => new Date().toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false });
   async function quickAtt(stu, kind, el) {
     const put = async (f) => {
       try { await teacherAttendance(stu.id, { time: nowT(), ...f }); toast(`${stu.name} ${f.kind} ${nowT()}`); await load(); }
       catch (x) { toast('저장 실패: ' + x.message); }
     };
+    if (kind === '결석 취소') {
+      try { await unmarkAbsent(stu.id); toast(`${stu.name} 결석 취소`); await load(); } catch (x) { toast('실패: ' + x.message); }
+      return;
+    }
+    if (kind === '결석') {   // 한 번 더 눌러 확인
+      if (!el.classList.contains('arm')) { el.classList.add('arm'); el.textContent = '결석 확인'; setTimeout(() => { if (el.isConnected) { el.classList.remove('arm'); el.textContent = '결석'; } }, 3000); return; }
+      try { await markAbsent(stu.id, me?.name); toast(`${stu.name} 오늘 결석`); await load(); } catch (x) { toast('실패: ' + x.message); }
+      return;
+    }
     if (kind === '외출') return openOutSheet(stu, { teacher: true, onPick: (r) => put(r) });
     if (kind === '하원' && !el.classList.contains('arm')) {   // 하원은 한 번 더 눌러 확인 (스톱워치가 멈춤)
       el.classList.add('arm'); el.textContent = '하원 확인'; setTimeout(() => { if (el.isConnected) { el.classList.remove('arm'); el.textContent = '하원'; } }, 3000); return;
