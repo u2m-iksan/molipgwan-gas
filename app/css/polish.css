@@ -2718,3 +2718,26 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 @media (min-width:641px){.ex-rows-h,.ex-line{grid-template-columns:110px minmax(0,1fr) 128px 92px 36px!important}}
 .ex-hist td.sg-td .sg-r{display:inline!important;margin-left:5px!important}
 .ex-cell em{font-weight:500!important;color:#8B95A1!important}
+
+/* 상담 참고사항: 과목별 평균, 최근 등급, 등락 */
+.ep-tr{margin-bottom:16px;border:1px solid var(--line,#E5E8EB);border-radius:12px;padding:4px 12px;background:#fff;font-feature-settings:"tnum"}
+.ep-tr-h,.ep-tr-r{display:grid;grid-template-columns:minmax(0,1fr) 58px 92px 64px;align-items:center;column-gap:6px}
+.ep-tr-h{height:32px;font-size:12px;font-weight:600;color:#8B95A1}
+.ep-tr-h span:not(:first-child),.ep-tr-a,.ep-tr-l,.ep-tr-c{text-align:right;justify-content:flex-end}
+.ep-tr-r{min-height:44px;padding:6px 0;border-top:1px solid var(--line,#E5E8EB)}
+.ep-tr-r b{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep-tr-r b small{margin-left:5px;font-size:11px;font-weight:500;color:#B0B8C1}
+.ep-tr-a{font-size:13px;color:#4e5968;white-space:nowrap}
+.ep-tr-l{white-space:nowrap}.ep-tr-l strong{font-size:15px;font-weight:800}.ep-tr-l small{margin-left:4px;font-size:11px;color:#8B95A1}
+.ep-tr-c{display:flex;align-items:center;gap:2px;font-size:13px;font-weight:700;color:#B0B8C1;white-space:nowrap}
+.ep-tr-c svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.ep-tr-c.up{color:var(--green,#0E9F55)}.ep-tr-c.down{color:var(--red,#E5323F)}
+.ep-tr-n{grid-column:1/-1;margin:2px 0 0;font-size:12px;color:#8B95A1;line-height:1.45}
+.ex-rows-h .opt{font-style:normal;font-weight:500;color:#B0B8C1;margin-left:2px}
+
+.ep-tr{padding:4px 10px}
+.ep-tr-h,.ep-tr-r{grid-template-columns:minmax(52px,1fr) 54px 50px 58px!important;column-gap:4px!important}
+.ep-tr-h span{white-space:nowrap}
+.ep-tr-r b{display:flex;flex-direction:column;line-height:1.25;overflow:visible}
+.ep-tr-r b small{margin-left:0}
+.ep-tr-c{font-size:12px}

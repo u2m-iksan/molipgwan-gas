@@ -4,7 +4,7 @@
 import { $, esc, X } from '../ui.js';
 import { sb } from '../sb.js';
 import { today, addDays, short } from '../date.js';
-import { loadStudentExams, summarize, isMock } from '../data/exams.js';
+import { loadStudentExams, summarize, subjectTrend } from '../data/exams.js';
 import { summaryCard } from '../views/exam-summary.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data || []; };
@@ -72,16 +72,24 @@ export async function refPanel(el, stu, { onClose } = {}) {
 
   // ③ 최근 시험: 변화 · 잘 본 과목 · 보완할 과목 + 성적표 · 과목 메모 · 시험 총평
   safe('exam', async () => {
-    const sum = summarize(await loadStudentExams(stu.id));
+    const exams = await loadStudentExams(stu.id);
+    const sum = summarize(exams);
     if (!sum) return fill('exam', empty('등록된 성적이 없습니다.'));
     const ex = sum.latest;
-    fill('exam', `<p class="ep-label">${esc(ex.school_year)} ${esc(ex.exam_type)}, ${esc(ex.grade)}${sum.prev ? `<small>, ${esc(sum.prev.exam_type)} 대비</small>` : ''}</p>
+    const ARW = { up: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>', down: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>' };
+    // 과목별 흐름: 평균, 가장 최근, 직전 대비 등락. 못 본 과목(평균이 낮은 과목)부터
+    const trend = subjectTrend(exams).map((g) => `<div class="ep-tr">
+      <div class="ep-tr-h"><span>${g.mock ? '모의고사' : '내신'}</span><span>평균</span><span>최근</span><span>등락</span></div>
+      ${[...g.rows].sort((a, b) => a.avgV - b.avgV).map((r) => `<div class="ep-tr-r">
+        <b>${esc(r.name)}<small>${r.n}회</small></b>
+        <span class="ep-tr-a">${esc(r.avg)}</span>
+        <span class="ep-tr-l"><strong>${esc(r.last)}</strong></span>
+        <span class="ep-tr-c ${r.k || ''}">${r.k === 'up' || r.k === 'down' ? `${ARW[r.k]}${esc(r.diff)}` : r.k === 'same' ? '유지' : '-'}</span>
+        ${r.note ? `<p class="ep-tr-n">${esc(r.note)}</p>` : ''}
+      </div>`).join('')}</div>`).join('');
+    fill('exam', `${trend}
+      <p class="ep-label">${esc(ex.school_year)} ${esc(ex.exam_type)}, ${esc(ex.grade)}${sum.prev ? `<small>, ${esc(sum.prev.exam_type)} 대비</small>` : ''}</p>
       ${summaryCard(sum, { compact: true })}
-      <table class="ep-tbl"><thead><tr><th>과목</th><th>점수</th><th>${isMock(ex.exam_type) ? '백분위' : '등급'}</th></tr></thead><tbody>
-        ${ex.scores.map((s) => `<tr><td>${esc(s.subject)}${s.subject_detail ? `<small>${esc(s.subject_detail)}</small>` : ''}</td>
-          <td>${s.raw_score ?? '-'}</td><td>${isMock(ex.exam_type) ? (s.percentile ?? '-') : (s.grade_level ?? s.achievement ?? '-')}</td></tr>
-          ${s.note ? `<tr class="ep-note"><td colspan="3">${esc(s.note)}</td></tr>` : ''}`).join('')}
-      </tbody></table>
       ${ex.feedback ? `<p class="ep-fb">${esc(ex.feedback)}</p>` : ''}`);
   });
 }

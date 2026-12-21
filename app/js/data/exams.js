@@ -150,6 +150,51 @@ export function summarize(exams) {
   return { latest, prev, dir, changes, best, weak };
 }
 
+// 과목별 흐름 (상담 참고사항): 입력된 모든 시험의 평균 + 가장 최근 시험 + 그 직전 대비 등락
+//  내신과 모의는 따로 묶고, 과목은 큰 과목(수학, 영어...) 기준. 한 시험에 같은 과목이 여럿이면 평균
+//  → [{ mock, rows: [{ name, n, avg, last, lastRaw, lastExam, k: up|down|same|null, diff, note }] }]
+export function subjectTrend(exams) {
+  const list = [...exams].filter((e) => e.scores?.length).sort(examOrder);
+  const out = [];
+  for (const mock of [false, true]) {
+    const bySub = new Map();
+    for (const e of list.filter((x) => isMock(x.exam_type) === mock)) {
+      const per = new Map();
+      for (const sc of e.scores) {
+        const m = metric(sc, e.exam_type);
+        if (!m || m.unit === '점') continue;   // 등급(성취도, 백분위)이 있는 것만
+        if (!per.has(sc.subject)) per.set(sc.subject, { unit: m.unit, vs: [], raws: [], notes: [] });
+        const o = per.get(sc.subject);
+        if (o.unit !== m.unit) continue;
+        o.vs.push(m.v); if (sc.raw_score != null) o.raws.push(Number(sc.raw_score)); if (sc.note) o.notes.push(sc.note);
+      }
+      for (const [name, o] of per) {
+        const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+        if (!bySub.has(name)) bySub.set(name, []);
+        bySub.get(name).push({ e, unit: o.unit, v: mean(o.vs), raw: o.raws.length ? Math.round(mean(o.raws)) : null, note: o.notes.join(' ') });
+      }
+    }
+    const fmt = (unit, v, avg) => {
+      const n = avg ? Math.round(Math.abs(v) * 10) / 10 : Math.round(Math.abs(v) * 10) / 10;
+      if (unit === '등급') return `${n}등급`;
+      if (unit === 'p') return `${n}%`;
+      return ACH[Math.min(4, Math.max(0, Math.round(Math.abs(v))))];
+    };
+    const rows = [];
+    for (const [name, arr0] of bySub) {
+      const unit = arr0[arr0.length - 1].unit, arr = arr0.filter((x) => x.unit === unit);
+      const last = arr[arr.length - 1], prev = arr[arr.length - 2];
+      const d = prev ? last.v - prev.v : null;   // 클수록 좋아짐
+      const step = d == null ? '' : unit === '등급' ? `${Math.round(Math.abs(d) * 10) / 10}등급` : unit === 'p' ? `${Math.round(Math.abs(d) * 10) / 10}` : `${Math.round(Math.abs(d))}단계`;
+      rows.push({ name, n: arr.length, avg: fmt(unit, arr.reduce((x, y) => x + y.v, 0) / arr.length, true), avgV: arr.reduce((x, y) => x + y.v, 0) / arr.length,
+        last: fmt(unit, last.v), lastV: last.v, lastRaw: last.raw, lastExam: `${last.e.school_year} ${last.e.exam_type}`, note: last.note,
+        k: d == null ? null : d > 0 ? 'up' : d < 0 ? 'down' : 'same', diff: step });
+    }
+    if (rows.length) out.push({ mock, rows });
+  }
+  return out;
+}
+
 // 과목 하나의 직전 같은 종류 시험 대비 변화 (자세히 보기용) → { from, to, k: up|down|same } | null
 export function prevOf(exams, exam) {
   const list = [...exams].filter((e) => e.scores?.length).sort(examOrder);

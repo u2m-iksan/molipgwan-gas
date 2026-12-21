@@ -349,14 +349,14 @@ async function openEditor(stu, year, type, exam, onSaved, { takenOn } = {}) {
     const have = new Set(rows.map((r) => subName(r)));
     const quick = subs.filter((s) => !have.has(subName(s)));
     bodyEl.innerHTML = `
-      <div class="ex-rows-h"><span>과목</span><span>세부 과목</span><span>${scale.label}${scale.kind === 'grade' ? ` (${scale.max}등급제)` : ''}</span><span>원점수</span><span></span></div>
+      <div class="ex-rows-h"><span>과목</span><span>세부 과목</span><span>${scale.label}${scale.kind === 'grade' ? ` (${scale.max}등급제)` : ''}</span><span>원점수 <em class="opt">선택</em></span><span></span></div>
       <div class="ex-rows">${rows.map((r, k) => `
         <div class="ex-row" data-k="${k}">
           <div class="ex-line">
             <div class="input sm ex-sub"><select data-f="subject" data-k="${k}">${SUBJECTS.map((s) => `<option${s === r.subject ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
             <div class="input sm ex-det"><input data-f="subject_detail" data-k="${k}" value="${esc(r.subject_detail || '')}" placeholder="예: 미적분"></div>
             ${valCell(r, k)}
-            <div class="input sm ex-raw"><input data-f="raw_score" data-k="${k}" inputmode="decimal" maxlength="5" value="${r.raw_score ?? ''}" placeholder="-"><em>점</em></div>
+            <div class="input sm ex-raw"><input data-f="raw_score" data-k="${k}" inputmode="decimal" maxlength="5" value="${r.raw_score ?? ''}" placeholder="선택"><em>점</em></div>
             <div class="ex-acts">
               <button type="button" class="icon-btn sm" data-del="${k}" aria-label="삭제">${X}</button>
             </div>
