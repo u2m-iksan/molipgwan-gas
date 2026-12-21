@@ -77,7 +77,7 @@ function studentRow(f) {
     avoid_subject: (f.traits || []).includes('과목 회피') ? (f.avoid_subject || null) : null,
     goal: (f.goal || '').trim() || null, strong_subjects: f.strong_subjects || [], weak_subjects: f.weak_subjects || [],
     habits: (f.habits || []).filter(Boolean),
-    return_on: f.return_on || null, sat_arrive: f.sat_arrive || null, math: f.math || null,
+    return_on: f.return_on || null, leave_on: f.leave_on || null, sat_arrive: f.sat_arrive || null, math: f.math || null,
     ...(f.coaching === false || f.coaching === true ? { coaching: f.coaching } : {}),   // 개인 코칭 (SQL 32)
   };
 }
@@ -147,5 +147,5 @@ export function parseSheet(text) {
 
 // 예전 '지도 방향 메모'(학생 정보에 적던 것)를 메모 탭에서 지움
 export async function clearTraitNote(id) { check(await sb.from('students').update({ trait_note: null }).eq('id', id)); }
-// 수학학원 재원 여부만 바꿈 (학생 목록에서 바로)
-export async function setMath(id, v) { check(await sb.from('students').update({ math: v || null }).eq('id', id)); }
+// 상태만 바꿈: 퇴원 예정일이 되어 자동 퇴원(예정일은 퇴원한 날로 남김), 퇴원생 복귀(예정일 지움)
+export async function setStatus(id, status) { check(await sb.from('students').update(status === '재원' ? { status, leave_on: null, return_on: null } : { status }).eq('id', id)); }

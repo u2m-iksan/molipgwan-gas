@@ -4,7 +4,7 @@ import { studentDevices, kickDevice } from '../device.js';
 import { $, $$, esc, toast, sheet, X } from '../ui.js';
 import {
   GRADES, STATUSES, SUBJECTS, TRAITS, digits, fmtPhone, validPhone,
-  loadStudents, createStudent, updateStudent, deleteStudent, parseSheet,
+  loadStudents, createStudent, updateStudent, deleteStudent, parseSheet, setStatus,
 } from '../data/students.js';
 import { renderScheduleEditor } from './schedule-editor.js';
 import { renderNotes } from './notes-pane.js';
@@ -28,12 +28,13 @@ export async function renderStudents(body, { me } = {}) {
     </div>
     <div class="wl-sum" id="wl-sum"></div>
     <div class="t-tools">
-      <div class="seg" id="segStatus">${['재원', '휴원', '퇴원', '전체', '대기'].map((s) => `<button type="button" data-v="${s}"${s === '대기' ? ' hidden' : ''}>${s}</button>`).join('')}</div>
+      <div class="seg" id="segStatus">${['재원', '휴원', '전체', '대기'].map((s) => `<button type="button" data-v="${s}"${s === '대기' ? ' hidden' : ''}>${s}</button>`).join('')}</div>
       <div class="seg" id="segLevel">${['전체', '중등', '고등'].map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div>
             <div class="seg" id="segSort" hidden></div>
       <div class="search"><input id="q" type="search" placeholder="이름, 학교, 번호 검색" aria-label="검색"></div>
     </div>
-    <div class="card table-card"><div class="table-wrap" id="tbl"><div class="empty">불러오는 중</div></div></div>`;
+    <div class="card table-card"><div class="table-wrap" id="tbl"><div class="empty">불러오는 중</div></div></div>
+    <div class="st-out" id="st-out" hidden></div>`;
 
   const seg = (id, key) => {
     const el = $(id);
@@ -49,14 +50,17 @@ export async function renderStudents(body, { me } = {}) {
   $('#imp').addEventListener('click', openImport);
 
   async function reload() {
-    try { [state.list, state.wl, state.cap, state.notes] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11), loadNoteSummary().then((x) => x.count).catch(() => new Map())]); draw(); }
+    try { [state.list, state.wl, state.cap, state.notes] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11), loadNoteSummary().then((x) => x.count).catch(() => new Map())]);
+      // 퇴원 예정일이 된 학생은 자동으로 퇴원
+      for (const s of state.list.filter((x) => x.leave_on && x.leave_on <= today() && x.status !== '퇴원')) { try { await setStatus(s.id, '퇴원'); s.status = '퇴원'; } catch { /* 다음에 다시 */ } }
+      draw(); }
     catch (e) { $('#tbl').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; }
   }
 
   function filtered() {
     const q = state.q, qd = digits(q);
     return state.list.filter((s) =>
-      (state.status === '전체' || s.status === state.status) &&
+      s.status !== '퇴원' && (state.status === '전체' || s.status === state.status) &&
       (state.level === '전체' || s.grade.startsWith(state.level === '중등' ? '중' : '고')) &&
       (!q || s.name.includes(q) || (s.school || '').includes(q) || (s.seat_no || '') === q ||
         (qd.length >= 3 && (digits(s.parent_phone).includes(qd) || digits(s.student_phone).includes(qd)))));
@@ -207,8 +211,28 @@ export async function renderStudents(body, { me } = {}) {
   const IC_MEMO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5h14v10H9l-4 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
   // 메모 수 = 쌓인 메모 + 예전 지도 메모(있으면 1)
   const noteN = (s) => (state.notes?.get(s.id) || 0) + (s.trait_note ? 1 : 0);
+  /* ---------- 퇴원생 보관함 (목록 아래, 눌러서 펼침) ---------- */
+  let outOpen = false;
+  function drawOut() {
+    const box = $('#st-out'), q = state.q;
+    const out = state.list.filter((s) => s.status === '퇴원' && (!q || s.name.includes(q) || (s.school || '').includes(q))).sort((a, b) => (b.leave_on || '').localeCompare(a.leave_on || '') || a.name.localeCompare(b.name, 'ko'));
+    box.hidden = state.status === '대기' || !out.length;
+    if (box.hidden) return;
+    box.innerHTML = `<button type="button" class="st-out-h" id="st-out-h" aria-expanded="${outOpen}">퇴원생 <b>${out.length}명</b><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="st-out-b${outOpen ? '' : ' shut'}"><div class="st-out-in"><ul>${out.map((s) => `<li data-id="${esc(s.id)}"><button type="button" class="st-out-n" data-open><b>${esc(s.name)}</b><span>${esc([s.grade, s.school].filter(Boolean).join(', '))}</span></button>
+        <span class="st-out-d">${s.leave_on ? `${short(s.leave_on)} 퇴원` : ''}</span><button type="button" class="btn btn-gray btn-sm" data-back>복귀</button></li>`).join('')}</ul></div></div>`;
+    $('#st-out-h').addEventListener('click', (e) => { outOpen = !outOpen; $('.st-out-b', box).classList.toggle('shut', !outOpen); e.currentTarget.setAttribute('aria-expanded', String(outOpen)); });
+    $$('li', box).forEach((li) => {
+      const s = state.list.find((x) => x.id === li.dataset.id);
+      $('[data-open]', li).addEventListener('click', () => { noteKind = '메모'; openEditor(s); });
+      $('[data-back]', li).addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        try { await setStatus(s.id, '재원'); toast(`${s.name} 복귀`); reload(); } catch (x) { e.currentTarget.disabled = false; toast('실패: ' + x.message, 'bad'); }
+      });
+    });
+  }
   function draw() {
-    paintSum();
+    paintSum(); drawOut();
     if (state.status === '대기') {
       $('#segSort').hidden = true;
       $('#cnt').textContent = `대기 ${state.wl?.open.length || 0}명`;
@@ -225,17 +249,16 @@ export async function renderStudents(body, { me } = {}) {
     const allIn = rows.every((s) => s.status === '재원');   // 전부 재원이면 상태 칸은 뺌
     $('#tbl').innerHTML = `
       <table class="tbl">
-        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">수학학원</th>${allIn ? '' : '<th>상태</th>'}<th class="st-mc">메모</th></tr></thead>
+        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th>${allIn ? '' : '<th>상태</th>'}<th class="st-mc">메모</th></tr></thead>
         <tbody>${rows.map((s) => `
           <tr data-id="${esc(s.id)}" tabindex="0">
             
-            <td><b>${esc(s.name)}</b>${s.siblings.length ? ` <span class="tag" title="형제: ${esc(s.siblings.join(', '))}">형제 ${s.siblings.length}</span>` : ''}</td>
+            <td><b>${esc(s.name)}</b>${s.math === '비재원' ? ' <span class="st-non" title="수학학원 비재원생">비</span>' : ''}${s.leave_on && s.status !== '퇴원' ? ` <span class="st-leave">${short(s.leave_on)} 퇴원 예정</span>` : ''}${s.siblings.length ? ` <span class="tag" title="형제: ${esc(s.siblings.join(', '))}">형제 ${s.siblings.length}</span>` : ''}</td>
             <td>${esc(s.grade)}</td>
             <td class="m-hide">${esc(s.school || '')}</td>
             <td class="m-hide">${esc(s.parent_phone)}</td>
             <td><span class="code">${esc(s.login_code)}</span></td>
             <td class="sub m-hide">${esc(s.student_phone || '')}</td>
-            <td class="m-hide st-math">${s.math === '비재원' ? '비재원생' : ''}</td>
             ${allIn ? '' : `<td>${s.status === '재원' ? '' : `<span class="pill ${STATUS_PILL[s.status]}">${esc(s.status)}</span>`}</td>`}
             <td class="st-mc"><button type="button" class="st-memo${noteN(s) ? ' has' : ''}" data-memo aria-label="${esc(s.name)} 메모${noteN(s) ? ` ${noteN(s)}개` : ''}" title="메모">${IC_MEMO}${noteN(s) ? `<em>${noteN(s)}</em>` : ''}</button></td>
           </tr>`).join('')}
@@ -264,8 +287,9 @@ export async function renderStudents(body, { me } = {}) {
         <div class="drawer-head"><h3>${stu ? `${esc(stu.name)} <span class="h-sub">${esc(stu.grade)}</span>` : '학생 등록'}</h3>
           ${stu ? `<div class="pv-links"><a class="btn btn-gray btn-sm" href="#/as/s/${stu.id}" data-pv>학생 화면<span class="m-hide">보기</span></a><a class="btn btn-gray btn-sm" href="#/as/p/${stu.family_id}" data-pv>학부모 화면<span class="m-hide">보기</span></a></div>` : ''}
           <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-        ${stu ? `<div class="drawer-tabs seg seg-wide" id="d-tabs"><button type="button" data-v="sched" class="on">일정</button><button type="button" data-v="info">기본 정보</button><button type="button" data-v="memo">메모<span id="d-memo-n"></span></button></div>` : ''}
-        <form class="pane" id="ed" novalidate${stu ? ' hidden' : ''}>
+        ${stu ? `<div class="drawer-tabs seg seg-wide" id="d-tabs"><button type="button" data-v="sched" class="on">일정</button><button type="button" data-v="info">정보, 메모<span id="d-memo-n"></span></button></div>` : ''}
+        <div class="pane${stu ? ' pane-im' : ''}" id="info2"${stu ? ' hidden' : ''}>
+        <form class="pane" id="ed" novalidate>
         <div class="drawer-body">
           <div class="row2">
             <div class="field"><label for="f-name">이름</label><div class="input"><input id="f-name" value="${esc(f.name)}" autocomplete="off"></div></div>
@@ -280,6 +304,7 @@ export async function renderStudents(body, { me } = {}) {
           <div class="field"><label for="f-sp">학생 휴대폰 <span class="opt">선택</span></label><div class="input"><input id="f-sp" inputmode="numeric" value="${esc(f.student_phone || '')}" autocomplete="off"></div></div>
           <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="f-status">${STATUSES.map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div></div>
           <div class="field" id="f-ret-wrap"><label for="f-ret">복귀 예정일 <span class="opt">휴원</span></label><div class="input"><input id="f-ret" type="date" value="${esc(f.return_on || '')}"></div></div>
+          <div class="field" id="f-leave-wrap"><label for="f-leave">퇴원 예정일 <span class="opt">그날부터 자동으로 퇴원</span></label><div class="input"><input id="f-leave" type="date" value="${esc(f.leave_on || '')}"></div></div>
           <div class="field"><span class="lbl">개인 코칭 <span class="opt">안 하면 학생, 학부모 화면에 계획, 리포트 없이 시간표, 타이머, 채팅만</span></span><div class="seg seg-wide" id="f-coach"><button type="button" data-v="y">코칭 함</button><button type="button" data-v="n">코칭 안 함</button></div></div>
           <div class="field"><span class="lbl">수학학원</span><div class="seg seg-wide" id="f-math"><button type="button" data-v="재원">재원생</button><button type="button" data-v="비재원">비재원생</button></div></div>
           <div class="field"><label for="f-goal">학생 목표</label><textarea id="f-goal" class="textarea" rows="2" placeholder="예: 2학기 기말 수학 1등급, 수능 국어 2등급">${esc(f.goal || '')}</textarea></div>
@@ -296,8 +321,9 @@ export async function renderStudents(body, { me } = {}) {
           <button type="submit" class="btn btn-primary btn-sm" id="f-save">${stu ? '저장' : '등록'}</button>
         </div>
         </form>
+        ${stu ? '<div class="pane" id="memo"></div>' : ''}
+        </div>
         <div class="pane" id="sched"${stu ? '' : ' hidden'}></div>
-        <div class="pane" id="memo" hidden></div>
       </div>`, 'center', swap ? { instant: true } : undefined);
     if (swap) swap.remove();   // 옆 학생으로 넘길 때: 새 창을 바로 띄우고 이전 창은 지움 (깜빡임 없이)
     if (stu) {
@@ -337,13 +363,12 @@ export async function renderStudents(body, { me } = {}) {
         const b = e.target.closest('button'); if (!b) return;
         lastTab = b.dataset.v;
         $$('button', tabs).forEach((x) => x.classList.toggle('on', x === b));
-        $('#ed', panel).hidden = b.dataset.v !== 'info';
+        $('#info2', panel).hidden = b.dataset.v !== 'info';
         $('#sched', panel).hidden = b.dataset.v !== 'sched';
-        $('#memo', panel).hidden = b.dataset.v !== 'memo';
         if (b.dataset.v === 'sched') renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
-        if (b.dataset.v === 'memo') renderNotes($('#memo', panel), stu, { me, kind: noteKind, onPinned: reload, onCount: (n) => { const c = $('#d-memo-n', panel); if (c) c.textContent = n ? ` ${n}` : ''; } });
+        if (b.dataset.v === 'info') renderNotes($('#memo', panel), stu, { me, kind: noteKind, onPinned: reload, onCount: (n) => { const c = $('#d-memo-n', panel); if (c) c.textContent = n ? ` ${n}` : ''; } });
       });
-      if (lastTab === 'info' || lastTab === 'memo') $(`#d-tabs [data-v="${lastTab}"]`, panel).click();
+      if (lastTab === 'info' || lastTab === 'memo') { lastTab = 'info'; $('#d-tabs [data-v="info"]', panel).click(); }
       else renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
     }
 
@@ -359,7 +384,7 @@ export async function renderStudents(body, { me } = {}) {
     pick('#f-coach', 'coachYN');
     pick('#f-math', 'math');
     const retWrap = $('#f-ret-wrap', panel);
-    const paintRet = () => { retWrap.hidden = f.status !== '휴원'; };
+    const paintRet = () => { retWrap.hidden = f.status !== '휴원'; $('#f-leave-wrap', panel).hidden = f.status === '퇴원'; };
     $('#f-status', panel).addEventListener('click', () => setTimeout(paintRet));
     paintRet();
 
@@ -437,6 +462,7 @@ export async function renderStudents(body, { me } = {}) {
       f.parent_phone = pp.value; f.student_phone = $('#f-sp', panel).value;
       f.goal = $('#f-goal', panel).value;
       f.return_on = f.status === '휴원' ? $('#f-ret', panel).value : '';
+      f.leave_on = f.status === '퇴원' ? '' : $('#f-leave', panel).value;
       f.coaching = f.coachYN !== 'n';
       f.habits = $$('[data-habit]', panel).map((i) => i.value.trim()).filter(Boolean);
       const err = $('#f-err', panel);

@@ -2678,3 +2678,29 @@ button.st-math.none{color:#B0B8C1;border-style:dashed;font-weight:500}
 .drawer-body.se-only>.sched-cols{display:none!important}
 
 td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
+
+/* 학생 창: 기본 정보 + 메모를 한 화면에 */
+.pane-im{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden}
+.pane-im>.pane{min-height:0;min-width:0}
+.pane-im>#memo{border-left:1px solid var(--line,#E5E8EB)}
+.pane-im #ed .field{margin-bottom:12px}
+.pane-im #ed .field>label,.pane-im #ed .field>.lbl{font-size:13px;margin-bottom:5px}
+.pane-im #ed .input{min-height:42px}.pane-im #ed .input input{height:42px;font-size:15px}
+.pane-im #ed .seg>button{height:38px;font-size:14px}
+.pane-im #ed .chip-t{height:32px;font-size:13px;padding:0 11px}
+@media(max-width:900px){.pane-im{display:block!important;overflow-y:auto}.pane-im>.pane{display:block;overflow:visible}.pane-im .drawer-body{overflow:visible!important;max-height:none!important}.pane-im>#memo{border-left:0;border-top:1px solid var(--line,#E5E8EB)}}
+/* 학생 목록: 비재원 표시, 퇴원 예정, 퇴원생 보관함 */
+.st-non{display:inline-block;margin-left:4px;font-size:12px;font-weight:700;color:#8B95A1}
+.st-leave{display:inline-block;margin-left:6px;font-size:12px;font-weight:600;color:var(--red,#E5484D);white-space:nowrap}
+.st-out{margin-top:16px;border:1px solid var(--line,#E5E8EB);border-radius:16px;background:#fff;overflow:hidden}
+.st-out-h{display:flex;align-items:center;gap:8px;width:100%;height:56px;padding:0 20px;font-size:15px;font-weight:700;color:#4e5968;text-align:left}
+.st-out-h b{color:#8B95A1;font-weight:600}.st-out-h svg{margin-left:auto;color:#8B95A1;transition:transform .22s var(--ease)}
+.st-out-h[aria-expanded=true] svg{transform:rotate(180deg)}
+.st-out-b{display:grid;grid-template-rows:1fr;transition:grid-template-rows .26s var(--ease)}
+.st-out-b.shut{grid-template-rows:0fr}
+.st-out-in{min-height:0;overflow:hidden}
+.st-out ul{list-style:none;margin:0;padding:0 12px 10px}
+.st-out li{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 8px;border-top:1px solid var(--line,#E5E8EB)}
+.st-out-n{display:flex;align-items:center;gap:8px;flex:1;min-width:0;text-align:left;height:52px}
+.st-out-n b{font-size:15px;white-space:nowrap}.st-out-n span{font-size:13px;color:#8B95A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-out-d{font-size:13px;color:#8B95A1;white-space:nowrap}
