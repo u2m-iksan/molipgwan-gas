@@ -382,7 +382,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     $('#cs-held', body).addEventListener('change', (e) => { st.heldOn = e.target.value || today(); paintKind(); });
     $('#cs-flags', body).addEventListener('click', (e) => {
       const b = e.target.closest('[data-flag]'); if (!b) return;
-      st[b.dataset.flag] = !st[b.dataset.flag];
+      const on = !st[b.dataset.flag];   // 구분은 하나만: 하나를 켜면 나머지는 꺼짐
+      ['isNew', 'absent', 'isLeaving', 'skipPrev'].forEach((k) => { st[k] = false; });
+      st[b.dataset.flag] = on;
       keepScroll(drawConsult);
     });
 
