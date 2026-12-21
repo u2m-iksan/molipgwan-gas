@@ -469,14 +469,14 @@ export function busyOverlay(text = '잠시만요') {
   };
 }
 
-// 일정 시간 입력(data-t10)은 10분 단위: 폰 휠처럼 step 을 무시하는 곳에서도 고른 뒤 가까운 10분으로 맞춤
+// 시간 입력은 10분 단위(data-t10), 학원 시간은 30분 단위(data-t30): 폰 휠처럼 step 을 무시하는 곳에서도 고른 뒤 가까운 10분으로 맞춤
 if (typeof document !== 'undefined' && !window.__time10) {
   window.__time10 = true;
   document.addEventListener('change', (e) => {
     const el = e.target;
-    if (!(el instanceof HTMLInputElement) || el.type !== 'time' || !el.hasAttribute('data-t10') || !el.value) return;
-    const [h, m] = el.value.split(':').map(Number);
-    let t = Math.round((h * 60 + m) / 10) * 10; if (t >= 1440) t = 1430;
+    if (!(el instanceof HTMLInputElement) || el.type !== 'time' || !(el.hasAttribute('data-t10') || el.hasAttribute('data-t30')) || !el.value) return;
+    const [h, m] = el.value.split(':').map(Number), u = el.hasAttribute('data-t30') ? 30 : 10;   // 학원 시간은 30분 단위
+    let t = Math.round((h * 60 + m) / u) * u; if (t >= 1440) t = 1440 - u;
     const v = `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     if (v !== el.value) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }
   }, true);

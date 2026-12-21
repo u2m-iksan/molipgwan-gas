@@ -44,7 +44,7 @@ export async function renderStudentHome({ student, onLogout }) {
   mount(`<div class="sa${noCoach ? ' no-coach' : ''}" id="sa">
     <header class="top"><div class="top-in">${BRAND}<div class="spacer"></div>
       <div class="sa-att" id="att"></div>
-      <button type="button" class="chip sa-rq" id="rq">신청</button>
+      <button type="button" class="chip sa-rq" id="rq">결석 신청</button>
       <button type="button" class="chip sa-wal" id="wal">코인 <b id="wal-c">0</b></button>
       <button type="button" class="chip sa-me" id="me">${esc(student.name)}</button>
       </div></header>
@@ -193,7 +193,7 @@ ${SUM}
         if (key === lastKey && el.querySelector('.wk-grid')) return;   // 크기 그대로면 다시 그리지 않음
         lastKey = key;
         // 학교 있는 주중은 학교 시간을 줄이고 오후·저녁을 크게 (주말·학교 없는 주는 고르게)
-        const paint = (h) => { el.innerHTML = `<div class="sa-h"><h3>이번 주 시간표</h3><span>${md(mondayOf(today()))} 주${rows.termAt?.(today()) === '방학' ? ', 방학' : ''}</span><div class="tt-acts"><button type="button" class="btn-mk" data-makeup="${today()}">+ 이번 주 일정</button><button type="button" class="btn-pen" id="tt-edit" aria-label="학원 일정 수정" title="학원 일정 수정">${PEN_I}</button></div></div>${weekGrid(rows, mondayOf(today()), today(), 40, { fitH: h, squeezeSchool: true, nowLine: true })}`; };
+        const paint = (h) => { el.innerHTML = `<div class="sa-h"><h3>이번 주 시간표</h3><span>${md(mondayOf(today()))} 주${rows.termAt?.(today()) === '방학' ? ', 방학' : ''}</span><div class="tt-acts"><button type="button" class="btn-mk" id="tt-new">+ 매주 일정</button><button type="button" class="btn-mk" data-makeup="${today()}">+ 이번 주만</button><button type="button" class="btn-pen" id="tt-edit" aria-label="하교, 등원, 학원 일정 수정" title="하교, 등원, 학원 일정 수정">${PEN_I}</button></div></div>${weekGrid(rows, mondayOf(today()), today(), 40, { fitH: h, squeezeSchool: true, nowLine: true })}`; };
         const min = innerWidth <= 820 ? 200 : 330;
         let h = Math.max(min, el.clientHeight - 100);
         paint(h);
@@ -213,11 +213,12 @@ ${SUM}
       addEventListener('resize', draw);
       // 학원 일정 변경 (바로 반영 + 선생님 알림)
       el.addEventListener('click', (e) => {
-        if (!e.target.closest('#tt-edit')) return;
-        const panel = sheet(`<div class="modal modal-lg" role="dialog" aria-label="학원 일정">
-          <div class="drawer-head"><h3>학원 일정</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+        const add = !!e.target.closest('#tt-new');   // + 매주 일정 = 학원 추가 단계부터
+        if (!add && !e.target.closest('#tt-edit')) return;
+        const panel = sheet(`<div class="modal modal-lg" role="dialog" aria-label="내 일정">
+          <div class="drawer-head"><h3>내 일정</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
           <div class="pane" id="se"></div></div>`, 'center');
-        renderScheduleEditor($('#se', panel), student, { student: true });
+        renderScheduleEditor($('#se', panel), student, { student: true, adding: add });
         const close = panel.close;
         panel.close = () => { close(); refresh(); };
       });

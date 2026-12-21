@@ -41,6 +41,6 @@ export async function openMyRewards(student, { onLogout } = {}) {
       </section>
       ${lucky.length ? `<section class="mr-sec"><h4>룰렛 당첨</h4><ul class="mr-list">${lucky.slice(0, 8).map((l) => `<li><b>${esc(l.prize)}</b><span>${md(l.on_date)}</span><em class="${l.given_at ? 'ok' : ''}">${l.given_at ? '받음' : '대기'}</em></li>`).join('')}</ul></section>` : ''}
       ${coins.length ? `<section class="mr-sec"><h4>코인 기록</h4><ul class="mr-list">${coins.slice(0, 10).map((c) => `<li><b class="${c.delta < 0 ? 'neg' : 'pos'}">${c.delta > 0 ? '+' : ''}${c.delta}</b><span>${c.reason === '이전' ? esc(c.note || '이전 앱') : `${esc(KIND[c.reason] || c.reason || '')}${c.note && c.reason !== '등원' ? ', ' + esc(c.note) : ''}`}</span><em>${md(c.on_date)}</em></li>`).join('')}</ul></section>` : ''}
-      ${months.length ? `<section class="mr-sec"><h4>월별 우수자</h4>${honTable(hon, months, (mo) => `${Number(mo.slice(5))}월`, false)}</section>` : ''}`;
+      ${months.length ? `<section class="mr-sec"><h4>월별 우수자</h4>${honTable(hon, months, (mo) => `${mo.slice(2, 4)}.${mo.slice(5, 7)}`, false)}</section>` : ''}`;
   } catch (e) { $('#mr-b', m).innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; toast('불러오기 실패'); }
 }

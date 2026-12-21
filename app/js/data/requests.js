@@ -5,7 +5,7 @@ import { today, isoDow, toMin, toTime, DOW } from '../date.js';
 import { loadCoachingRows, getCoachConfig } from './schedules.js';
 
 const check = (r) => { if (r.error) throw r.error; return r.data ?? []; };
-export const REQ_KINDS = ['결석', '외출', '코칭 변경'];
+export const REQ_KINDS = ['결석', '외출'];
 // '계획 변경'은 신청이 아니라 알림: 학생이 계획을 바꾸면 바로 적용되고 선생님은 확인만 (views/plan-change.js)
 export const isNotice = (r) => r.kind === '계획 변경';
 export const statusLabel = (r) => (isNotice(r) ? (r.status === '대기' ? '전달됨' : '선생님 확인') : r.status);
@@ -13,8 +13,20 @@ export const statusLabel = (r) => (isNotice(r) ? (r.status === '대기' ? '전�
 export async function loadMyRequests(sid) {
   return check(await sb.from('requests').select('*').eq('student_id', sid).order('created_at', { ascending: false }));
 }
+// 결석만 선생님 승인 · 외출은 신청하는 즉시 그 시간 '외출' 일정으로 등록 (자동 승인)
 export async function addRequest(row) {
-  return check(await sb.from('requests').insert({ ...row, status: '대기', created_at: new Date().toISOString() }).select('*').single());
+  const now = new Date().toISOString();
+  if (row.kind === '외출') {
+    const override_id = check(await sb.from('schedule_overrides').insert({ student_id: row.student_id, on_date: row.on_date, action: '추가', category: '기타',
+      title: `외출${row.reason ? ', ' + row.reason : ''}`, start_time: row.start_time, end_time: row.end_time, note: '신청 자동 승인', created_at: now }).select('id').single()).id;
+    return check(await sb.from('requests').insert({ ...row, status: '승인', override_id, decided_by: '자동', decided_at: now, created_at: now }).select('*').single());
+  }
+  return check(await sb.from('requests').insert({ ...row, status: '대기', created_at: now }).select('*').single());
+}
+// 자동 승인된 외출을 학생이 취소 (만든 일정도 지움)
+export async function cancelAuto(req) {
+  if (req.override_id) check(await sb.from('schedule_overrides').delete().eq('id', req.override_id));
+  check(await sb.from('requests').delete().eq('id', req.id));
 }
 export async function cancelRequest(id) { check(await sb.from('requests').delete().eq('id', id).eq('status', '대기')); }
 export async function loadPending() {

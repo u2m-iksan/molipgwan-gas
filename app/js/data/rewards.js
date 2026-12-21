@@ -56,7 +56,7 @@ export async function checkinBean(student, by = null) {
     if (!first) return false;
     const atMin = toMin(new Date(first.at).toLocaleTimeString('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit' }));
     const exp = expectedArrival(student, await todaySched(student, t), isoDow(t));
-    if (atMin > exp) return false;
+    if (exp != null && atMin > exp) return false;   // 자율 등원일(윈터/썸머스쿨 토요일)은 기준 없음
     return await giveCoin(student.id, { kind: '등원', ref: `in:${t}`, note: `${nowHM()} 제시간 등원`, by });
   } catch { return false; }
 }

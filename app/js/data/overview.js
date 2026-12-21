@@ -21,7 +21,7 @@ export function lastDays(n = 2, from = today()) {
 export async function loadOverview() {
   const t = today(), win = lastDays(2), from = win[win.length - 1];
   const [students, plans, sessions, att] = await Promise.all([
-    sb.from('students').select('id,name,grade,school,seat_no,status,sat_arrive').eq('status', '재원').then(check),
+    sb.from('students').select('id,name,grade,school,seat_no,status').eq('status', '재원').then(check),
     sb.from('plans').select('id,student_id,start_date,due_date,status').neq('status', '마감').then(check),
     sb.from('study_sessions').select('id,student_id,subject,started_at,ended_at,paused_at,pause_seconds,net_seconds,checked_net,study_date').gte('study_date', from).then(check),
     sb.from('attendance').select('*').eq('on_date', t).order('at').then(check).catch(() => []),
@@ -80,7 +80,6 @@ export function judge(d, at = Date.now()) {
     let color = 'green';
     if (!plan) reasons.push('계획 없음');
     else if (plan.due_date && plan.due_date < d.t) reasons.push('계획 기간 지남');
-    if (!winSes.length && !active) reasons.push(`스톱워치 ${d.win.length}일 미사용`);
     // (시트 버전) 매일 진행률 입력이 없어져서 '진행률 미입력'은 안 따짐
     if (reasons.length) color = 'red';
     else if (plan && winSec < ORANGE_SEC) { color = 'orange'; reasons.push('최근 2일 순공 2시간 미만'); }

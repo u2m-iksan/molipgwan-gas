@@ -19,8 +19,8 @@ export function openGapForm(student, { gap, rows, ask = false, teacher = false, 
     <div class="drawer-body">
       <p class="gf-when"><b>${short(gap.start)} ~ ${short(gap.end)}</b><span>겨울방학과 봄방학 사이 등교 기간</span></p>
       <div class="row2">
-        <div class="field"><label for="gf-w">평일 몰입관 등원 시각</label><div class="input"><input type="time" id="gf-w" step="600" value="${f.weekday}" required></div></div>
-        <div class="field"><label for="gf-s">토요일 등원 시각</label><div class="input"><input type="time" id="gf-s" step="600" value="${f.saturday}"></div></div>
+        <div class="field"><label for="gf-w">평일 몰입관 등원 시각</label><div class="input"><input type="time" id="gf-w" step="600" data-t10 value="${f.weekday}" required></div></div>
+        <div class="field"><label for="gf-s">토요일 등원 시각</label><div class="input"><input type="time" id="gf-s" step="600" data-t10 value="${f.saturday}"></div></div>
       </div>
       <div class="field"><span class="lbl">이 기간 학원 일정</span>
         <div class="gf-opts" id="gf-c">

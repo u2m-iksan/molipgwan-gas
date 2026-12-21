@@ -138,8 +138,8 @@ export async function renderSettings(body, { me } = {}) {
       <div class="per-h"><span>이름</span><span>시작</span><span>끝</span><span></span></div>
       <div class="per-list">${per.map((p, i) => `<div class="per-row">
         <div class="input sm"><input data-i="${i}" data-f="label" value="${esc(p.label)}"></div>
-        <div class="input sm"><input type="time" data-i="${i}" data-f="start" value="${esc(p.start)}"></div>
-        <div class="input sm"><input type="time" data-i="${i}" data-f="end" value="${esc(p.end)}"></div>
+        <div class="input sm"><input type="time" step="600" data-t10 data-i="${i}" data-f="start" value="${esc(p.start)}"></div>
+        <div class="input sm"><input type="time" step="600" data-t10 data-i="${i}" data-f="end" value="${esc(p.end)}"></div>
         <button type="button" class="icon-btn sm" data-del="${i}" aria-label="삭제">${X}</button></div>`).join('')}</div>
       <div class="set-acts"><button type="button" class="link-s" id="per-add">+ 교시 추가</button>
         <button type="button" class="link-s sub" id="per-reset">기본값으로</button><div class="spacer"></div>
@@ -322,8 +322,10 @@ export async function renderSettings(body, { me } = {}) {
       <p class="err" id="hr-serr" role="alert"></p>
       <div class="hr-tabs" id="hr-view">${['학기', '방학'].map((m) => `<button type="button" data-v="${m}" class="${hView === m ? 'on' : ''}">${modeLabel(m)} 운영 시간</button>`).join('')}</div>
       <div class="hr-grid">${[1, 2, 3, 4, 5, 6].map((d) => { const v = (hrs[hView] || {})[d] || ['', '']; return `<div class="hr-row"><b>${DN[d]}</b>
-        <input type="time" step="600" data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
+        <input type="time" step="600" data-t10 data-d="${d}" data-i="0" value="${v[0]}"><span>~</span><input type="time" step="600" data-t10 data-d="${d}" data-i="1" value="${v[1]}"></div>`; }).join('')}</div>
       <p class="sub-s">시작 시각은 등원 기준, 끝 시각은 자동 하원 시각입니다.</p>
+      ${hView === '학기' ? `<div class="hr-sat"><b>토요일 등원 기준</b><input type="time" step="600" data-t10 id="hr-sat" value="${esc(hrs.sat_arrive || '08:00')}" aria-label="토요일 등원 기준 시각"></div>`
+        : '<div class="hr-sat"><b>토요일 등원 기준</b><span>자율 등원</span></div>'}
       <h4 class="hr-h4">휴원일</h4>
       <ul class="hr-off">${off.map((o) => `<li><b>${short(o.date)}</b><span>${esc(o.memo || '')}</span><button type="button" class="icon-btn sm" data-off="${esc(o.date)}" aria-label="삭제">${X}</button></li>`).join('') || '<li class="sub-s">없음</li>'}</ul>
       <div class="hr-add"><input type="date" id="hr-d" min="${today()}"><input id="hr-m" placeholder="메모 (예: 학원 행사)" maxlength="30"><button type="button" class="btn btn-gray btn-sm" id="hr-add">추가</button></div>
@@ -354,6 +356,7 @@ export async function renderSettings(body, { me } = {}) {
       hrs.off = [...(hrs.off || []).filter((o) => o.date !== d), { date: d, memo: $('#hr-m', el).value.trim() }]; drawHours(); persist('휴원일을 추가했습니다');
     });
     $$('[data-off]', el).forEach((b) => b.addEventListener('click', () => { hrs.off = (hrs.off || []).filter((o) => o.date !== b.dataset.off); drawHours(); persist('휴원일을 지웠습니다'); }));
+    $('#hr-sat', el)?.addEventListener('input', (e) => { hrs.sat_arrive = e.target.value || '08:00'; });
     $('#hr-save', el).addEventListener('click', async (e) => {
       const err = $('#hr-err', el); err.textContent = '';
       for (const m of ['학기', '방학']) for (let d = 1; d <= 6; d++) { const v = hrs[m]?.[d]; if (!v || !v[0] || !v[1] || v[1] <= v[0]) return (err.textContent = `${modeLabel(m)} ${DN[d]}요일 시간을 확인하세요.`); }

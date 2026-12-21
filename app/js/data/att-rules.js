@@ -27,8 +27,10 @@ export const modeOn = (h, date = today()) => (Array.isArray(h?.schools) ? (h.sch
 export const getHours = () => ({ ...HOURS, mode: modeOn(HOURS) });
 export const hoursOf = (isoDay) => ((HOURS[modeOn(HOURS)] || DEFAULT_HOURS.학기)[isoDay] || ['10:00', '23:00']);
 export const offDay = (date = today()) => (HOURS.off || []).find((o) => o.date === date) || null;
-// 등원 기준 시각: 운영 시작 시각 (토요일은 학생별 시각이 있으면 그것) · 학교 · 학원 일정이 걸리면 끝 + 이동 시간으로 밀림
-export const baseArrive = (student, isoDay) => (isoDay === 6 && student.sat_arrive ? hm(student.sat_arrive) : hoursOf(isoDay)[0]);
+// 등원 기준 시각: 운영 시작 시각 · 학교 · 학원 일정이 걸리면 끝 + 이동 시간으로 밀림
+//  토요일: 학기 중에는 설정의 기준 시각(기본 08:00), 윈터/썸머스쿨에는 자율(기준 없음 → null)
+export const satBase = () => hm(HOURS.sat_arrive || SAT_BASE);
+export const baseArrive = (student, isoDay) => (isoDay === 6 ? (modeOn(HOURS) === '방학' ? null : satBase()) : hoursOf(isoDay)[0]);
 export const MOVE_MIN = 20;
 
 export const SCHOOL_MOVE_MIN = 60;
@@ -39,10 +41,12 @@ const blocksOf = (student, todaySched) => todaySched.filter((r) => r.student_id 
 export const blockName = (r) => (r.category === '학교' ? '학교' : r.title || r.category);
 
 export function expectedArrival(student, todaySched, isoDay = 6) {
-  // 방학 사이 기간처럼 등원 시각을 따로 적어 둔 날은 그 시각 그대로
+  // 학생이 그 요일 몰입관 등원 시각을 적어 뒀으면 그 시각 그대로 (지각 기준)
   const fixed = todaySched.find((r) => r.student_id === student.id && r.category === '등원');
   if (fixed) return toMin(fixed.start_time);
-  let t = toMin(baseArrive(student, isoDay));
+  const base = baseArrive(student, isoDay);
+  if (base == null) return null;   // 자율 등원 (윈터/썸머스쿨 토요일)
+  let t = toMin(base);
   for (const b of blocksOf(student, todaySched)) if (b.s <= t && b.e + b.g > t) t = Math.max(t, b.e + b.g);
   return t;
 }
@@ -65,7 +69,8 @@ export function satAlert(student, rows, todaySched, nowMin, isoDay = 6) {
   if (!rows.length) {
     const nb = nowBlock(student, todaySched, nowMin);
     if (nb) return { kind: 'sched', text: nb.moving ? `${nb.name} 끝, 이동 중` : `${nb.name} ~${toTime(nb.end)}`, exp };
-    if (nowMin >= exp) return { kind: 'late', text: `미등원 ${mm(nowMin - exp)}`, exp };
+    if (exp == null) return { kind: 'expect', text: '자율 등원', exp };
+    if (nowMin >= exp) return { kind: 'late', text: `등원 시각 ${mm(nowMin - exp)} 지남`, exp };
     return { kind: 'expect', text: `${toTime(exp)} 등원 예정`, exp };
   }
   if (last.kind === '외출' && last.expect_back) {
@@ -74,7 +79,7 @@ export function satAlert(student, rows, todaySched, nowMin, isoDay = 6) {
     return { kind: 'expect', text: `${hm(last.expect_back)} 복귀 예정`, exp };
   }
   const inRow = firstAt(rows, '등원');
-  if (inRow) { const late = minOf(inRow.at) - exp; if (late > 0) return { kind: 'lateIn', text: `지각 등원 ${mm(late)}`, exp }; }
+  if (inRow && exp != null) { const late = minOf(inRow.at) - exp; if (late > 0) return { kind: 'lateIn', text: `지각 등원 ${mm(late)}`, exp }; }
   return { kind: null, text: '', exp };
 }
 

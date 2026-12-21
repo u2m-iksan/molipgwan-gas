@@ -24,7 +24,6 @@ const STATE = {
 const ORDER = { miss: 0, draft: 1, pub: 2, wait: 3, sent: 4, none: 5 };
 const TILES = [
   ['done', '상담함', (x) => !!x.c, ''],
-  ['draft', '저장 전', (x) => x.state === 'draft', 'hot-o'],
   ['pub', '보낼 것', (x) => x.state === 'pub', 'hot-r'],
   ['sent', '보냄', (x) => x.state === 'sent', ''],
 ];
@@ -129,7 +128,8 @@ export async function renderParents(body) {
     const [lbl, cls] = STATE[x.state];
     const head = `<div class="pg-h"><button type="button" class="icon-btn pg-back" id="pg-back" aria-label="목록"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><b>${esc(x.s.name)}, 이번 주 보고서</b><small>${md(st.mon)} – ${md(addDays(st.mon, 6))}</small></div>
       ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>`;
-    const consult = x.on ? `<a class="btn btn-sm ${x.c ? 'btn-gray' : 'btn-primary'}" href="#/consult?sid=${esc(x.s.id)}&on=${x.on}">${x.c ? '상담 열기' : '상담 시작'}</a>` : '';
+    // 상담을 한 학생만 상담 화면으로 (안 한 학생은 학생 관리 > 코칭에서 상담부터)
+    const consult = x.on && x.c ? `<a class="btn btn-sm btn-gray" href="#/consult?sid=${esc(x.s.id)}&on=${x.on}">상담 열기</a>` : '';
     let main;
     if (x.r?.published_at || x.r) {
       const badges = badgesOf(x.r);
@@ -148,7 +148,7 @@ export async function renderParents(body) {
         : x.state === 'wait' ? `${md(x.on)}(${dow(x.on)}) ${x.slot ? hm(x.slot.start_time) : ''} 상담 예정입니다.`
           : x.state === 'miss' ? `${md(x.on)}(${dow(x.on)}) 상담이 아직 기록되지 않았습니다.`
             : '상담은 저장됐고 보고서를 작성 중입니다.';
-      main = `<div class="pg-empty"><p>${msg}</p>${consult}</div>`;
+      main = `<div class="pg-empty"><p>${msg}</p>${x.c ? consult : x.state === 'none' ? '' : '<p class="pg-first">상담을 먼저 진행해 주세요.</p>'}</div>`;
     }
     el.innerHTML = `${head}<div class="pg-body">${main}</div>${x.r && consult ? `<div class="pg-foot">${consult}</div>` : ''}`;
     $('#pg-back', el).addEventListener('click', () => { body.classList.remove('pg-open'); st.cur = null; drawList(); });

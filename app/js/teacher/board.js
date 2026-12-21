@@ -1,6 +1,5 @@
-// 전자칠판 (다크 전체 화면): 시계 · 지금 시간대 · 오늘 코칭 순서 · 등원 코드(07시부터 1시간마다 바뀜)
+// 전자칠판 (다크 전체 화면): 큰 시계 · 지금 시간대 · 오늘 코칭 순서(가로, > 로 이어짐)
 import { $, esc } from '../ui.js';
-import { sb } from '../sb.js';
 import { DOW, today, isoDow, hm, toMin } from '../date.js';
 import { loadStudents } from '../data/students.js';
 import { loadCoachingRows, coachTypeOf, getPeriods, DEFAULT_PERIODS } from '../data/schedules.js';
@@ -16,16 +15,14 @@ export async function openBoard() {
     <div class="bd-clock"><div class="bd-time" id="bd-time"></div><p class="bd-date" id="bd-date"></p></div>
     <section class="bd-card bd-now"><div class="bd-now-h"><b id="bd-slot"></b><span id="bd-range"></span></div>
       <div class="bd-bar"><i id="bd-fill"></i></div><p class="bd-left" id="bd-left"></p></section>
-    <div class="bd-row">
-      <section class="bd-card"><h4>오늘 코칭 순서</h4><ul class="bd-coach" id="bd-coach"><li class="bd-muted">불러오는 중</li></ul></section>
-      <section class="bd-card bd-code"><h4>등원 코드</h4><div class="bd-digits" id="bd-code">----</div><p class="bd-muted" id="bd-code-s"></p></section>
-    </div></div>`;
+    <section class="bd-card bd-co"><h4>오늘 코칭 순서</h4><ol class="bd-coach" id="bd-coach"><li class="bd-muted">불러오는 중</li></ol></section>
+    </div>`;
   document.body.appendChild(el);
   document.body.style.overflow = 'hidden';
   requestAnimationFrame(() => el.classList.add('open'));
   try { await el.requestFullscreen?.(); } catch {}
 
-  let code = null, codeHour = -1, alive = true;
+  let alive = true;
   let periods = DEFAULT_PERIODS;
   getPeriods().then((p) => { periods = p; }).catch(() => {});
   const close = () => {
@@ -36,13 +33,6 @@ export async function openBoard() {
   };
   $('#bd-x', el).addEventListener('click', close);
   document.addEventListener('keydown', function k(e) { if (e.key === 'Escape') { document.removeEventListener('keydown', k); if (alive) close(); } });
-
-  async function refreshCode(h) {
-    codeHour = h;
-    if (h < 7) { code = null; return; }
-    try { const { data, error } = await sb.rpc('current_checkin_code'); if (error) throw error; code = data; }
-    catch { code = null; }
-  }
 
   function tick() {
     const n = kst(), h = n.getHours(), m = n.getMinutes(), s = n.getSeconds();
@@ -64,15 +54,7 @@ export async function openBoard() {
     $('#bd-range', el).textContent = range;
     $('#bd-fill', el).style.width = `${Math.min(100, pct * 100)}%`;
     $('#bd-left', el).textContent = left > 0 ? `${leftLabel} ${left >= 3600 ? `${Math.floor(left / 3600)}:` : ''}${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : '';
-    // 등원 코드 (정시마다 갱신)
-    if (h !== codeHour) refreshCode(h).then(paintCode);
   }
-  function paintCode() {
-    const h = kst().getHours();
-    $('#bd-code', el).textContent = code || '----';
-    $('#bd-code-s', el).textContent = h < 7 ? '07:00부터 표시됩니다' : code ? `${pad((h + 1) % 24)}:00에 바뀝니다` : '코드를 불러오지 못했습니다';
-  }
-
   // 오늘 코칭 순서
   try {
     const [students, slots] = await Promise.all([loadStudents(), loadCoachingRows()]);
@@ -84,8 +66,8 @@ export async function openBoard() {
     $('#bd-coach', el).innerHTML = list.length ? list.map(({ s, slot }) => {
       const st = toMin(slot.start_time), en = toMin(slot.end_time);
       const cls = nowMin >= en ? 'done' : nowMin >= st ? 'now' : '';
-      return `<li class="${cls}"><span>${hm(slot.start_time)}</span><b>${esc(s.name)}${coachTypeOf(slot) ? ` <small>${coachTypeOf(slot)}</small>` : ''}</b>${cls === 'now' ? '<em>상담 중</em>' : ''}</li>`;
-    }).join('') : '<li class="bd-muted">오늘 코칭이 없습니다.</li>';
+      return `<li class="${cls}"><b>${esc(s.name)}</b><span>${hm(slot.start_time)}${coachTypeOf(slot) ? ` ${coachTypeOf(slot)}` : ''}</span></li>`;
+    }).join('<li class="bd-gt" aria-hidden="true">&gt;</li>') : '<li class="bd-muted">오늘 코칭이 없습니다.</li>';
   } catch { $('#bd-coach', el).innerHTML = '<li class="bd-muted">불러오기 실패</li>'; }
 
   tick();

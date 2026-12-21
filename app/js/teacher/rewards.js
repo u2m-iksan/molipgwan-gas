@@ -22,7 +22,7 @@ export async function renderRewards(body, { me } = {}) {
     <div class="t-head"><h2>코인</h2></div>
     <div class="rw-cols">
       <section class="card rw-sec" id="rw-st"><div class="empty">불러오는 중</div></section>
-      <div class="rw-col"><section class="card rw-sec" id="rw-luck"></section><section class="card rw-sec" id="rw-prize"></section></div>
+      <div class="rw-col"><section class="card rw-sec" id="rw-luck" hidden></section><section class="card rw-sec" id="rw-prize"></section></div>
       <div class="rw-col"><section class="card rw-sec" id="rw-king"><div class="empty">불러오는 중</div></section><section class="card rw-sec" id="rw-hon"></section></div>
     </div>`;
   const st = { students: [], w: { coins: [] }, cost: 1, kingMonth: monthOf(), prizes: [], lucky: [] };
@@ -167,7 +167,7 @@ export async function renderRewards(body, { me } = {}) {
     const hon = await loadHonorees().catch(() => []);
     const months = [...new Set(hon.map((h) => h.month))].sort().reverse();
     $('#rw-hon').innerHTML = `<div class="set-h"><h3>월별 우수자</h3><button type="button" class="link-s" id="h-re">지난달 다시 계산</button></div>
-      ${months.length ? honTable(hon, months, (mo) => `${Number(mo.slice(5))}월`, true) : '<p class="rw-none">아직 없습니다</p>'}`;
+      ${months.length ? honTable(hon, months, (mo) => `${mo.slice(2, 4)}.${mo.slice(5, 7)}`, true) : '<p class="rw-none">아직 없습니다</p>'}`;
   }
   $('#rw-hon').addEventListener('click', async (e) => {
     const b = e.target.closest('#h-re'); if (!b) return;

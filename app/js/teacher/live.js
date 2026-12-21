@@ -130,7 +130,7 @@ export async function openLive() {
     } else if (view === 2) {
       $('#lv-rh', el).textContent = '월별 우수자';
       const ms = [...new Set((data.hon || []).map((h) => h.month))].sort().reverse().slice(0, 4);
-      $('#lv-rank', el).innerHTML = ms.map((m) => `<li class="lv-hon"><span class="lv-no">${Number(m.slice(5))}월</span><b>${(data.hon || []).filter((h) => h.month === m).sort((a, b) => a.rank - b.rank).map((h) => `${['🥇', '🥈', '🥉'][h.rank - 1] || ''}${esc(h.name)}`).join('  ')}</b></li>`).join('') || '<li class="bd-muted">기록이 없습니다.</li>';
+      $('#lv-rank', el).innerHTML = ms.map((m) => `<li class="lv-hon"><span class="lv-no">${m.slice(2, 4)}.${m.slice(5, 7)}</span><b>${(data.hon || []).filter((h) => h.month === m).sort((a, b) => a.rank - b.rank).map((h) => `${['🥇', '🥈', '🥉'][h.rank - 1] || ''}${esc(h.name)}`).join('  ')}</b></li>`).join('') || '<li class="bd-muted">기록이 없습니다.</li>';
     } else {
       $('#lv-rh', el).textContent = '이번 주 순공 TOP 10';
       $('#lv-rank', el).innerHTML = top.length ? top.map(({ s, sec }, i) => li(i, s.name, s.grade, dur(sec))).join('') : '<li class="bd-muted">기록이 없습니다.</li>';

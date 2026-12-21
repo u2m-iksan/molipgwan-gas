@@ -34,8 +34,8 @@ export function openInbox({ me, onChange } = {}) {
     const hmm = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
     const dur = (n) => (n >= 60 ? `${Math.floor(n / 60)}시간${n % 60 ? ` ${n % 60}분` : ''}` : `${n}분`);
     $('#ib-b', m).innerHTML = `
-      ${late.length ? `<section class="ib-sec"><h4>미등원 <span class="ib-n">${late.length}</span></h4>
-        <ul class="ib-list">${late.map((s) => `<li><span class="pill pill-red">미등원</span>
+      ${late.length ? `<section class="ib-sec"><h4>지각 <span class="ib-n">${late.length}</span></h4>
+        <ul class="ib-list">${late.map((s) => `<li><span class="pill pill-red">지각</span>
           <div class="ib-t"><b>${esc(s.name)}</b><span>${hmm(s.exp)} 예정, ${dur(s.late)} 지남</span></div></li>`).join('')}</ul></section>` : ''}
       ${gapMiss.length ? `<section class="ib-sec"><h4>${GAP_LABEL} 시간표 미제출 <span class="ib-n">${gapMiss.length}</span></h4>
         <ul class="ib-list">${gapMiss.map((s) => `<li><span class="pill pill-gray">미제출</span>

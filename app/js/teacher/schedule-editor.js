@@ -6,7 +6,7 @@ import { $, $$, esc, toast, fadeOut, sheet, X } from '../ui.js';
 import { DOW, today, addMonths, addDays, mondayOf, isoDow, short, hm, toMin } from '../date.js';
 import {
   loadStudentSchedules, groupSchedules, addSchedule, endSchedule, periodLabel,
-  getCoachConfig, slotTimes, loadCoachingRows, setCoachingSlot, coachMode, COACH_TYPES, coachTypeOf, termFn, termOk, termLabel, GAP, GAP_LABEL, ARRIVE, gapArrivals, logScheduleRequest, loadVacations, withTerm, isVacation,
+  getCoachConfig, slotTimes, loadCoachingRows, setCoachingSlot, coachMode, COACH_TYPES, coachTypeOf, termFn, termOk, termLabel, GAP, GAP_LABEL, ARRIVE, gapArrivals, dayTimes, saveDayTimes, logScheduleRequest, loadVacations, withTerm, isVacation,
 } from '../data/schedules.js';
 import { subjectLabel, ACADEMY_DETAILS } from '../data/academy.js';
 import { SUBJECTS } from '../data/students.js';
@@ -17,6 +17,9 @@ const CAT_PILL = { 학교: 'pill-gray', 학원: 'pill-blue', 기타: 'pill-orang
 const DAY_START = 8 * 60, DAY_END = 23 * 60, HOUR_PX = 40;
 
 // student: 학생 화면용 — 학원 일정만 추가·변경·삭제, 바꿀 때마다 선생님 확인 목록(schedule_requests)에 기록
+const IC_DAYS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M12 5v14M19 5v14"/></svg>';
+const IC_LIST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+const seView = () => { try { return localStorage.getItem('molip-se-view') === 'list' ? 'list' : 'day'; } catch { return 'day'; } };
 export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null, adding = false } = {}) {
   const keepScroll = $('.drawer-body', root)?.scrollTop || 0;   // 다시 그릴 때 스크롤 위치 유지
   if (!root.firstElementChild) root.innerHTML = '<div class="drawer-body"><div class="empty">불러오는 중</div></div>';
@@ -61,9 +64,22 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   const editing = editIdx != null ? groups[editIdx] : null;
   if (editing) { f.category = editing.category; f.weekdays = [...editing.weekdays]; f.time = { start: hm(editing.start_time), end: hm(editing.end_time) }; f.term = editing.term || ''; f.period = editing.valid_to ? 'range' : 'always'; f.subject = editing.subject || (editing.subject === '' ? '기타' : null); f.detail = editing.subject_detail || null; }
   const mine = (g) => !student || g.category === '학원';
+  // 학원은 이름을 따로 적지 않음: 과목(+ 세부 과목명)으로 자동 — '수학학원', '수학 미적분', '생명과학학원'
+  const acTitle = () => { const dt = ($('#a-dt', root)?.value || '').trim(), sub = f.subject === '기타' ? '' : f.subject;
+    return ACADEMY_DETAILS[f.subject] ? `${f.detail || f.subject}학원` : dt ? `${sub ? sub + ' ' : ''}${dt}` : `${sub || '기타 '}학원`; };
   const summary = (title, days, start, end) => `${title} ${days.map((d) => DOW[d]).join(' ')} ${hm(start)}~${hm(end)}`;
   const log = (action, text) => (student ? logScheduleRequest(stu.id, action, text).catch(() => {}) : null);
 
+  // 요일별 보기: 월~토 한 줄씩, 그날 가는 곳을 시간순으로 (지금 시기 것만 · 학교는 아래 하교 칸에 있으니 뺌)
+  function dayHtml() {
+    const vis = groups.map((g, i) => [g, i]).filter(([g]) => g.category !== '코칭' && g.category !== '학교' && (!g.term || g.term === curTerm) && g.valid_from <= addDays(thisMon, 6));
+    if (!vis.length) return '<p class="se-none">등록된 일정이 없습니다</p>';
+    return `<div class="se-days">${[1, 2, 3, 4, 5, 6].map((d) => {
+      const day = vis.filter(([g]) => g.weekdays.includes(d)).sort((a, b) => (hm(a[0].start_time) < hm(b[0].start_time) ? -1 : 1));
+      return `<div class="se-day${d === isoDow(t) ? ' is-today' : ''}"><h5>${DOW[d]}</h5><div class="se-dl">${day.map(([g, i]) => `<button type="button" class="se-dv" data-pick="${i}"${mine(g) ? '' : ' disabled'}>
+        <b>${esc(g.title)}</b><span>${hm(g.start_time)}<i>~</i>${hm(g.end_time)}</span></button>`).join('') || '<span class="se-dn">없음</span>'}</div></div>`;
+    }).join('')}</div>`;
+  }
   // 같은 이름끼리 한 줄: 이름(과목) | 요일 · 시간 줄들 | ›   (학기만 · 방학만이면 작게 표시)
   function listHtml() {
     const vis = groups.map((g, i) => [g, i]).filter(([g]) => g.category !== '코칭');
@@ -128,9 +144,15 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
             </div>` : ''}`; }).join('')}
           </div>
 
+          ${curTerm === GAP ? '' : `<div class="sched-sec ha-sec">
+            <h4>${curTerm === '학기' ? '하교, 등원' : '등원'} <small class="h-sub">${curTerm === '학기' ? '학기 중' : '방학 중'}</small><button type="button" class="link-s ha-mode" id="ha-mode"></button></h4>
+            <div class="ha" id="ha"></div>
+            <div class="ha-foot"><p class="err" id="ha-err" role="alert"></p><button type="button" class="btn btn-primary btn-sm" id="ha-save" disabled>저장</button></div>
+          </div>`}
           <div class="sched-sec se-sec">
-            <h4>${student ? '내 학원' : '다니는 곳'}</h4>
-            ${listHtml()}
+            <h4>다니는 곳<span class="se-view" id="se-view" role="group" aria-label="보기">
+              <button type="button" data-v="day" aria-label="요일별로 보기" title="요일별">${IC_DAYS}</button><button type="button" data-v="list" aria-label="목록으로 보기" title="목록">${IC_LIST}</button></span></h4>
+            <div id="se-box">${seView() === 'day' ? dayHtml() : listHtml()}</div>
           </div>
           ${gap ? `<div class="sched-sec gap-sec">
             <h4>${GAP_LABEL} <small class="h-sub">${short(gap.start)} ~ ${short(gap.end)}</small></h4>
@@ -145,14 +167,15 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
           
         </div>` : ''}
         <div class="sched-add se-steps"${!editing && !adding ? ' hidden' : ''}>
-          <div class="st-h"><h4>${editing ? `${esc(editing.title)} 변경` : student ? '학원 일정 추가' : '일정 추가'}</h4><span class="st-n" id="st-n">1 / 3</span></div>
+          <div class="st-h"><h4>${editing ? `${esc(editing.title)} 변경` : student ? '학원 추가' : '일정 추가'}</h4><span class="st-n" id="st-n">1 / 3</span></div>
           <div class="st-dots" id="st-dots"><i class="on"></i><i></i><i></i></div>
           <div data-step="1">
           ${student ? '' : `<div class="field"><span class="lbl">구분</span><div class="seg seg-wide" id="a-cat">${CATS.map((c) => `<button type="button" data-v="${c}">${c}</button>`).join('')}</div></div>`}
-          <div class="field"><label for="a-title">이름</label><div class="input"><input id="a-title" placeholder="예: 수학학원" autocomplete="off" value="${esc(editing?.title || '')}"></div></div>
+          <div class="field" id="a-titlew"><label for="a-title">이름</label><div class="input"><input id="a-title" placeholder="예: 학교, 운동" autocomplete="off" value="${esc(editing?.title || '')}"></div></div>
           <div class="field" id="a-subw"><span class="lbl">과목</span>
             <div class="chips" id="a-sub">${[...SUBJECTS.filter((x) => x !== '기타'), '기타'].map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div>
             <div class="chips sub-det" id="a-det" hidden></div></div>
+          <div class="field" id="a-dtw" hidden><label for="a-dt">세부 과목명 <span class="opt">선택</span></label><div class="input"><input id="a-dt" placeholder="예: 미적분, 문법" maxlength="14" autocomplete="off"></div></div>
           </div>
           <div data-step="2" hidden>
           <div class="field"><span class="lbl">요일 <span class="opt">여러 개 골라도 돼요</span></span>
@@ -218,6 +241,48 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
 
   $('#gap-open', root)?.addEventListener('click', () => openGapForm(stu, { gap, rows, teacher: !student, onSaved: again }));
 
+  /* ---------- 다니는 곳: 요일별 / 목록 ---------- */
+  $$('#se-view button', root).forEach((b) => b.classList.toggle('on', b.dataset.v === seView()));
+  $('#se-view', root).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.dataset.v === seView()) return;
+    try { localStorage.setItem('molip-se-view', b.dataset.v); } catch { /* 저장 못 해도 됨 */ }
+    again();
+  });
+
+  /* ---------- 요일별 하교 · 몰입관 등원 시각 ---------- */
+  if ($('#ha', root)) {
+    const school = curTerm === '학기', cur = dayTimes(rows, curTerm, t), DAYS = [1, 2, 3, 4, 5];
+    const val = Object.fromEntries(DAYS.map((d) => [d, { out: cur[d].out, in: cur[d].in }]));
+    const allSame = () => DAYS.every((d) => val[d].out === val[1].out && val[d].in === val[1].in);
+    let same = allSame();
+    const inp = (d, k) => `<div class="input"><input type="time" step="600" data-t10 data-ha="${k}" data-d="${d}" value="${val[d || 1][k]}" aria-label="${d ? DOW[d] + '요일 ' : ''}${k === 'out' ? '하교' : '몰입관 등원'}"></div>`;
+    const draw = () => {
+      $('#ha-mode', root).textContent = same ? '요일마다 다르게' : '모두 같은 시간';
+      $('#ha', root).innerHTML = `<div class="ha-row ha-head${school ? '' : ' one'}"><span></span>${school ? '<span>하교</span>' : ''}<span>몰입관 등원</span></div>
+        ${(same ? [0] : DAYS).map((d) => `<div class="ha-row${school ? '' : ' one'}"><span class="ha-d">${d ? DOW[d] : '월~금'}</span>${school ? inp(d, 'out') : ''}${inp(d, 'in')}</div>`).join('')}`;
+    };
+    const dirty = () => DAYS.some((d) => val[d].out !== cur[d].out || val[d].in !== cur[d].in);
+    draw();
+    $('#ha', root).addEventListener('input', (e) => {
+      const i = e.target.closest('[data-ha]'); if (!i) return;
+      const d = Number(i.dataset.d);
+      (d ? [d] : DAYS).forEach((x) => { val[x][i.dataset.ha] = i.value; });
+      $('#ha-err', root).textContent = ''; $('#ha-save', root).disabled = !dirty();
+    });
+    $('#ha-mode', root).addEventListener('click', () => { same = !same; if (same) DAYS.forEach((d) => { val[d] = { ...val[1] }; }); draw(); $('#ha-save', root).disabled = !dirty(); });
+    $('#ha-save', root).addEventListener('click', async (e) => {
+      const bad = DAYS.find((d) => val[d].out && val[d].in && toMin(val[d].in) <= toMin(val[d].out));
+      if (bad) return ($('#ha-err', root).textContent = `${DOW[bad]}요일 등원 시각이 하교보다 늦어야 합니다.`);
+      e.currentTarget.disabled = true;
+      try {
+        await saveDayTimes(stu.id, curTerm, cur, val);
+        const txt = DAYS.filter((d) => val[d].out !== cur[d].out || val[d].in !== cur[d].in).map((d) => `${DOW[d]}${school && val[d].out ? ` 하교 ${val[d].out}` : ''}${val[d].in ? ` 등원 ${val[d].in}` : ''}`).join(', ');
+        await log('변경', `하교, 등원 시각: ${txt}`);
+        toast('저장했습니다'); again();
+      } catch (x) { $('#ha-err', root).textContent = '저장 실패: ' + x.message; e.currentTarget.disabled = false; }
+    });
+  }
+
   /* ---------- 일정 추가 ---------- */
   const paint = () => {
     if (student) f.category = '학원';
@@ -228,6 +293,8 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     $$('#a-term button', root).forEach((b) => b.classList.toggle('on', b.dataset.v === f.term));
     // 학원 과목: 직접 선택 (과학·사회는 세부 과목까지)
     $('#a-subw', root).hidden = f.category !== '학원';
+    $('#a-titlew', root).hidden = f.category === '학원';
+    $('#a-dtw', root).hidden = f.category !== '학원' || !f.subject || !!ACADEMY_DETAILS[f.subject];
     $$('#a-sub button', root).forEach((b) => b.classList.toggle('on', b.dataset.v === f.subject));
     const dets = ACADEMY_DETAILS[f.subject], det = $('#a-det', root);
     det.hidden = !dets;
@@ -255,7 +322,7 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   const stepOk = () => {
     const err = $('#a-err', root);
     if (step === 1) {
-      if (!$('#a-title', root).value.trim()) return (err.textContent = '이름을 입력하세요.', false);
+      if (f.category !== '학원' && !$('#a-title', root).value.trim()) return (err.textContent = '이름을 입력하세요.', false);
       if (f.category === '학원' && !f.subject) return (err.textContent = '과목을 고르세요.', false);
     }
     if (step === 2) {
@@ -266,12 +333,14 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
     return true;
   };
   $('#a-open', root)?.addEventListener('click', () => again({ adding: true }));
-  if (adding || editing) setTimeout(() => $('#a-title', root)?.focus(), 50);
+  // 고치는 학원: 이름에서 세부 과목명 되살림 ('수학 미적분' → 미적분)
+  if (editing?.category === '학원' && !ACADEMY_DETAILS[f.subject] && editing.title && !/학원$/.test(editing.title)) $('#a-dt', root).value = editing.title.replace(new RegExp('^' + (f.subject || '') + '\\s*'), '');
+  if ((adding || editing) && f.category !== '학원') setTimeout(() => $('#a-title', root)?.focus(), 50);
   $('#a-next', root).addEventListener('click', () => { if (stepOk()) { step++; showStep(); } });
   $('#a-back', root).addEventListener('click', () => { if (step > 1) { step--; showStep(); } else again({ editIdx: null }); });
   showStep();
   $$('[data-edit]', root).forEach((b) => b.addEventListener('click', () => again({ editIdx: Number(b.dataset.edit) })));
-  $('#a-cat', root)?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.category = b.dataset.v; paint(); } });
+  $('#a-cat', root)?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.category = b.dataset.v; paint(); drawTimes(); } });
   $('#a-term', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.term = b.dataset.v; paint(); } });
   $('#a-period', root).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { f.period = b.dataset.v; paint(); } });
   $('#a-days', root).addEventListener('click', (e) => {
@@ -282,13 +351,14 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
   });
   // 시간: 기본은 고른 요일 모두 같은 시간, "요일마다 다르게"를 누르면 요일별로 입력
   const tOf = (d) => (f.same ? f.time : (f.times[d] ||= { ...f.time }));
+  const tStep = () => (f.category === '학원' ? 'step="1800" data-t30' : 'step="600" data-t10');   // 학원은 30분 단위
   function drawTimes() {
     const multi = f.weekdays.length > 1;
     if (!multi) f.same = true;
     const sw = $('#a-same', root); sw.hidden = !multi; sw.textContent = f.same ? '요일마다 다르게' : '모두 같은 시간';
     const row = (d) => { const v = tOf(d); return `<div class="t-row">${d ? `<span class="t-day">${DOW[d]}</span>` : ''}
-      <div class="input"><input type="time" step="600" data-t10 data-t="start" data-d="${d}" value="${v.start}" aria-label="시작"></div><span class="t-sep">~</span>
-      <div class="input"><input type="time" step="600" data-t10 data-t="end" data-d="${d}" value="${v.end}" aria-label="종료"></div></div>`; };
+      <div class="input"><input type="time" ${tStep()} data-t="start" data-d="${d}" value="${v.start}" aria-label="시작"></div><span class="t-sep">~</span>
+      <div class="input"><input type="time" ${tStep()} data-t="end" data-d="${d}" value="${v.end}" aria-label="종료"></div></div>`; };
     $('#a-times', root).innerHTML = f.same || !multi ? row(0) : f.weekdays.map(row).join('');
   }
   $('#a-times', root).addEventListener('input', (e) => { const i = e.target.closest('[data-t]'); if (i) tOf(Number(i.dataset.d))[i.dataset.t] = i.value; });
@@ -300,9 +370,9 @@ export async function renderScheduleEditor(root, stu, { canCoach = false, week =
 
   $('#a-go', root).addEventListener('click', async () => {
     const err = $('#a-err', root);
-    const title = $('#a-title', root).value.trim();
+    const title = f.category === '학원' ? (f.subject ? acTitle() : '') : $('#a-title', root).value.trim();
     const from = $('#a-from', root).value, to = $('#a-to', root).value;
-    if (!title) return (err.textContent = '이름을 입력하세요.');
+    if (!title) return (err.textContent = f.category === '학원' ? '과목을 선택하세요.' : '이름을 입력하세요.');
     if (!f.weekdays.length) return (err.textContent = '요일을 선택하세요.');
     // 같은 시간끼리 묶어서 저장
     const slots = new Map();
@@ -472,7 +542,7 @@ export function weekGrid(rows, mon, t, hourPx = HOUR_PX, opt = {}) {
     const ticks = [];
     for (let m = DAY_START; m <= DAY_END; m += 30) ticks.push([m, Math.round(S.y(m))]);
     const vac = termAt?.(date) === '방학';
-    const arr = termAt?.(date) === GAP ? rows.find((r) => r.category === ARRIVE && r.term === GAP && r.weekday === d && r.valid_from <= date && (!r.valid_to || r.valid_to >= date)) : null;
+    const arr = rows.find((r) => r.category === ARRIVE && r.term === (termAt?.(date) || '학기') && r.weekday === d && r.valid_from <= date && (!r.valid_to || r.valid_to >= date)) || null;
     const arrive = arr && toMin(arr.start_time) >= DAY_START && toMin(arr.start_time) <= DAY_END ? `<i class="wk-arr" style="top:${S.y(toMin(arr.start_time))}px">등원 ${hm(arr.start_time)}</i>` : '';
     return `<div class="wk-col${date === t ? ' today-col' : ''}${d === 6 && !split ? ' wk-wkend' : ''}${vac ? ' vac' : ''}">
       <div class="wk-day">${DOW[d]}<span>${Number(date.slice(8))}</span></div>

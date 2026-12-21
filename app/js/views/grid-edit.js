@@ -121,7 +121,7 @@ export function wireGridEdit(root, { rows, stu, isStudent = false, onChanged }) 
     ${base ? '' : `<div class="gp-chips" id="gp-ac">${academies().map((r, i) => `<button type="button" data-i="${i}">${esc(r.title)}</button>`).join('') || '<span class="gp-sub">등록된 학원이 없어요</span>'}</div>`}
     ${calHtml()}
     <span class="gp-lbl">시간</span>
-    <div class="gp-row"><input type="time" step="600" data-t10 id="gp-s" value="${start}"><span>~</span><input type="time" step="600" data-t10 id="gp-e" value="${end}"></div>
+    <div class="gp-row"><input type="time" step="1800" data-t30 id="gp-s" value="${start}"><span>~</span><input type="time" step="1800" data-t30 id="gp-e" value="${end}"></div>
     <button type="button" class="gp-go" id="gp-add"${base ? '' : ' disabled'}>보강 추가</button>`;
   const wireMakeup = (p, base, d0) => {
     let pick = base, ds = [d0];

@@ -2536,3 +2536,108 @@ body{word-break:keep-all;overflow-wrap:break-word}
 @media (prefers-reduced-motion:reduce){.fx-new,.fx-pop{animation:none!important}}
 /* 누를 수 있는 것은 색 · 테두리가 부드럽게 바뀜 (따로 정한 곳은 그대로) */
 :where(button,[role=button],.chip-t,.mg-tab,.lc-n,.sa-ac-d,.kl-n,.ab-ck,.oc-act){transition:background-color var(--t-fast),border-color var(--t-fast),color var(--t-fast),box-shadow var(--t),opacity var(--t-fast)}
+
+/* 전체 현황: 다섯 칸 (전체 / 등원 / 지각 / 등원 예정 / 하원) */
+.mg-tabs.mg-5{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.mg-tabs.mg-5 .mg-tab{padding:0 16px}
+@media(max-width:1100px){.mg-tabs.mg-5 .mg-l small{display:none}}
+@media(max-width:760px){.mg-tabs.mg-5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* 일정 편집: 하교 · 등원 시각 */
+.ha-sec h4{display:flex;align-items:baseline;gap:8px}
+.ha-sec .ha-mode{margin-left:auto;font-size:12.5px}
+.ha{display:flex;flex-direction:column;gap:8px}
+.ha-row{display:grid;grid-template-columns:52px 1fr 1fr;gap:10px;align-items:center}
+.ha-row.one{grid-template-columns:52px 1fr}
+.ha-head{font-size:12px;font-weight:600;color:var(--sub)}
+.ha-head span{padding-left:2px}
+.ha-d{font-size:14px;font-weight:700}
+.ha-row .input input{width:100%;text-align:center;font-variant-numeric:tabular-nums}
+.ha-foot{display:flex;align-items:center;gap:12px;margin-top:12px}
+.ha-foot .err{flex:1;margin:0;min-height:0}
+.ha-foot .btn{margin-left:auto;min-width:72px}
+/* 다니는 곳: 요일별 / 목록 전환 (아이콘만) */
+.se-sec h4{display:flex;align-items:center}
+.se-view{margin-left:auto;display:flex;gap:4px}
+.se-view button{width:32px;height:32px;border:1px solid transparent;border-radius:8px;background:none;color:#B0B8C1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.se-view button.on{border-color:var(--line);background:#fff;color:var(--ink,#191f28)}
+.se-days{display:flex;flex-direction:column;gap:8px}
+.se-day{display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start}
+.se-day h5{margin:0;height:44px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13.5px;font-weight:700;color:#4e5968;background:#F7F8FA}
+.se-day.is-today h5{background:#E5E8EB;color:var(--ink,#191f28)}
+.se-dl{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.se-dv{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0;max-width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;cursor:pointer}
+.se-dv:disabled{cursor:default;background:#FAFBFC}
+.se-dv b{font-size:13px;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.se-dv span{font-size:11.5px;line-height:1.2;color:var(--sub);font-variant-numeric:tabular-nums;white-space:nowrap}
+.se-dv span i{font-style:normal;margin:0 1px}
+.se-dn{height:44px;display:flex;align-items:center;color:#D1D6DB;font-size:13px}
+
+
+/* 학생 목록: 수학학원 재원 여부 · 메모 바로가기 */
+.st-math{font-size:13px;font-weight:600;color:#4e5968}.st-math.no{color:#B0B8C1;font-weight:500}
+.tbl th.st-mc,.tbl td.st-mc{width:64px;text-align:center}
+.st-memo{position:relative;width:36px;height:36px;border:0;border-radius:10px;background:none;color:#B0B8C1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.st-memo.has{color:var(--ink,#191f28)}
+.st-memo em{position:absolute;top:2px;right:0;min-width:15px;height:15px;padding:0 4px;border-radius:8px;background:#F2F4F6;font-style:normal;font-size:10.5px;font-weight:700;line-height:15px;color:#4e5968}
+@media (hover:hover){.st-memo:hover{background:#F2F4F6;color:var(--ink,#191f28)}}
+
+.hr-sat{display:flex;align-items:center;gap:12px;margin-top:14px}
+.hr-sat b{font-size:14px}
+.hr-sat input{width:120px;height:36px;border:1px solid var(--line,#E5E8EB);border-radius:10px;padding:0 8px;font:inherit;font-size:14px;background:#fff}
+.hr-sat span{font-size:14px;color:var(--sub)}
+
+.rq-desk{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:#F7F8FA;font-size:13px;line-height:1.5;color:#4e5968}
+
+/* 전자칠판: 시계를 크게, 코칭 순서는 가로로 (이름 > 이름 > …) */
+.bd-in{gap:2.6vh}
+.bd-clock{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-top:0}
+.bd-time{font-size:min(19vw,34vh)!important;font-weight:300}
+.bd-date{font-size:min(2.8vw,3.8vh)!important}
+.bd-co{padding-bottom:3.2vh}
+.bd-coach{flex-direction:row!important;flex-wrap:wrap;align-items:center;gap:1.2vh 14px!important;margin:0;padding:0}
+.bd-coach li{flex-direction:column;align-items:flex-start!important;gap:2px!important;padding:12px 20px!important;border:1px solid #232A35;border-radius:16px!important;font-size:min(2.3vw,3.4vh)!important}
+.bd-coach li b{font-weight:800;line-height:1.2}
+.bd-coach li span{width:auto!important;font-size:.6em;line-height:1.2}
+.bd-coach li.now{background:#1C2430!important;border-color:#EAF0FA}
+.bd-coach li.bd-gt{border:0;padding:0 2px!important;color:#4E5968;font-weight:300}
+.bd-coach li.bd-muted{border:0;padding:0!important}
+
+.lv-hon .lv-no{width:auto!important;min-width:3.4em;font-variant-numeric:tabular-nums}
+
+/* 이행도 · 성적: 카드를 줄여 한 줄에 4명 */
+@media (min-width:1101px){
+  .pl-day-list,.xc-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}
+  .pl-day-list .pl-card{padding:14px 14px 12px!important}
+  .xc-grid>.card,.xc-grid>section{padding:14px!important}
+}
+
+#pg-tiles{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.pg-first{margin-top:6px;font-size:14px;font-weight:700;color:var(--ink,#191f28)}
+
+/* 코칭: 헤더의 상태 버튼 (상담 완료 / 보고 작성 전) · 누르면 해당 학생만 진하게 */
+.co-stat{display:flex;gap:8px;margin-left:16px}
+.co-sb{display:inline-flex;align-items:baseline;gap:6px;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:13px;color:#4e5968;cursor:pointer;white-space:nowrap}
+.co-sb b{font-size:16px;font-weight:800;color:var(--ink,#191f28);font-variant-numeric:tabular-nums}
+.co-sb small{font-size:12px;color:var(--sub)}
+.co-sb.warn b{color:var(--red)}
+.co-sb.on{border-color:var(--ink,#191f28);box-shadow:inset 0 0 0 1px var(--ink,#191f28);color:var(--ink,#191f28)}
+.co-sb:disabled{cursor:default;opacity:.55}
+.coach-wrap.hl .stu:not(.hit){opacity:.28}
+/* 끌어서 옮기기 (버튼 없이 항상) */
+.coach-wrap .stu[draggable=true]{cursor:grab}
+.coach-wrap .stu.drag{opacity:.35}
+.coach-wrap.dragging .tt td.cell{transition:background-color .12s,box-shadow .12s}
+.coach-wrap.dragging .tt td.cell.over,.coach-wrap.dragging .co-none.over{background:#F2F4F6;box-shadow:inset 0 0 0 2px var(--ink,#191f28);border-radius:12px}
+@media (max-width:1100px){.co-stat{margin-left:0}.co-sb span{display:none}}
+.co-stat{align-self:center}
+.co-sb{align-items:center!important;line-height:1}
+.co-sb b{line-height:1}
+.bd-time{font-size:min(18vw,30vh)!important}
+.bd-clock{padding-bottom:1.5vh}
+/* 학생 시간표 머리줄: 폰에서는 버튼을 아랫줄로 (잘리지 않게) */
+@media (max-width:520px){
+  .sa-tt .sa-h:has(.tt-acts){flex-wrap:wrap;row-gap:10px}
+  .sa-tt .sa-h>.tt-acts{width:100%;margin-left:0!important}
+  .sa-tt .sa-h>.tt-acts .btn-pen{margin-left:auto}
+}

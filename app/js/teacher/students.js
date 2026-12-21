@@ -8,6 +8,7 @@ import {
 } from '../data/students.js';
 import { renderScheduleEditor } from './schedule-editor.js';
 import { renderNotes } from './notes-pane.js';
+import { loadNoteSummary } from '../data/notes.js';
 import { mountSchoolPicker } from '../views/school-picker.js';
 import { addCustomSchool, schoolKey } from '../data/school-sync.js';
 import { WL_STATUS, loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder } from '../data/waitlist.js';
@@ -48,7 +49,7 @@ export async function renderStudents(body, { me } = {}) {
   $('#imp').addEventListener('click', openImport);
 
   async function reload() {
-    try { [state.list, state.wl, state.cap] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11)]); draw(); }
+    try { [state.list, state.wl, state.cap, state.notes] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11), loadNoteSummary().then((x) => x.count).catch(() => new Map())]); draw(); }
     catch (e) { $('#tbl').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; }
   }
 
@@ -203,6 +204,9 @@ export async function renderStudents(body, { me } = {}) {
     if (!w) setTimeout(() => $('#w-name', panel).focus(), 50);
   }
 
+  const IC_MEMO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 5h14v10H9l-4 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+  // 메모 수 = 쌓인 메모 + 예전 지도 메모(있으면 1)
+  const noteN = (s) => (state.notes?.get(s.id) || 0) + (s.trait_note ? 1 : 0);
   function draw() {
     paintSum();
     if (state.status === '대기') {
@@ -220,7 +224,7 @@ export async function renderStudents(body, { me } = {}) {
     }
     $('#tbl').innerHTML = `
       <table class="tbl">
-        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">특성</th><th>상태</th></tr></thead>
+        <thead><tr><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th>로그인</th><th class="m-hide">학생 번호</th><th class="m-hide">수학학원</th><th>상태</th><th class="st-mc">메모</th></tr></thead>
         <tbody>${rows.map((s) => `
           <tr data-id="${esc(s.id)}" tabindex="0">
             
@@ -230,20 +234,21 @@ export async function renderStudents(body, { me } = {}) {
             <td class="m-hide">${esc(s.parent_phone)}</td>
             <td><span class="code">${esc(s.login_code)}</span></td>
             <td class="sub m-hide">${esc(s.student_phone || '')}</td>
-            <td class="sub m-hide">${esc((s.traits || []).join(', '))}</td>
+            <td class="m-hide st-math${s.math === '비재원' ? ' no' : ''}">${s.math === '재원' ? '재원생' : s.math === '비재원' ? '비재원생' : ''}</td>
             <td><span class="pill ${STATUS_PILL[s.status]}">${esc(s.status)}</span></td>
+            <td class="st-mc"><button type="button" class="st-memo${noteN(s) ? ' has' : ''}" data-memo aria-label="${esc(s.name)} 메모${noteN(s) ? ` ${noteN(s)}개` : ''}" title="메모">${IC_MEMO}${noteN(s) ? `<em>${noteN(s)}</em>` : ''}</button></td>
           </tr>`).join('')}
         </tbody>
       </table>`;
     $$('#tbl tbody tr').forEach((tr) => {
       const open = () => { noteKind = '메모'; openEditor(state.list.find((s) => s.id === tr.dataset.id)); };
-      tr.addEventListener('click', open);
+      tr.addEventListener('click', (e) => (e.target.closest('[data-memo]') ? open2(tr.dataset.id, 'memo') : open()));
       tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
     });
   }
 
   /* ---------- 등록, 수정 패널 ---------- */
-  let lastTab = 'sched', noteKind = '메모';
+  let lastTab = 'sched', noteKind = '메모', open2 = () => {};
   function openEditor(stu, swap = null, from = null) {
     const f = stu ? { ...stu, traits: [...(stu.traits || [])] }
       : { name: '', seat_no: '', grade: '', school: '', parent_phone: '', student_phone: '', status: '재원', traits: [], avoid_subject: '', trait_note: '', ...(from?.pre || {}) };
@@ -272,12 +277,7 @@ export async function renderStudents(body, { me } = {}) {
           <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="f-status">${STATUSES.map((s) => `<button type="button" data-v="${s}">${s}</button>`).join('')}</div></div>
           <div class="field" id="f-ret-wrap"><label for="f-ret">복귀 예정일 <span class="opt">휴원</span></label><div class="input"><input id="f-ret" type="date" value="${esc(f.return_on || '')}"></div></div>
           <div class="field"><span class="lbl">개인 코칭 <span class="opt">안 하면 학생, 학부모 화면에 계획, 리포트 없이 시간표, 타이머, 채팅만</span></span><div class="seg seg-wide" id="f-coach"><button type="button" data-v="y">코칭 함</button><button type="button" data-v="n">코칭 안 함</button></div></div>
-          <div class="field"><label for="f-sat">토요일 등원 기준 시각 <span class="opt">비우면 08:00, 오전 학원은 끝 + 20분 자동</span></label><div class="input"><input id="f-sat" type="time" step="600" data-t10 value="${esc((f.sat_arrive || '').slice(0, 5))}"></div></div>
-          <div class="field"><span class="lbl">학생 특성 <span class="opt">복수 선택</span></span>
-            <div class="chips" id="f-traits">${TRAITS.map((t) => `<button type="button" class="chip-t" data-v="${t}">${t}</button>`).join('')}</div></div>
-          <div class="field" id="f-avoid-wrap"><label for="f-avoid">회피 과목</label>
-            <div class="input"><select id="f-avoid"><option value="">선택</option>${SUBJECTS.map((s) => `<option${s === f.avoid_subject ? ' selected' : ''}>${s}</option>`).join('')}</select></div></div>
-          <div class="field"><label for="f-note">지도 방향 메모</label><textarea id="f-note" class="textarea" rows="3">${esc(f.trait_note || '')}</textarea></div>
+          <div class="field"><span class="lbl">수학학원</span><div class="seg seg-wide" id="f-math"><button type="button" data-v="재원">재원생</button><button type="button" data-v="비재원">비재원생</button></div></div>
           <div class="field"><label for="f-goal">학생 목표</label><textarea id="f-goal" class="textarea" rows="2" placeholder="예: 2학기 기말 수학 1등급, 수능 국어 2등급">${esc(f.goal || '')}</textarea></div>
           <div class="field"><span class="lbl">자신 있는 과목</span><div class="chips" id="f-strong">${SUBJECTS.map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div></div>
           <div class="field"><span class="lbl">약점 과목</span><div class="chips" id="f-weak">${SUBJECTS.map((x) => `<button type="button" class="chip-t" data-v="${x}">${x}</button>`).join('')}</div></div>
@@ -337,7 +337,7 @@ export async function renderStudents(body, { me } = {}) {
         $('#sched', panel).hidden = b.dataset.v !== 'sched';
         $('#memo', panel).hidden = b.dataset.v !== 'memo';
         if (b.dataset.v === 'sched') renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
-        if (b.dataset.v === 'memo') renderNotes($('#memo', panel), stu, { me, kind: noteKind, onCount: (n) => { const c = $('#d-memo-n', panel); if (c) c.textContent = n ? ` ${n}` : ''; } });
+        if (b.dataset.v === 'memo') renderNotes($('#memo', panel), stu, { me, kind: noteKind, onPinned: reload, onCount: (n) => { const c = $('#d-memo-n', panel); if (c) c.textContent = n ? ` ${n}` : ''; } });
       });
       if (lastTab === 'info' || lastTab === 'memo') $(`#d-tabs [data-v="${lastTab}"]`, panel).click();
       else renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
@@ -353,6 +353,7 @@ export async function renderStudents(body, { me } = {}) {
     pick('#f-status', 'status');
     f.coachYN = f.coaching === false ? 'n' : 'y';
     pick('#f-coach', 'coachYN');
+    pick('#f-math', 'math');
     const retWrap = $('#f-ret-wrap', panel);
     const paintRet = () => { retWrap.hidden = f.status !== '휴원'; };
     $('#f-status', panel).addEventListener('click', () => setTimeout(paintRet));
@@ -366,19 +367,6 @@ export async function renderStudents(body, { me } = {}) {
     };
     one('#f-strong', 'strong_subjects');
     one('#f-weak', 'weak_subjects');
-
-    const traitsEl = $('#f-traits', panel), avoidWrap = $('#f-avoid-wrap', panel);
-    const paintTraits = () => {
-      $$('button', traitsEl).forEach((b) => b.classList.toggle('on', f.traits.includes(b.dataset.v)));
-      avoidWrap.hidden = !f.traits.includes('과목 회피');
-    };
-    traitsEl.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      const v = b.dataset.v;
-      f.traits = f.traits.includes(v) ? f.traits.filter((t) => t !== v) : [...f.traits, v];
-      paintTraits();
-    });
-    paintTraits();
 
     // 학부모 번호 입력 → 자동 서식 + 로그인 번호 · 형제 안내
     const pp = $('#f-pp', panel), hint = $('#f-pp-hint', panel);
@@ -443,10 +431,8 @@ export async function renderStudents(body, { me } = {}) {
       e.preventDefault();
       f.name = $('#f-name', panel).value; f.school = schoolKey($('#f-school', panel).value); f.seat_no = $('#f-seat', panel).value;
       f.parent_phone = pp.value; f.student_phone = $('#f-sp', panel).value;
-      f.avoid_subject = $('#f-avoid', panel).value; f.trait_note = $('#f-note', panel).value;
       f.goal = $('#f-goal', panel).value;
       f.return_on = f.status === '휴원' ? $('#f-ret', panel).value : '';
-      f.sat_arrive = $('#f-sat', panel).value;
       f.coaching = f.coachYN !== 'n';
       f.habits = $$('[data-habit]', panel).map((i) => i.value.trim()).filter(Boolean);
       const err = $('#f-err', panel);
@@ -530,10 +516,12 @@ export async function renderStudents(body, { me } = {}) {
     setTimeout(() => text.focus(), 50);
   }
 
+  const onNotes = () => { if (!$('#tbl')) return window.removeEventListener('notes-changed', onNotes); loadNoteSummary().then((x) => { state.notes = x.count; if (state.status !== '대기') draw(); }).catch(() => {}); };
+  window.addEventListener('notes-changed', onNotes);
   await reload();
   //  tab: 'memo' 로 열면 메모 탭부터 · kind: 그 창에서 쓰는 메모의 종류 ('미등원' = 미등원 목록에서 연 경우)
-  const open = (id, tab, kind) => { const s = state.list.find((x) => x.id === id); if (!s) return; const keep = lastTab; if (tab) lastTab = tab; noteKind = kind || '메모'; openEditor(s); if (tab) lastTab = keep; };
+  open2 = (id, tab, kind) => { const s = state.list.find((x) => x.id === id); if (!s) return; const keep = lastTab; if (tab) lastTab = tab; noteKind = kind || '메모'; openEditor(s); if (tab) lastTab = keep; };
   const openId = new URLSearchParams(location.hash.split('?')[1] || '').get('open');
-  if (openId) { history.replaceState(null, '', '#/overview'); open(openId); }
-  return { open, reload };
+  if (openId) { history.replaceState(null, '', '#/overview'); open2(openId); }
+  return { open: open2, reload };
 }

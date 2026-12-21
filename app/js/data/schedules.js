@@ -273,6 +273,39 @@ export const termOk = (r, term) => !r.term || r.term === term || (term === GAP &
 // 일정 목록에 시기 판정 붙이기 (시간표 · 학원 숙제 날짜 계산에서 사용)
 export function withTerm(rows, school, evs) { rows.termAt = termFn(school, evs); rows.schoolAt = (d) => isoDow(d) <= 5 && inGap(school, d, evs); rows.gap = nextGap(school, evs); return rows; }
 
+/* ---------- 요일별 하교 시각 · 몰입관 등원 시각 ---------- */
+// 하교 = '학교' 일정의 끝 시각 · 등원 = '등원' 일정(그 시각이 지각 기준). term: 학생 학교 기준 '학기' | '방학'
+const liveOn = (r, t) => r.valid_from <= t && (!r.valid_to || r.valid_to >= t);
+export function dayTimes(rows, term, t = today()) {
+  const out = {};
+  for (const d of [1, 2, 3, 4, 5, 6]) {
+    const sc = term === '학기' ? rows.filter((r) => r.category === '학교' && r.weekday === d && !r.makeup && liveOn(r, t) && termOk(r, term)).sort((a, b) => (a.end_time < b.end_time ? 1 : -1))[0] : null;
+    const ar = rows.find((r) => r.category === ARRIVE && r.weekday === d && liveOn(r, t) && r.term === term);
+    out[d] = { out: sc ? hm(sc.end_time) : '', in: ar ? hm(ar.start_time) : '', sc, ar };
+  }
+  return out;
+}
+// want: { 1: { out: '16:30', in: '17:30' }, ... } — 바뀐 요일만 고침 (지난 기록은 어제까지로 닫아 보존)
+export async function saveDayTimes(studentId, term, cur, want) {
+  const t = today(), ins = [], del = [], close = [];
+  const end = (r) => (r.valid_from >= t ? del : close).push(r.id);
+  for (const d of Object.keys(want).map(Number)) {
+    const c = cur[d] || {}, w = want[d];
+    if (term === '학기' && (w.out || '') !== (c.out || '')) {
+      if (c.sc) end(c.sc);
+      if (w.out) ins.push({ student_id: studentId, category: '학교', title: '학교', weekday: d, start_time: c.sc ? hm(c.sc.start_time) : (w.out > '08:30' ? '08:30' : '08:00'), end_time: w.out, valid_from: t, valid_to: null, term: '학기' });
+    }
+    if ((w.in || '') !== (c.in || '')) {
+      if (c.ar) end(c.ar);
+      if (w.in) ins.push({ student_id: studentId, category: ARRIVE, title: '몰입관 등원', weekday: d, start_time: w.in, end_time: w.in, valid_from: t, valid_to: null, term });
+    }
+  }
+  if (del.length) check(await sb.from('schedules').delete().in('id', del));
+  if (close.length) check(await sb.from('schedules').update({ valid_to: addDays(t, -1) }).in('id', close));
+  if (ins.length) check(await sb.from('schedules').insert(ins));
+  return ins.length + del.length + close.length;
+}
+
 /* ---------- 방학 사이 시간표 (등원 시각 + 그 기간 학원) ---------- */
 // 그 학생이 제출했는지 = '등원' 일정(term 사이)이 있는지
 export const gapArrivals = (rows) => (rows || []).filter((r) => r.category === ARRIVE && r.term === GAP && (!r.valid_to || r.valid_to >= today()));

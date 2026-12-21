@@ -16,7 +16,7 @@ const TY_IC = { 플랜: svg('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5
 export async function renderCoaching(body) {
   const thisMon = mondayOf(today());
   const WEEKS = 4;   // 이번 주 포함 4주까지 넘겨 보기
-  const st = { term: coachMode(), cfg: null, students: [], rows: [], moves: new Map(), fixed: [], done: new Map(), open: new Map(), mon: thisMon, edit: false, sel: null, busy: false };
+  const st = { term: coachMode(), cfg: null, students: [], rows: [], moves: new Map(), fixed: [], done: new Map(), open: new Map(), mon: thisMon, edit: false, sel: null, busy: false, hl: null };
   const live = () => st.term === coachMode();          // 지금 운영 중인 쪽을 보고 있는지
   const isNow = () => st.mon === thisMon && live();
   const types = () => COACH_TYPES[st.term];
@@ -31,10 +31,10 @@ export async function renderCoaching(body) {
         <h2 id="co-title"></h2>
         <button type="button" class="icon-btn sm" id="co-next" aria-label="다음 주"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>
       <span class="count" id="cfgLabel"></span>
+      <div class="co-stat" id="co-stat"></div>
       <div class="spacer"></div>
       <div class="seg co-term" id="co-term">${['학기', '방학'].map((m) => `<button type="button" data-m="${m}">${modeLabel(m)}${m === coachMode() ? '<i title="지금 운영 중"></i>' : ''}</button>`).join('')}</div>
       <button type="button" class="btn btn-gray btn-sm" id="co-today" hidden>이번 주로</button>
-      <button type="button" class="btn btn-gray btn-sm" id="co-edit">시간 변경</button>
       <button type="button" class="btn btn-gray btn-sm" id="cfgBtn">설정</button>
     </div>
     <div class="co-editbar" id="co-editbar" hidden><span id="co-edit-t"></span>
@@ -46,9 +46,10 @@ export async function renderCoaching(body) {
     </div>`;
 
   $('#cfgBtn').addEventListener('click', openSettings);
+  $('#co-stat').addEventListener('click', (e) => { const b = e.target.closest('[data-hl]'); if (!b || b.disabled) return; st.hl = st.hl === b.dataset.hl ? null : b.dataset.hl; draw(); });
   const paintTerm = () => {
     $$('#co-term button').forEach((b) => b.classList.toggle('on', b.dataset.m === st.term));
-    $('#co-edit-t').innerHTML = `학생을 끌어서 옮기거나, 누른 다음 옮길 칸을 누르세요, <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 기간이 되면 적용`}</b>, 미배정 칸에 놓으면 해제`;
+    $('#co-edit-t').innerHTML = `옮길 칸을 누르세요, <b>${live() ? '오늘부터 적용' : `${modeLabel(st.term)} 기간이 되면 적용`}</b>, 미배정 칸에 놓으면 해제`;
   };
   $('#co-term').addEventListener('click', (e) => {
     const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === st.term) return;
@@ -58,12 +59,10 @@ export async function renderCoaching(body) {
   const setEdit = (on) => {
     st.edit = on; st.sel = null;
     if (on && st.mon !== thisMon) { st.mon = thisMon; reload(); }
-    $('#co-edit').classList.toggle('btn-primary', on); $('#co-edit').classList.toggle('btn-gray', !on);
     $('#co-editbar').hidden = !on;
     $('.coach-wrap').classList.toggle('picking', on);
     if (st.cfg) draw();
   };
-  $('#co-edit').addEventListener('click', () => setEdit(!st.edit));
   $('#co-done').addEventListener('click', () => setEdit(false));
   const go = (mon) => { st.mon = mon; reload(); };
   $('#co-prev').addEventListener('click', () => { if (st.mon > addDays(thisMon, -7 * (WEEKS - 1))) go(addDays(st.mon, -7)); });
@@ -126,7 +125,8 @@ export async function renderCoaching(body) {
     // 체크는 처음 생길 때만 톡 튀게 (1분마다 다시 그려도 그대로)
     const ck = dn ? `${u.key}:${st.mon}:${state}` : '';
     const old = ck && SEEN.has(ck); if (ck) SEEN.add(ck);
-    return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}" data-key="${esc(u.key)}"
+    const hit = st.hl && dn && (st.hl === 'done' ? (dn.reported || dn.kind === '결석') : !(dn.reported || dn.kind === '결석'));
+    return `<button type="button" class="stu${big ? ' big' : ''}${c ? ' warn' : ''}${state}${old ? ' ck-old' : ''}${hit ? ' hit' : ''}" data-key="${esc(u.key)}"
       title="${esc(`${s.name} ${s.grade}`)}${c ? esc(`, ${c.title} ${hm(c.start_time)}~${hm(c.end_time)}와 겹침`) : ''}">
       ${dn ? `<span class="ok-ic" aria-label="${dn.kind === '결석' ? '결석' : dn.reported ? '상담 완료' : '1단계만 저장'}">${dn.kind === '결석' ? '결' : dn.reported ? '✓' : '!'}</span>` : ''}<span class="nm">${esc(s.name)}</span>${u.type ? `<em class="co-ty">${TY_IC[u.type]}${u.type}</em>` : ''}<small>${esc(s.grade)}${slot?.moved ? ' 이번 주만' : ''}</small></button>`;
   };
@@ -227,14 +227,15 @@ export async function renderCoaching(body) {
     const unit = st.term === '방학' ? '회' : '명';   // 윈터/썸머스쿨은 한 학생이 주 2회
     if (isNow()) body.dispatchEvent(new CustomEvent('mg-n', { bubbles: true, detail: { tab: 'coaching', n: set.filter((u) => u.slot.weekday === td).length, sub: halfN ? `보고 작성 전 ${halfN}${unit}` : `이번 주 완료 ${doneN}${unit}` } }));
     const noneBy = types().map((type) => [type, none.filter((u) => u.type === type)]);
+    if (st.hl === 'half' && !halfN) st.hl = null;
+    $('#co-stat').innerHTML = live() ? `<button type="button" class="co-sb${st.hl === 'done' ? ' on' : ''}" data-hl="done" aria-pressed="${st.hl === 'done'}"><span>상담 완료</span><b>${doneN}</b><small>/ ${set.length}${unit}</small></button>
+      <button type="button" class="co-sb${st.hl === 'half' ? ' on' : ''}${halfN ? ' warn' : ''}" data-hl="half" aria-pressed="${st.hl === 'half'}"${halfN ? '' : ' disabled'}><span>보고 작성 전</span><b>${halfN}</b></button>` : '';
+    $('.coach-wrap').classList.toggle('hl', !!st.hl);
     $('#side').innerHTML = `
-      ${live() ? `<div class="side-sec"><h4>${st.mon === thisMon ? '이번 주' : weekName(st.mon)} 상담</h4><p class="big">${doneN}<span> / ${set.length}${unit}</span></p>
-        <p class="co-legend"><span>완료 ${doneN}</span><span>보고 작성 전 ${halfN}</span></p></div>` : ''}
       ${makeup.length ? `<div class="side-sec"><h4 class="red">${st.mon === thisMon ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
         <div class="stu-list">${makeup.map((u) => { const p = st.open.get(u.s.id);
           const self = p && p.author_role === '학생' && p.start_date >= onDay(u.slot.weekday);
           return chip(u) + `<span class="was ${self ? 'ok' : ''}">${self ? '계획 작성함' : '계획 미작성'}</span>`; }).join('')}</div></div>` : ''}
-      <div class="side-sec"><h4>배정 현황</h4><p class="big">${set.length}<span> / ${all.length}${unit}</span></p></div>
       ${out.length ? `<div class="side-sec"><h4 class="red">재배정 필요 ${out.length}</h4>
         <p class="sub-s">현재 설정 밖의 시간에 배정되어 있습니다.</p>
         <div class="stu-list">${out.map((u) => chip(u) + `<span class="was">${DOW[u.slot.weekday]} ${hm(u.slot.start_time)}</span>`).join('')}</div></div>` : ''}
@@ -243,7 +244,7 @@ export async function renderCoaching(body) {
     : '<p class="sub-s">모든 학생이 배정되었습니다.</p>'}</div>`;
 
     $$('#grid .stu, #side .stu').forEach(wireChip);
-    if (st.edit) wireEdit();
+    wireEdit();   // 끌어서 옮기기는 항상 (누른 다음 칸을 눌러 옮기는 건 배정 모드에서만)
   }
 
   /* ---------- 시간 변경 (편집 모드) ---------- */
@@ -264,21 +265,31 @@ export async function renderCoaching(body) {
     st.busy = false; st.sel = null; draw();
   }
   function wireEdit() {
+    const can = st.mon === thisMon;   // 지난 주를 볼 때는 옮기지 않음
     $$('#grid .stu, #side .stu').forEach((b) => {
-      b.draggable = true;
+      b.draggable = can;
       if (b.dataset.key === st.sel) b.classList.add('sel');
-      b.addEventListener('dragstart', (e) => { st.sel = b.dataset.key; e.dataTransfer.setData('text/plain', b.dataset.key); e.dataTransfer.effectAllowed = 'move'; b.classList.add('drag'); });
-      b.addEventListener('dragend', () => b.classList.remove('drag'));
+      b.addEventListener('dragstart', (e) => { st.drag = b.dataset.key; e.dataTransfer.setData('text/plain', b.dataset.key); e.dataTransfer.effectAllowed = 'move'; b.classList.add('drag'); $('.coach-wrap').classList.add('dragging'); });
+      b.addEventListener('dragend', () => { b.classList.remove('drag'); st.drag = null; $('.coach-wrap')?.classList.remove('dragging'); $$('.coach-wrap .over').forEach((x) => x.classList.remove('over')); });
     });
+    if (!can) return;
     const drop = (el, slotAt) => {
-      el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('over'); });
-      el.addEventListener('dragleave', () => el.classList.remove('over'));
-      el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); const sid = e.dataTransfer.getData('text/plain') || st.sel; if (sid) moveTo(sid, slotAt()); });
-      el.addEventListener('click', (e) => { if (e.target.closest('.stu') || !st.sel) return; moveTo(st.sel, slotAt()); });
+      el.addEventListener('dragover', (e) => { if (!st.drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; el.classList.add('over'); });
+      el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove('over'); });
+      el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); const key = e.dataTransfer.getData('text/plain') || st.drag; if (key) moveTo(key, slotAt()); });
+      el.addEventListener('click', (e) => { if (!st.edit || e.target.closest('.stu') || !st.sel) return; moveTo(st.sel, slotAt()); });
     };
     $$('#grid td.cell').forEach((td) => drop(td, () => ({ weekday: Number(td.dataset.d), start: td.dataset.t })));
     const none = $('#co-none'); if (none) drop(none, () => null);
   }
+
+  // 다른 기기에서 코칭 · 상담이 바뀌면 바로 반영 (끌고 있거나 저장 중이면 건드리지 않음)
+  const onData = (e) => {
+    if (body._view !== token) return window.removeEventListener('molip-data', onData);
+    if (st.busy || st.drag || !(e.detail || []).some((t) => ['schedules', 'schedule_overrides', 'coachings', 'reports', 'students'].includes(t))) return;
+    reload();
+  };
+  window.addEventListener('molip-data', onData);
 
   // 1분마다 이전/현재/다음 갱신 (탭을 떠나면 자동 중지)
   const timer = setInterval(() => {

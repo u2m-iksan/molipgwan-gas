@@ -77,7 +77,7 @@ function studentRow(f) {
     avoid_subject: (f.traits || []).includes('과목 회피') ? (f.avoid_subject || null) : null,
     goal: (f.goal || '').trim() || null, strong_subjects: f.strong_subjects || [], weak_subjects: f.weak_subjects || [],
     habits: (f.habits || []).filter(Boolean),
-    return_on: f.return_on || null, sat_arrive: f.sat_arrive || null,
+    return_on: f.return_on || null, sat_arrive: f.sat_arrive || null, math: f.math || null,
     ...(f.coaching === false || f.coaching === true ? { coaching: f.coaching } : {}),   // 개인 코칭 (SQL 32)
   };
 }
@@ -144,3 +144,6 @@ export function parseSheet(text) {
   }).filter((it) => it.name || it.parent_phone);
   return { items };
 }
+
+// 예전 '지도 방향 메모'(학생 정보에 적던 것)를 메모 탭에서 지움
+export async function clearTraitNote(id) { check(await sb.from('students').update({ trait_note: null }).eq('id', id)); }

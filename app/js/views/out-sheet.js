@@ -28,7 +28,7 @@ export async function openOutSheet(student, { teacher = false, onPick }) {
         ${teacher ? row('x', '기타', '') : ''}
       </div>
       ${teacher && pick.has('x') ? `<div class="row2 om-own"><div class="field"><label for="om-w">사유</label><div class="input"><input id="om-w" value="${esc(why)}" placeholder="예: 병원" maxlength="20"></div></div>
-        <div class="field"><label for="om-t">복귀 시각</label><div class="input"><input type="time" id="om-t" value="${own}" step="600"></div></div></div>` : ''}
+        <div class="field"><label for="om-t">복귀 시각</label><div class="input"><input type="time" id="om-t" value="${own}" step="600" data-t10></div></div></div>` : ''}
       ${teacher || reqs.length ? '' : '<p class="kl-note">그 밖의 외출은 신청 메뉴에서 먼저 신청해 주세요.</p>'}
       ${!plan ? '<p class="kl-note">사유를 모두 골라 주세요.</p>'
     : late ? `<div class="kl-cf"><strong>하원</strong><em>운영 종료 ${toTime(closeMin())} 전에 돌아올 수 없어 하원으로 처리됩니다.</em></div>`

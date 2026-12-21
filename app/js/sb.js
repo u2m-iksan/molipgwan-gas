@@ -68,10 +68,14 @@ async function poll() {
   pulling = true;
   try {
     await flush();
+    const seq = writeSeq;
     const ver = await call('versions');
     const changed = Object.keys(ver).filter((t) => ver[t] !== S.ver[t] && (t in S.db || S.ver[t] != null));
     if (changed.length) {
       const snap = await call('pull', changed);
+      // 받아 오는 사이에 이 기기에서 뭔가 저장했으면, 방금 받은 것은 그 저장 전 모습 → 덮어쓰지 않고 버림
+      //  (덮어쓰면 방금 옮긴 코칭 · 체크가 잠깐 예전으로 돌아가 보임). 저장이 끝난 뒤 곧 다시 받음
+      if (seq !== writeSeq || queue.length) { setTimeout(poll, 1500); return; }
       setSnapshot(snap);
       window.dispatchEvent(new CustomEvent('molip-data', { detail: changed }));
     }
@@ -82,8 +86,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 if (S.token) startPoll();
 
 /* ---------- 쓰기 보내기 (모아서) ---------- */
-let queue = [], flushT = 0, flushing = null;
-function enqueue(op) { queue.push(op); clearTimeout(flushT); flushT = setTimeout(flush, 150); }
+let queue = [], flushT = 0, flushing = null, writeSeq = 0;
+function enqueue(op) { writeSeq++; queue.push(op); clearTimeout(flushT); flushT = setTimeout(flush, 150); }
 async function flush() {
   if (flushing) await flushing.catch(() => {});
   if (!queue.length) return;
