@@ -2746,3 +2746,8 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 /* 선생님 학생 창 시간표: 지금 시각은 얇은 초록 줄 하나 */
 #sched .wk-now{height:1.5px;margin-top:-.75px;background:var(--green,#0E9F55);box-shadow:none}
 #sched .wk-now::before{display:none}
+
+/* 전체 현황: 지각은 늘 빨간 테두리, 하원(결석 포함)은 외출처럼 옅게 */
+.ov-sec.off .ov-card.oc{border-color:#EA8F98!important}
+.ov-sec.gone .ov-card.oc{background:#f3f4f6!important;box-shadow:none!important}
+.ov-sec.gone .ov-card.oc .oc-name{color:#4e5968}
