@@ -16,7 +16,7 @@ export const BADGES = {
   꾸준함: { color: '#C2510E', icon: seal('#FFD9C2', '#C2510E', '<path d="M50 30 C58 40 66 46 66 57 A16 16 0 0 1 34 57 C34 49 40 45 42 38 C46 44 48 46 50 47 C51 41 50 36 50 30 Z"/>', 5), title: '꾸준함', sub: (s) => (s?.days_needed ? `${s.days_needed}일 매일 스톱워치 기록` : '매일 스톱워치 기록') },
 };
 export const BADGE_ORDER = ['최우수', '우수', '성장', '기록왕', '꾸준함', '주말등원'];
-export const WEEKEND = { title: '토요일 등원 필수', sub: '주중에 못한 학습을 보충합니다.' };
+export const WEEKEND = { color: '#D92D3A', icon: seal('#FAD1D5', '#D92D3A', '<rect x="33" y="36" width="34" height="31" rx="6"/><path d="M43 30v10M57 30v10M33 48h34"/>', 5.5), title: '토요일 등원 필수', sub: '주중에 못한 학습 보충' };
 
 // 자동 판정 (기간 = 지난 상담 ~ 이번 상담)
 export const RULE = { goodRate: 90, growth: 10, studyHours: 10 };
@@ -70,10 +70,9 @@ export function reportCard(r, student) {
       <span class="wr-logo">U2M</span>
       <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)}, ` : ''}${period}</span></h3>
       ${avg != null ? `<div class="wr-avg">${ring(avg)}<div class="wr-avg-tx"><small>평균 이행도</small><b>${avg}<i>%</i></b></div></div>` : ''}
-      ${earned.length ? `<p class="wr-side-h">이번 주 배지</p>
-        <ul class="wr-badges">${earned.map((k) => { const b = BADGES[k]; return `<li><span class="wr-b-ic">${b.icon}</span>
-          <div><b style="color:${b.color}">${b.title}</b><small>${b.sub(stats)}</small></div></li>`; }).join('')}</ul>` : ''}
-      ${list.includes('주말등원') ? `<div class="wr-weekend"><b>${WEEKEND.title}</b><small>${WEEKEND.sub}</small></div>` : ''}
+      ${earned.length ? '<p class="wr-side-h">이번 주 배지</p>' : ''}
+      ${earned.length || list.includes('주말등원') ? `<ul class="wr-badges${earned.length ? '' : ' solo'}">${[...earned.map((k) => BADGES[k]), ...(list.includes('주말등원') ? [WEEKEND] : [])].map((b) => `<li${b === WEEKEND ? ' class="must"' : ''}><span class="wr-b-ic">${b.icon}</span>
+          <div><b style="color:${b.color}">${b.title}</b><small>${typeof b.sub === 'function' ? b.sub(stats) : b.sub}</small></div></li>`).join('')}</ul>` : ''}
     </aside>
 
     <main class="wr-main">

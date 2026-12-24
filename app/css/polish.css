@@ -2785,3 +2785,9 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .wl-call.on{color:var(--green,#0E9F55);border-color:#CDE8D6}
 .wl-tbl th,.wl-tbl td{white-space:nowrap}
 @media (max-width:640px){#tbl .st-out li{flex-wrap:wrap;padding:8px;row-gap:6px}#tbl .st-out-n{flex:1 1 100%;height:32px}.wl-when{margin-right:auto}.wl-mv{display:none}.wl-act>span{gap:4px}.wl-act .btn-sm,.wl-call{padding:0 9px!important}}
+
+/* 보고서: 토요일 등원 필수도 배지와 같은 카드, 테두리만 빨강 */
+.wr-badges li.must{border-color:#F0A3AA}
+.wr-badges.solo{margin-top:32px}
+.wr-badges li div{min-width:0}
+.wr-badges small{word-break:keep-all;line-height:1.4}
