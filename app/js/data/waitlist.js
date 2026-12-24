@@ -36,7 +36,19 @@ export async function addWait(f, pos) {
 export async function updateWait(id, f) {
   check(await sb.from('waitlist').update({ ...f, updated_at: new Date().toISOString() }).eq('id', id));
 }
-export async function removeWait(id) { check(await sb.from('waitlist').delete().eq('id', id)); }
+export async function removeWait(id) {
+  // 명단에 올라가지 않은 대기자를 지우면 미리 넣어 둔 일정도 같이 정리
+  if (!check(await sb.from('students').select('id').eq('id', id)).length) for (const t of ['schedule_overrides', 'schedules']) {
+    if (check(await sb.from(t).select('id').eq('student_id', id)).length) check(await sb.from(t).delete().eq('student_id', id));
+  }
+  check(await sb.from('waitlist').delete().eq('id', id));
+}
+// 등원 예정 학생의 일정은 앞으로 쓸 학생 번호로 미리 저장 (이미 명단에 있던 학생이면 그 학생 번호)
+export const futureId = (w, students) => findStudent(w, students)?.id || w.id;
+// 일정이 하나라도 들어 있는 번호들
+export async function withSchedule(ids) {
+  return new Set(ids.length ? check(await sb.from('schedules').select('student_id').in('student_id', ids)).map((r) => r.student_id) : []);
+}
 // 순번 다시 매기기 (1, 2, 3 …)
 export async function reorder(ids) {
   await Promise.all(ids.map((id, i) => sb.from('waitlist').update({ position: i + 1 }).eq('id', id).then(check)));
@@ -60,6 +72,10 @@ async function enroll(w, students) {
   else {
     s = { id: await createStudent({ id: w.id, name, math, grade: w.grade, school: w.school, parent_phone: w.parent_phone, student_phone: w.student_phone, status: '재원' }) };
     if ((w.memo || '').trim()) check(await sb.from('student_notes').insert({ id: w.id, student_id: s.id, kind: '메모', body: w.memo.trim(), on_date: today(), author: '대기 메모' }));
+  }
+  // 미리 넣어 둔 일정은 대기 번호(w.id)로 저장돼 있음 → 이미 있던 학생에게 연결된 경우 그 학생 것으로 옮김
+  if (s.id !== w.id) for (const t of ['schedules', 'schedule_overrides']) {
+    if (check(await sb.from(t).select('id').eq('student_id', w.id)).length) check(await sb.from(t).update({ student_id: s.id }).eq('student_id', w.id));
   }
   await updateWait(w.id, { student_id: s.id });
   return name;

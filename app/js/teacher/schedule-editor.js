@@ -21,6 +21,7 @@ const DAY_START = 8 * 60, DAY_END = 23 * 60, HOUR_PX = 40;
 const IC_DAYS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5v14M12 5v14M19 5v14"/></svg>';
 const IC_LIST = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
 const IC_FOLD = '<svg class="se-fold-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+export const openSide = (id) => { sideOpen = id; };   // 처음부터 일정 관리 칸을 펴서 열기
 let sideOpen = null;   // 일정 관리 칸을 펴 둔 학생 (다른 학생을 열면 다시 시간표만)
 const seView = () => { try { return localStorage.getItem('molip-se-view') === 'list' ? 'list' : 'day'; } catch { return 'day'; } };
 export async function renderScheduleEditor(root, stu, { canCoach = false, week = null, student = false, editIdx = null, adding = false } = {}) {

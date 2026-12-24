@@ -6,12 +6,12 @@ import {
   GRADES, STATUSES, SUBJECTS, TRAITS, digits, fmtPhone, validPhone,
   loadStudents, createStudent, updateStudent, deleteStudent, parseSheet, setStatus,
 } from '../data/students.js';
-import { renderScheduleEditor } from './schedule-editor.js';
+import { renderScheduleEditor, openSide } from './schedule-editor.js';
 import { renderNotes } from './notes-pane.js';
 import { loadNoteSummary } from '../data/notes.js';
 import { mountSchoolPicker } from '../views/school-picker.js';
 import { addCustomSchool, schoolKey } from '../data/school-sync.js';
-import { loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder, enrollDue, findStudent, lacks, splitName } from '../data/waitlist.js';
+import { loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder, enrollDue, futureId, withSchedule, findStudent, lacks, splitName } from '../data/waitlist.js';
 import { today, short } from '../date.js';
 
 const STATUS_PILL = { 재원: 'pill-green', 휴원: 'pill-orange', 퇴원: 'pill-gray' };
@@ -53,6 +53,7 @@ export async function renderStudents(body, { me } = {}) {
     const up = await enrollDue().catch(() => []);   // 오늘이 등원 예정일인 대기 학생 → 명단에
     if (up.length) toast(`${up.join(', ')} 학생 명단에 올라갔습니다`);
     try { [state.list, state.wl, state.cap, state.notes] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11), loadNoteSummary().then((x) => x.count).catch(() => new Map())]);
+      state.wlSched = state.wl ? await withSchedule(state.wl.soon.map((w) => futureId(w, state.list))).catch(() => new Set()) : new Set();
       // 퇴원 예정일이 된 학생은 자동으로 퇴원
       for (const s of state.list.filter((x) => x.leave_on && x.leave_on <= today() && x.status !== '퇴원')) { try { await setStatus(s.id, '퇴원'); s.status = '퇴원'; } catch { /* 다음에 다시 */ } }
       draw(); }
@@ -121,7 +122,7 @@ export async function renderStudents(body, { me } = {}) {
       <td class="wl-act"><span><button type="button" class="wl-call${x.status === '연락함' ? ' on' : ''}" data-w="call" data-fx="wc:${esc(x.id)}" data-fx-s="${x.status === '연락함' ? 1 : ''}" data-fx-in="0" aria-pressed="${x.status === '연락함'}">연락함</button>${btn('reg', '등록', 'btn-primary')}${btn('quit', '포기')}</span></td>
     </tr>`;
     $('#tbl').innerHTML = (soon.length ? `<div class="st-out wl-soon"><h4>등원 예정 <b>${soon.length}명</b></h4><ul>${soon.map((x) => { const no = lacks(x);
-      return line(x, `<span class="wl-when${no.length ? ' no' : ''}">${no.length ? `${no.join(', ')} 입력 필요` : `${short(x.start_on)} 등원 예정`}</span>${btn('reg', no.length ? '입력' : '날짜 변경')}${btn('back', '대기로')}`); }).join('')}</ul></div>` : '')
+      return line(x, `<span class="wl-when${no.length ? ' no' : ''}">${no.length ? `${no.join(', ')} 입력 필요` : `${short(x.start_on)} 등원 예정`}</span>${btn('sched', state.wlSched?.has(futureId(x, state.list)) ? '일정' : '일정 넣기', state.wlSched?.has(futureId(x, state.list)) ? 'btn-gray' : 'btn-primary')}${btn('reg', no.length ? '입력' : '날짜 변경')}${btn('back', '대기로')}`); }).join('')}</ul></div>` : '')
       + (open.length ? `<table class="tbl wl-tbl"><thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">신청일</th><th class="m-hide">희망 시작</th><th class="m-hide">메모</th><th></th></tr></thead><tbody>${open.map(row).join('')}</tbody></table>`
         : `<div class="empty">${wl.open.length ? '조건에 맞는 대기자가 없습니다.' : '<b>대기자가 없습니다</b>오른쪽 위 [대기 등록]으로 추가하세요.'}</div>`)
       + (past.length ? `<div class="st-out wl-past"><button type="button" class="st-out-h" id="wl-past-h" aria-expanded="${pastOpen}">지난 대기 <b>${past.length}명</b>${CHEV_D}</button>
@@ -146,6 +147,7 @@ export async function renderStudents(body, { me } = {}) {
         if (!w) { if (el.tagName === 'TR' || e.target.closest('[data-open]')) openWait(x); return; }
         const k = w.dataset.w;
         if (k === 'reg') return openReg(x);
+        if (k === 'sched') return openSched(x);
         w.disabled = true;
         try {
           if (k === 'call') await updateWait(x.id, { status: x.status === '연락함' ? '대기' : '연락함' });
@@ -156,6 +158,17 @@ export async function renderStudents(body, { me } = {}) {
       });
       if (el.tagName === 'TR') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openWait(x); });
     });
+  }
+
+  // 등원 예정 학생의 일정 미리 넣기 (재원생과 같은 시간표 편집). 그날 명단에 올라가면 그대로 이어짐
+  function openSched(w) {
+    const { name } = splitName(w.name), stu = { ...w, name, id: futureId(w, state.list) };
+    const panel = sheet(`<div class="modal modal-lg" role="dialog" aria-label="${esc(name)} 일정">
+      <div class="drawer-head"><h3>${esc(name)} <span class="h-sub">${esc([w.grade, `${short(w.start_on)} 등원 예정`].filter(Boolean).join(', '))}</span></h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="pane" id="sched"></div></div>`, 'center');
+    openSide(stu.id);
+    renderScheduleEditor($('#sched', panel), stu, { canCoach: true });
+    const wait = setInterval(() => { if (!panel.isConnected) { clearInterval(wait); if ($('#tbl')) reload(); } }, 300);   // 닫으면 목록 새로
   }
 
   // 등록: 등원 예정일만 정하면 끝 (학년 · 학부모 번호가 비어 있으면 그것만 더). 그날 자동으로 명단에 올라감
