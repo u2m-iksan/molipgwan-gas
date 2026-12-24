@@ -16,7 +16,7 @@ export const BADGES = {
   꾸준함: { color: '#C2510E', icon: seal('#FFD9C2', '#C2510E', '<path d="M50 30 C58 40 66 46 66 57 A16 16 0 0 1 34 57 C34 49 40 45 42 38 C46 44 48 46 50 47 C51 41 50 36 50 30 Z"/>', 5), title: '꾸준함', sub: (s) => (s?.days_needed ? `${s.days_needed}일 매일 스톱워치 기록` : '매일 스톱워치 기록') },
 };
 export const BADGE_ORDER = ['최우수', '우수', '성장', '기록왕', '꾸준함', '주말등원'];
-export const WEEKEND = { title: '주말 등원 필수', sub: '주중에 못한 학습을 보충합니다.' };
+export const WEEKEND = { title: '토요일 등원 필수', sub: '주중에 못한 학습을 보충합니다.' };
 
 // 자동 판정 (기간 = 지난 상담 ~ 이번 상담)
 export const RULE = { goodRate: 90, growth: 10, studyHours: 10 };

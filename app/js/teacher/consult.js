@@ -637,7 +637,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
               <div class="field"><label for="rp-sum">총평<span class="opt">${isNew ? '과목별 공부 방향, 분량 자유' : '3문장 이내'}</span></label>
                 <textarea class="textarea" id="rp-sum" rows="3">${esc(r.summary || '')}</textarea></div>
               <div class="field"><span class="lbl">배지<span class="opt">자동 판정, 눌러서 끄고 켜기</span></span>
-                <div class="chips" id="rp-badge">${BADGE_ORDER.map((k) => `<button type="button" class="chip-t" data-v="${k}">${k}</button>`).join('')}</div>
+                <div class="chips" id="rp-badge">${BADGE_ORDER.map((k) => `<button type="button" class="chip-t" data-v="${k}">${k === '주말등원' ? '토요일 등원' : k}</button>`).join('')}</div>
                 <p class="hint" id="rp-badge-hint"></p></div>
             </div>
           </div>
