@@ -2864,3 +2864,6 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .cs-item-top .cs-title{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;line-height:1.4}
 .ac-fb{min-width:0}.ac-fb>.input{min-width:0;width:auto}.ac-fb>.input input{min-width:0}
 @media (max-width:720px){.cs-item .ac-fb{display:flex;flex-direction:column}.cs-item .ac-fb>.input{flex:none;width:100%}}
+.wl-c b i+i{margin-left:8px}
+.wl-c b i.no{color:var(--red)}
+@media (max-width:720px){.wl-c b{white-space:normal;line-height:1.25}.wl-c b i+i{display:block;margin-left:0}}

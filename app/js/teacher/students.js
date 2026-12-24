@@ -11,7 +11,7 @@ import { renderNotes } from './notes-pane.js';
 import { loadNoteSummary } from '../data/notes.js';
 import { mountSchoolPicker } from '../views/school-picker.js';
 import { addCustomSchool, schoolKey } from '../data/school-sync.js';
-import { loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder, enrollDue, futureId, withSchedule, findStudent, lacks, splitName } from '../data/waitlist.js';
+import { seatPlan, loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder, enrollDue, futureId, withSchedule, findStudent, lacks, splitName } from '../data/waitlist.js';
 import { today, short } from '../date.js';
 
 const STATUS_PILL = { 재원: 'pill-green', 휴원: 'pill-orange', 퇴원: 'pill-gray' };
@@ -76,8 +76,9 @@ export async function renderStudents(body, { me } = {}) {
 
   /* ---------- 정원, 대기 요약 ---------- */
   function paintSum() {
-    const active = state.list.filter((x) => x.status === '재원').length;
-    const wl = state.wl, soon = wl?.soon.length || 0, free = state.cap - active - soon;   // 등원 예정인 학생 자리는 미리 뺌
+    const wl = state.wl, act = state.list.filter((x) => x.status === '재원'), active = act.length;
+    const seat = seatPlan(state.cap, act, (wl?.soon || []).filter((w) => findStudent(w, state.list)?.status !== '재원')), { free, soon, out } = seat;
+    const note = seat.over ? `<i class="no">${short(seat.over.on)} ${seat.over.n}석 초과</i>` : free > 0 && seat.from ? `<i>${short(seat.from)}부터</i>` : '';
     const next = wl?.open[0];
     const wbtn = $('#segStatus [data-v="대기"]');
     wbtn.hidden = !wl; if (wl) wbtn.textContent = `대기 ${wl.open.length}`;
@@ -85,8 +86,8 @@ export async function renderStudents(body, { me } = {}) {
     $('#imp').hidden = state.status === '대기';
     $('#wl-sum').innerHTML = `
       <button type="button" class="wl-c" id="wl-cap" title="정원 바꾸기"><span>정원</span><b>${state.cap}<i>석</i></b></button>
-      <div class="wl-c"><span>재원</span><b>${active}<i>명${soon ? ` + 예정 ${soon}` : ''}</i></b></div>
-      <div class="wl-c${free > 0 ? ' ok' : free < 0 ? ' over' : ''}"><span>${free < 0 ? '정원 초과' : '빈자리'}</span><b>${Math.abs(free)}<i>석</i></b></div>
+      <div class="wl-c"><span>재원</span><b>${active}<i>명${soon ? ` + 예정 ${soon}` : ''}${out ? ` - 퇴원 ${out}` : ''}</i></b></div>
+      <div class="wl-c${free > 0 ? ' ok' : free < 0 ? ' over' : ''}"><span>${free < 0 ? '정원 초과' : '빈자리'}</span><b>${Math.abs(free)}<i>석</i>${note}</b></div>
       ${wl ? `<button type="button" class="wl-c" data-go-wait><span>대기</span><b>${wl.open.length}<i>명</i></b></button>
       <button type="button" class="wl-c wl-next${next && free > 0 ? ' call' : ''}" data-go-wait><span>${next && free > 0 ? '연락할 차례' : '다음 대기'}</span><b class="nm">${next ? esc(next.name) : '-'}${next?.grade ? `<i>${esc(next.grade)}</i>` : ''}</b></button>` : ''}`;
   }

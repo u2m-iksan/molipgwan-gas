@@ -14,6 +14,22 @@ export async function loadCapacity() {
 }
 export async function saveCapacity(n) { check(await sb.from('app_settings').upsert({ key: 'capacity', value: { n } })); }
 
+// 자리 계산: 퇴원 예정일에 나가고 등원 예정일에 들어오는 것을 날짜순으로 따라감 (같은 날이면 나가는 게 먼저)
+//  → free: 예정이 다 끝난 뒤 남는 자리(음수 = 초과) · from: 그 자리가 나는 날(이미 비어 있으면 null) · over: 중간에 정원을 넘는 첫날 { on, n }
+export function seatPlan(cap, active, soon) {
+  const t = today(), ev = new Map(), add = (d, v) => { const k = d > t ? d : t; ev.set(k, (ev.get(k) || 0) + v); };
+  const out = active.filter((s) => s.leave_on);
+  for (const s of out) add(s.leave_on, -1);
+  for (const w of soon) add(w.start_on, 1);
+  let n = active.length + (ev.get(t) || 0), over = n > cap ? { on: t, n: n - cap } : null, from = n < cap ? t : null;
+  for (const [d, v] of [...ev].filter(([k]) => k > t).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    n += v;
+    if (n > cap && !over) over = { on: d, n: n - cap };
+    from = n < cap ? from || d : null;
+  }
+  return { free: cap - n, soon: soon.length, out: out.length, from: from === t ? null : from, over: n > cap ? null : over };
+}
+
 // 표가 아직 없으면(SQL 36 전) null
 export async function loadWaitlist() {
   let r; try { r = await sb.from('waitlist').select('*'); } catch { return null; }
