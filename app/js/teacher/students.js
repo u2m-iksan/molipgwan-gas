@@ -111,10 +111,11 @@ export async function renderStudents(body, { me } = {}) {
       <td class="m-hide">${esc(x.parent_phone || '')}</td>
       <td class="sub m-hide">${esc(x.student_phone || '')}</td>
       <td class="sub">${short(x.applied_on)}</td>
+      <td class="wl-start">${x.start_on ? esc(short(x.start_on)) : ''}</td>
       <td class="sub m-hide wl-memo">${esc(x.memo || '')}</td>
       <td><span class="pill ${WL_PILL[x.status]}">${esc(x.status)}</span></td>
     </tr>`;
-    const head = '<thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">학생 번호</th><th>신청일</th><th class="m-hide">메모</th><th>상태</th></tr></thead>';
+    const head = '<thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">학생 번호</th><th>신청일</th><th>등원 시작</th><th class="m-hide">메모</th><th>상태</th></tr></thead>';
     $('#tbl').innerHTML = (open.length ? `<table class="tbl wl-tbl">${head}<tbody>${open.map((x, k) => row(x, k)).join('')}</tbody></table>`
       : `<div class="empty">${wl.open.length ? '조건에 맞는 대기자가 없습니다.' : '<b>대기자가 없습니다</b>오른쪽 위 [대기 등록]으로 추가하세요.'}</div>`)
       + (done.length ? `<details class="wl-done"><summary>등록, 포기 ${done.length}명</summary><table class="tbl wl-tbl">${head}<tbody>${done.map((x) => row(x, null)).join('')}</tbody></table></details>` : '');
@@ -147,16 +148,19 @@ export async function renderStudents(body, { me } = {}) {
         <div class="drawer-body">
           <div class="row2">
             <div class="field"><label for="w-name">학생 이름</label><div class="input"><input id="w-name" value="${esc(f.name)}" autocomplete="off"></div></div>
-            <div class="field"><label for="w-date">신청일</label><div class="input"><input type="date" id="w-date" value="${esc(f.applied_on)}"></div></div>
+            <div class="field"><span class="lbl">학년</span><div class="seg seg-wide" id="w-grade">${GRADES.map((g) => `<button type="button" data-v="${g}">${g}</button>`).join('')}</div></div>
           </div>
-          <div class="field"><span class="lbl">학년</span><div class="seg seg-wide" id="w-grade">${GRADES.map((g) => `<button type="button" data-v="${g}">${g}</button>`).join('')}</div></div>
+          <div class="row2">
+            <div class="field"><label for="w-date">신청일</label><div class="input"><input type="date" id="w-date" value="${esc(f.applied_on)}"></div></div>
+            <div class="field"><label for="w-start">등원 시작일 <span class="opt">선택</span></label><div class="input"><input type="date" id="w-start" value="${esc(f.start_on || '')}"></div></div>
+          </div>
           <div class="field"><label for="w-school">학교</label><div class="input"><input id="w-school" value="${esc(f.school || '')}" autocomplete="off"></div></div>
           <div class="row2">
             <div class="field"><label for="w-pp">학부모 연락처</label><div class="input"><input id="w-pp" inputmode="tel" value="${esc(f.parent_phone || '')}"></div></div>
             <div class="field"><label for="w-sp">학생 연락처 <span class="opt">선택</span></label><div class="input"><input id="w-sp" inputmode="tel" value="${esc(f.student_phone || '')}"></div></div>
           </div>
           <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="w-status">${WL_STATUS.map((x) => `<button type="button" data-v="${x}">${x}</button>`).join('')}</div></div>
-          <div class="field"><label for="w-memo">메모 <span class="opt">희망 시작 시기, 연락 기록 등</span></label><textarea id="w-memo" class="textarea" rows="3">${esc(f.memo || '')}</textarea></div>
+          <div class="field"><label for="w-memo">메모 <span class="opt">연락 기록 등</span></label><textarea id="w-memo" class="textarea" rows="3">${esc(f.memo || '')}</textarea></div>
           <p class="err" id="w-err"></p>
         </div>
         <div class="drawer-foot">
@@ -175,7 +179,7 @@ export async function renderStudents(body, { me } = {}) {
     };
     segW('#w-grade', 'grade'); segW('#w-status', 'status');
     const read = () => {
-      f.name = $('#w-name', panel).value.trim(); f.applied_on = $('#w-date', panel).value || today();
+      f.name = $('#w-name', panel).value.trim(); f.applied_on = $('#w-date', panel).value || today(); f.start_on = $('#w-start', panel).value;
       f.school = $('#w-school', panel).value.trim(); f.parent_phone = fmtPhone($('#w-pp', panel).value); f.student_phone = fmtPhone($('#w-sp', panel).value);
       f.memo = $('#w-memo', panel).value.trim();
     };
@@ -186,7 +190,7 @@ export async function renderStudents(body, { me } = {}) {
       if (digits(f.parent_phone) && !validPhone(f.parent_phone)) return (err.textContent = '학부모 연락처를 확인하세요.');
       if (digits(f.student_phone) && !validPhone(f.student_phone)) return (err.textContent = '학생 연락처를 확인하세요.');
       const btn = e.currentTarget; btn.disabled = true;
-      const data = { name: f.name, grade: f.grade || null, school: f.school || null, parent_phone: f.parent_phone || null, student_phone: f.student_phone || null, applied_on: f.applied_on, status: f.status, memo: f.memo || null };
+      const data = { name: f.name, grade: f.grade || null, school: f.school || null, parent_phone: f.parent_phone || null, student_phone: f.student_phone || null, applied_on: f.applied_on, start_on: f.start_on || null, status: f.status, memo: f.memo || null };
       try {
         if (w) await updateWait(w.id, data);
         else await addWait(data, (state.wl.open.at(-1)?.position || state.wl.open.length) + 1);

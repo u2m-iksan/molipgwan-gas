@@ -167,6 +167,11 @@ export async function teacherAttendance(studentId, { kind, reason, time, back })
   check(await sb.from('attendance').insert(row));
   if (kind === '하원') await endOpenSessions(studentId, at);
 }
+// 외출 기록 고치기: 나간 시각은 그대로, 사유 · 복귀 예정만 (운영 종료 전에 못 돌아오면 하원으로)
+export async function editOuting(att, { kind, reason, back }) {
+  check(await sb.from('attendance').update({ kind, reason: reason || null, expect_back: kind === '외출' ? back || null : null }).eq('id', att.id));
+  if (kind === '하원') await endOpenSessions(att.student_id, att.at);
+}
 export async function deleteAttendance(id) {
   check(await sb.from('attendance').delete().eq('id', id));
 }

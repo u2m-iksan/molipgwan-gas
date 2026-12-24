@@ -1,8 +1,8 @@
 // 전자칠판 (다크 전체 화면): 큰 시계 · 지금 시간대 · 오늘 코칭 순서(가로, > 로 이어짐)
 import { $, esc } from '../ui.js';
-import { DOW, today, isoDow, hm, toMin } from '../date.js';
+import { mondayOf, DOW, today, isoDow, hm, toMin } from '../date.js';
 import { loadStudents } from '../data/students.js';
-import { loadCoachingRows, coachTypeOf, getPeriods, DEFAULT_PERIODS } from '../data/schedules.js';
+import { loadCoachingRows, loadCoachMoves, coachTypeOf, getPeriods, DEFAULT_PERIODS } from '../data/schedules.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const kst = () => { const d = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' })); return d; };
@@ -60,7 +60,8 @@ export async function openBoard() {
     const [students, slots] = await Promise.all([loadStudents(), loadCoachingRows()]);
     const d = isoDow(today());
     const by = new Map(students.filter((x) => x.status === '재원').map((x) => [x.id, x]));
-    const list = slots.filter((r) => r.weekday === d && by.has(r.student_id))
+    const mv = await loadCoachMoves(slots, mondayOf(today()));   // 이번 주만 보강이면 그 날 · 그 시간
+    const list = slots.map((r) => (mv.has(r.id) ? { ...r, ...mv.get(r.id) } : r)).filter((r) => r.weekday === d && by.has(r.student_id))
       .map((r) => ({ s: by.get(r.student_id), slot: r })).sort((a, b) => toMin(a.slot.start_time) - toMin(b.slot.start_time));
     const nowMin = kst().getHours() * 60 + kst().getMinutes();
     $('#bd-coach', el).innerHTML = list.length ? list.map(({ s, slot }) => {

@@ -183,6 +183,32 @@ export async function loadCoachingRows(term = coachMode()) {
   return [...by.values()];
 }
 
+// 그 주에만 옮긴 코칭(보강 · 승인된 코칭 변경): Map(코칭 row id → { weekday, start_time, end_time, moved, ids })
+//  어느 코칭을 옮긴 것인지는 같이 만든 '취소' 기록으로 앎 (없으면 그 학생의 첫 코칭)
+export async function loadCoachMoves(rows, mon) {
+  const end = addDays(mon, 6);
+  const mine = (await loadOverrides([...new Set(rows.map((r) => r.student_id))], mon).catch(() => [])).filter((o) => o.category === '코칭' && o.on_date <= end);
+  const out = new Map();
+  for (const o of mine.filter((x) => x.action === '추가')) {
+    const off = mine.find((x) => x.action === '취소' && x.student_id === o.student_id && x.note && x.note === o.note);
+    const row = (off && rows.find((r) => r.id === off.schedule_id)) || rows.find((r) => r.student_id === o.student_id);
+    if (!row) continue;
+    out.set(row.id, { weekday: isoDow(o.on_date), start_time: o.start_time, end_time: o.end_time, moved: true, ids: [...(out.get(row.id)?.ids || []), o.id, ...(off ? [off.id] : [])] });
+  }
+  return out;
+}
+// 이번 주만 보강: 그 주 원래 코칭은 쉬고(취소) 고른 날짜 · 시간에 하루짜리 코칭 추가. 매주 코칭 시간은 그대로
+//  slot = { date, start } 또는 null(보강 취소 → 원래 시간으로) · prev = 이미 있던 보강 (loadCoachMoves 의 값)
+export async function setCoachMakeup(row, mon, slot, minutes, prev = null) {
+  if (slot) {
+    const base = { student_id: row.student_id, category: '코칭', title: row.title || '대면 코칭', note: `mk:${row.id}:${mon}:${Date.now()}`, created_at: new Date().toISOString() };
+    check(await sb.from('schedule_overrides').insert([
+      { ...base, schedule_id: row.id, on_date: addDays(mon, row.weekday - 1), action: '취소' },
+      { ...base, on_date: slot.date, action: '추가', start_time: slot.start, end_time: toTime(toMin(slot.start) + minutes) }]));
+  }
+  if (prev?.ids?.length) await removeOverrides(prev.ids);
+}
+
 // 학생들의 학교·학원 일정 (코칭 시간과 겹침 확인용)
 export async function loadAllFixedSchedules() {
   return check(await activeFilter(sb.from('schedules').select('student_id,weekday,start_time,end_time,title,category,valid_from,term'))

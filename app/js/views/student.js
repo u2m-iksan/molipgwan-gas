@@ -1,6 +1,6 @@
 // 학생 앱 (태블릿 가로 우선): 위 = 등원 체크 · 이름 / 왼쪽 = 시간표 / 오른쪽 = 이번주 계획 + 오늘 진행률 / 오른쪽 아래 = 스톱워치
 // 폰: 오늘 공부시간(누르면 스톱워치) + [시간표 | 이번주 계획] 옆으로 넘기기, 세로 스크롤 없음
-import { mount, $, $$, esc, toast, sheet, BRAND, X, celebrate } from '../ui.js';
+import { mount, $, $$, esc, toast, sheet, BRAND, X } from '../ui.js';
 import { PREVIEW } from '../app-role.js';
 import { DOW, today, mondayOf, short, isoDow, toMin, toTime, hm, addDays } from '../date.js';
 import { loadStudentSchedules, loadVacations, withTerm, termOk, todayWithOverrides } from '../data/schedules.js';
@@ -19,15 +19,16 @@ import { sb } from '../sb.js';
 import { lastDays } from '../data/overview.js';
 import { openMyRewards } from './my-rewards.js';
 import { openRequests } from './request.js';
-import { loadWallet, walletOf, checkinBean } from '../data/rewards.js';
+import { loadWallet, walletOf } from '../data/rewards.js';
 import { openHistory } from './history.js';
 import { openOutSheet } from './out-sheet.js';
+import { shortWhy } from '../data/att-rules.js';
 import { loadLectures, lecState, lecItemPrefix, lecName, saveLessons } from '../data/lectures.js';
 import { openGapForm, gapSnoozed } from './gap-form.js';
 import { gapArrivals } from '../data/schedules.js';
 import { loadExtra, addExtra, removeExtra } from '../data/extra.js';
 import {
-  loadOpenPlan, saveProgress, loadAttendance, attState, isSaturday, checkIn, addAttendance, autoCheckout,
+  loadOpenPlan, saveProgress, loadAttendance, attState, addAttendance, autoCheckout,
   loadSessions, elapsedSec, needsCheck, loadWeekDone, selfPlanNeed, loadPlanTime,
 } from '../data/student.js';
 
@@ -100,7 +101,7 @@ ${SUM}
 
   const st = { plan: null, items: [], progress: new Map(), att: [], sess: null, open: null };
 
-  /* ---------- 등원 ---------- */
+  /* ---------- 출결: 등원 · 복귀는 키오스크에서, 외출 · 하원은 앱에서도 ---------- */
   async function loadAtt() {
     try {
       await purgeOld();   // 토요일 20:00 자동 하원 등 정리 (앱 열 때 1번)
@@ -116,51 +117,21 @@ ${SUM}
     const s = attState(st.att);
     const last = st.att[st.att.length - 1];
     const tm = last ? new Date(last.at).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-    if (!s) { el.innerHTML = isSaturday() ? '<button type="button" class="att-btn need" id="att-in">등원 체크</button>' : ''; }
-    else if (s === '하원') el.innerHTML = `<span class="att-state">${last.auto ? '자동 하원' : '하원'} ${tm}</span>
-      <button type="button" class="att-btn" id="att-in">다시 등원</button>`;
-    else if (s === '외출') el.innerHTML = `<span class="att-state out" title="${esc(`외출, ${last.reason || ''}${last.expect_back ? `, ${hm(last.expect_back)} 복귀 예정` : ''}`)}">외출<span class="att-x"> 중, ${esc(last.reason || '')}</span>${last.expect_back ? `, ${hm(last.expect_back)}<span class="att-x"> 복귀</span>` : ''}</span>
-      <button type="button" class="att-btn" data-k="복귀">복귀</button><button type="button" class="att-btn" data-k="하원">하원</button>`;
+    if (!s) { el.innerHTML = '<span class="att-state">등원 전</span>'; }
+    else if (s === '하원') el.innerHTML = `<span class="att-state">${last.auto ? '자동 하원' : '하원'} ${tm}</span>`;
+    else if (s === '외출') el.innerHTML = `<span class="att-state out" title="${esc(`외출, ${shortWhy(last.reason)}${last.expect_back ? `, ${hm(last.expect_back)} 복귀 예정` : ''}`)}">외출<span class="att-x"> 중, ${esc(shortWhy(last.reason))}</span>${last.expect_back ? `, ${hm(last.expect_back)}<span class="att-x"> 복귀</span>` : ''}</span>
+      <button type="button" class="att-btn" data-k="하원">하원</button>`;
     else el.innerHTML = `<span class="att-state in">등원 ${tm}</span>
       <button type="button" class="att-btn" data-k="외출">외출</button><button type="button" class="att-btn" data-k="하원">하원</button>`;
   }
   $('#att').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'att-in') return pinModal();
     const k = b.dataset.k;
-    if (k === '복귀') return pinModal('복귀');   // 복귀도 전자칠판 코드로
     k === '외출' ? outModal() : reasonModal(k);
   });
   async function record(kind, reason = null, expectBack = null) {
     try { await addAttendance(student.id, kind, reason, false, expectBack); toast(`${kind} 처리되었습니다`); await loadAtt(); }
     catch (e) { toast('저장 실패: ' + e.message); }
-  }
-  function pinModal(kind = '등원') {
-    let code = '';
-    const m = sheet(`<div class="modal modal-s pin" role="dialog" aria-label="${kind} 체크">
-      <div class="drawer-head"><h3>${kind} 체크</h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
-      <div class="drawer-body"><p class="desc-s">전자칠판의 등원 코드 4자리를 입력하세요.</p>
-        <div class="dots" id="pd">${'<i></i>'.repeat(4)}</div><p class="err" id="pe" role="alert"></p>
-        <div class="keypad" id="pk">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-n="${n}">${n}</button>`).join('')}
-          <span></span><button type="button" data-n="0">0</button><button type="button" data-n="del" class="k-sub">지우기</button></div></div></div>`, 'center');
-    const paint = () => $$('#pd i', m).forEach((d, i) => d.classList.toggle('on', i < code.length));
-    $('#pk', m).addEventListener('click', async (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      $('#pe', m).textContent = '';
-      if (b.dataset.n === 'del') code = code.slice(0, -1);
-      else if (code.length < 4) code += b.dataset.n;
-      paint();
-      if (code.length === 4) {
-        try {
-          const ok = await checkIn(student.id, code, kind);
-          if (ok) {
-            m.close(); toast(`${kind} 처리되었습니다`); loadAtt();
-            if (kind === '등원' && await checkinBean(student)) { celebrate('제시간 등원', '코인 1개를 받았어요', 1400); loadWallet_(); }
-          }
-          else { $('#pe', m).textContent = '코드가 일치하지 않습니다.'; code = ''; paint(); }
-        } catch (ex) { $('#pe', m).textContent = '확인 실패: ' + ex.message; code = ''; paint(); }
-      }
-    });
   }
   function reasonModal(kind) {
     const m = sheet(`<div class="modal modal-s" role="dialog" aria-label="${kind}">

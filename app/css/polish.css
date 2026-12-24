@@ -2751,3 +2751,16 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .ov-sec.off .ov-card.oc{border-color:#EA8F98!important}
 .ov-sec.gone .ov-card.oc{background:#f3f4f6!important;box-shadow:none!important}
 .ov-sec.gone .ov-card.oc .oc-name{color:#4e5968}
+
+/* 전체 현황: 이름 앞 · 항목 앞 색 점 없앰 (지각 테두리만 남김) */
+.ov-card.oc .oc-name{padding-left:0}
+.ov-card.oc .oc-name::before{display:none}
+.oc-iss li::before{background:#B0B8C1!important}
+.ab-acts{display:flex;gap:6px;justify-content:flex-end}.ab-acts .ab-in{flex:1;min-width:52px;white-space:nowrap}
+@media (min-width:1101px){.ab-row{grid-template-columns:minmax(0,1.5fr) 128px 128px 108px 108px 92px 116px!important;column-gap:12px!important}}
+.wl-start{white-space:nowrap;font-weight:600}
+
+/* 코칭: 이번 주만 보강 */
+.stu .co-mk{flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--green,#0E9F55)}
+.mk-now{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;font-size:14px;color:#4e5968}
+#mk-d .chip-t:disabled{opacity:.4;cursor:default}
