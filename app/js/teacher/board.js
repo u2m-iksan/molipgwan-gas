@@ -61,7 +61,7 @@ export async function openBoard() {
     const d = isoDow(today());
     const by = new Map(students.filter((x) => x.status === '재원').map((x) => [x.id, x]));
     const mv = await loadCoachMoves(slots, mondayOf(today()));   // 이번 주만 보강이면 그 날 · 그 시간
-    const list = slots.map((r) => (mv.has(r.id) ? { ...r, ...mv.get(r.id) } : r)).filter((r) => r.weekday === d && by.has(r.student_id))
+    const list = slots.map((r) => (mv.has(r.id) ? { ...r, ...mv.get(r.id) } : r)).filter((r) => !r.off && r.weekday === d && by.has(r.student_id))
       .map((r) => ({ s: by.get(r.student_id), slot: r })).sort((a, b) => toMin(a.slot.start_time) - toMin(b.slot.start_time));
     const nowMin = kst().getHours() * 60 + kst().getMinutes();
     $('#bd-coach', el).innerHTML = list.length ? list.map(({ s, slot }) => {

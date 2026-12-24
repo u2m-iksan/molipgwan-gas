@@ -195,16 +195,21 @@ export async function loadCoachMoves(rows, mon) {
     if (!row) continue;
     out.set(row.id, { weekday: isoDow(o.on_date), start_time: o.start_time, end_time: o.end_time, moved: true, ids: [...(out.get(row.id)?.ids || []), o.id, ...(off ? [off.id] : [])] });
   }
+  // 옮길 시간 없이 쉬기만 한 코칭 = 보강으로 돌려 두고 시간은 아직 안 정함
+  for (const o of mine.filter((x) => x.action === '취소' && x.schedule_id)) {
+    const row = rows.find((r) => r.id === o.schedule_id);
+    if (row && !out.has(row.id)) out.set(row.id, { off: true, ids: [o.id] });
+  }
   return out;
 }
 // 이번 주만 보강: 그 주 원래 코칭은 쉬고(취소) 고른 날짜 · 시간에 하루짜리 코칭 추가. 매주 코칭 시간은 그대로
-//  slot = { date, start } 또는 null(보강 취소 → 원래 시간으로) · prev = 이미 있던 보강 (loadCoachMoves 의 값)
+//  slot = { date, start } 또는 'off'(이번 주 코칭만 빼 두고 시간은 나중에) 또는 null(보강 취소 → 원래 시간으로) · prev = 이미 있던 보강 (loadCoachMoves 의 값)
 export async function setCoachMakeup(row, mon, slot, minutes, prev = null) {
   if (slot) {
     const base = { student_id: row.student_id, category: '코칭', title: row.title || '대면 코칭', note: `mk:${row.id}:${mon}:${Date.now()}`, created_at: new Date().toISOString() };
     check(await sb.from('schedule_overrides').insert([
       { ...base, schedule_id: row.id, on_date: addDays(mon, row.weekday - 1), action: '취소' },
-      { ...base, on_date: slot.date, action: '추가', start_time: slot.start, end_time: toTime(toMin(slot.start) + minutes) }]));
+      ...(slot === 'off' ? [] : [{ ...base, on_date: slot.date, action: '추가', start_time: slot.start, end_time: toTime(toMin(slot.start) + minutes) }])]));
   }
   if (prev?.ids?.length) await removeOverrides(prev.ids);
 }

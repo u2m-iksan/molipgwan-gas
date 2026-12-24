@@ -2764,3 +2764,7 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .stu .co-mk{flex:none;font-style:normal;font-size:12px;font-weight:700;color:var(--green,#0E9F55)}
 .mk-now{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;font-size:14px;color:#4e5968}
 #mk-d .chip-t:disabled{opacity:.4;cursor:default}
+
+.was.pre{color:#8B95A1}
+#co-need .sub-s{margin-bottom:8px}
+#co-need.over{outline:2px dashed var(--green,#0E9F55);outline-offset:6px;border-radius:8px}

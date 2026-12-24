@@ -103,11 +103,11 @@ export async function renderCoaching(body) {
     return { key: `${s.id}|${type}`, s, type, row, slot: row ? (mv ? { ...row, ...mv } : row) : null };
   }));
   const unitOf = (key) => units().find((u) => u.key === key);
-  const who = (d, t) => units().filter((u) => u.slot && u.slot.weekday === d && hm(u.slot.start_time) === t);
+  const who = (d, t) => units().filter((u) => u.slot && u.slot.weekday === d && hm(u.slot.start_time) === t && (!u.slot.off || doneOf(u)));   // 보강으로 돌려 둔 학생은 칸에서 뺌
   // 그 코칭의 이번 주 상담 기록 (날짜로 찾고, 학기에는 그 주 아무 날이나)
   //  보강으로 옮긴 코칭은 원래 날짜로 적힌 기록도 봄. 결석으로 적어 둔 뒤 보강을 잡았으면 아직 안 한 것
   const recOf = (u) => (live() && u.slot ? st.done.byDate?.get(`${u.s.id}|${onDay(u.slot.weekday)}`) || (u.slot.moved && st.done.byDate?.get(`${u.s.id}|${onDay(u.row.weekday)}`)) || (st.term === '학기' ? st.done.get(u.s.id) : null) : null);
-  const doneOf = (u) => { const r = recOf(u); return r && u.slot.moved && r.kind === '결석' ? null : r || null; };
+  const doneOf = (u) => { const r = recOf(u); return r && (u.slot.moved || u.slot.off) && r.kind === '결석' ? null : r || null; };
   // 표에 그릴 요일 · 시간: 설정한 것 + 이번 주 보강이 있는 요일 · 시간
   const mkUnits = () => units().filter((u) => u.slot?.moved);
   const gridDays = () => [...new Set([...st.cfg.days, ...mkUnits().map((u) => u.slot.weekday)])].sort((a, b) => a - b);
@@ -223,7 +223,7 @@ export async function renderCoaching(body) {
     const all = units(), set = all.filter((u) => u.slot);
     const none = all.filter((u) => !u.slot);
     const out = set.filter((u) => !inGrid(u.slot));
-    const makeup = live() ? set.filter((u) => slotOver(onDay(u.slot.weekday), u.slot.end_time) && !doneOf(u)) : [];
+    const makeup = live() ? set.filter((u) => u.slot.off ? !doneOf(u) : slotOver(onDay(u.slot.weekday), u.slot.end_time) && !doneOf(u)) : [];
     const fin = (u) => { const d = doneOf(u); return d && (d.reported || d.kind === '결석'); };
     const doneN = set.filter(fin).length;
     const halfN = set.filter((u) => doneOf(u) && !fin(u)).length;
@@ -235,11 +235,11 @@ export async function renderCoaching(body) {
       <button type="button" class="co-sb${st.hl === 'half' ? ' on' : ''}${halfN ? ' warn' : ''}" data-hl="half" aria-pressed="${st.hl === 'half'}"${halfN ? '' : ' disabled'}><span>보고 작성 전</span><b>${halfN}</b></button>` : '';
     $('.coach-wrap').classList.toggle('hl', !!st.hl);
     $('#side').innerHTML = `
-      ${makeup.length ? `<div class="side-sec" id="co-need"><h4 class="red">${st.mon === thisMon ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
-        ${st.mon === thisMon ? '<p class="sub-s">시간표로 끌어다 놓으면 이번 주만 보강으로 들어갑니다.</p>' : ''}
+      ${makeup.length || isNow() ? `<div class="side-sec" id="co-need"><h4${makeup.length ? ' class="red"' : ''}>${st.mon === thisMon ? '보강 필요' : '상담 안 함'} ${makeup.length}</h4>
+        ${st.mon === thisMon ? '<p class="sub-s">학생을 여기로 끌어다 놓으면 이번 주만 보강으로 돌려집니다.</p>' : ''}
         <div class="stu-list">${makeup.map((u) => { const p = st.open.get(u.s.id);
           const self = p && p.author_role === '학생' && p.start_date >= onDay(u.slot.weekday);
-          return chip(u) + `<span class="was ${self ? 'ok' : ''}">${self ? '계획 작성함' : '계획 미작성'}</span>`; }).join('')}</div></div>` : ''}
+          return chip(u) + `<span class="was ${u.slot.off && !slotOver(onDay(u.slot.weekday), u.slot.end_time) ? 'pre">원래 ' + DOW[u.slot.weekday] + ' ' + hm(u.slot.start_time) + '</span>' : self ? 'ok">계획 작성함</span>' : '">계획 미작성</span>'}`; }).join('')}</div></div>` : ''}
       ${out.length ? `<div class="side-sec"><h4 class="red">재배정 필요 ${out.length}</h4>
         <p class="sub-s">현재 설정 밖의 시간에 배정되어 있습니다.</p>
         <div class="stu-list">${out.map((u) => chip(u) + `<span class="was">${DOW[u.slot.weekday]} ${hm(u.slot.start_time)}</span>`).join('')}</div></div>` : ''}
@@ -255,22 +255,27 @@ export async function renderCoaching(body) {
   // 이번 주만 옮기는 경우: '보강 필요'에서 끌어옴 · 이미 보강인 학생 · 결석으로 적힌 학생
   async function makeupTo(u, slot) {
     const { s, row } = u, back = slot && row.weekday === slot.weekday && hm(row.start_time) === slot.start;   // 원래 칸으로 = 보강 취소
-    if (back && !u.slot.moved) { st.sel = null; return draw(); }
-    if (slot && !back && onDay(slot.weekday) < today()) { st.sel = null; toast('이미 지난 날에는 보강을 넣을 수 없습니다', 'bad'); return draw(); }
+    if (back && !u.slot.moved && !u.slot.off) { st.sel = null; return draw(); }
+    if (slot && slot !== 'off' && !back && onDay(slot.weekday) < today()) { st.sel = null; toast('이미 지난 날에는 보강을 넣을 수 없습니다', 'bad'); return draw(); }
     st.busy = true;
     try {
-      const to = slot && !back ? { date: onDay(slot.weekday), start: slot.start } : null;
+      const to = slot === 'off' ? 'off' : slot && !back ? { date: onDay(slot.weekday), start: slot.start } : null;
       await setCoachMakeup(row, st.mon, to, st.cfg.minutes, st.moves.get(row.id));
       st.moves = await loadCoachMoves(st.rows, st.mon);
-      const c = to && conflict(s.id, { weekday: slot.weekday, start_time: slot.start, end_time: toTime(toMin(slot.start) + st.cfg.minutes) });
-      toast(to ? `${s.name} 이번 주만 ${DOW[slot.weekday]} ${slot.start} 보강${c ? ` ${c.title}와 겹쳐요` : ''}` : `${s.name} 보강 취소`, c ? 'bad' : undefined);
+      const c = to && to !== 'off' && conflict(s.id, { weekday: slot.weekday, start_time: slot.start, end_time: toTime(toMin(slot.start) + st.cfg.minutes) });
+      toast(to === 'off' ? `${s.name} 이번 주 보강으로 돌렸습니다` : to ? `${s.name} 이번 주만 ${DOW[slot.weekday]} ${slot.start} 보강${c ? ` ${c.title}와 겹쳐요` : ''}` : `${s.name} 보강 취소`, c ? 'bad' : undefined);
     } catch (e) { toast('저장 실패: ' + e.message, 'bad'); }
     st.busy = false; st.sel = null; draw();
   }
   async function moveTo(key, slot, fromSide = false) {
     if (st.busy) return;
     const u = unitOf(key); if (!u) return;
-    if (isNow() && u.row && (u.slot.moved || (slot && (fromSide || recOf(u)?.kind === '결석')))) return makeupTo(u, slot);
+    if (slot === 'off') {   // '보강 필요'에 놓음
+      if (!u.row || u.slot.off) { st.sel = null; return draw(); }
+      if (doneOf(u)) { st.sel = null; toast('이번 주 상담을 이미 한 학생입니다', 'bad'); return draw(); }
+      return makeupTo(u, 'off');
+    }
+    if (isNow() && u.row && (u.slot.moved || u.slot.off || (slot && (fromSide || recOf(u)?.kind === '결석')))) return makeupTo(u, slot);
     const { s, row: cur } = u;
     if (slot && cur && cur.weekday === slot.weekday && hm(cur.start_time) === slot.start) { st.sel = null; draw(); return; }
     if (!slot && !cur) { st.sel = null; draw(); return; }
@@ -301,6 +306,7 @@ export async function renderCoaching(body) {
     };
     $$('#grid td.cell').forEach((td) => drop(td, () => ({ weekday: Number(td.dataset.d), start: td.dataset.t })));
     const none = $('#co-none'); if (none) drop(none, () => null);
+    const need = $('#co-need'); if (need && isNow()) drop(need, () => 'off');
   }
 
   // 다른 기기에서 코칭 · 상담이 바뀌면 바로 반영 (끌고 있거나 저장 중이면 건드리지 않음)
@@ -322,7 +328,7 @@ export async function renderCoaching(body) {
     const list = units().filter((u) => u.row).sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
     if (!list.length) return toast('코칭 시간이 배정된 학생이 없습니다');
     const f = { key: list[0].key, d: isoDow(today()), t: st.cfg.start };
-    const need = list.find((u) => slotOver(onDay(u.slot.weekday), u.slot.end_time) && !doneOf(u)); if (need) f.key = need.key;
+    const need = list.find((u) => slotOver(onDay(u.slot.weekday), u.slot.end_time) && !doneOf(u)) || list.find((u) => u.slot.off); if (need) f.key = need.key;
     const panel = sheet(`<div class="modal modal-s" role="dialog" aria-label="이번 주 보강">
       <div class="drawer-head"><h3>코칭 보강 <span class="h-sub">이번 주만</span></h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
       <div class="drawer-body">
@@ -332,15 +338,17 @@ export async function renderCoaching(body) {
         <div class="field"><label for="mk-t">시작 시각</label><div class="input"><input type="time" id="mk-t" value="${f.t}" step="600" data-t10></div></div>
         <p class="err" id="mk-err" role="alert"></p>
       </div>
-      <div class="drawer-foot"><div class="spacer"></div><button type="button" class="btn btn-gray btn-sm" data-close>취소</button><button type="button" class="btn btn-primary btn-sm" id="mk-go">보강 넣기</button></div></div>`, 'center');
+      <div class="drawer-foot"><button type="button" class="btn btn-gray btn-sm" id="mk-off">시간은 나중에</button><div class="spacer"></div><button type="button" class="btn btn-gray btn-sm" data-close>취소</button><button type="button" class="btn btn-primary btn-sm" id="mk-go">보강 넣기</button></div></div>`, 'center');
     const paint = () => {
       $$('#mk-d button', panel).forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === f.d));
       const u = unitOf(f.key);
-      $('#mk-now', panel).innerHTML = u?.slot.moved ? `<div class="mk-now"><span>지금 ${DOW[u.slot.weekday]} ${hm(u.slot.start_time)} 보강</span><button type="button" class="btn btn-gray btn-sm" id="mk-del">보강 취소</button></div>` : '';
+      $('#mk-off', panel).hidden = !!u?.slot.off;
+      $('#mk-now', panel).innerHTML = u?.slot.moved || u?.slot.off ? `<div class="mk-now"><span>${u.slot.off ? '보강 시간 정하기 전' : `지금 ${DOW[u.slot.weekday]} ${hm(u.slot.start_time)} 보강`}</span><button type="button" class="btn btn-gray btn-sm" id="mk-del">보강 취소</button></div>` : '';
       $('#mk-del', panel)?.addEventListener('click', () => { panel.close(); makeupTo(u, null); });
     };
     $('#mk-s', panel).addEventListener('change', (e) => { f.key = e.target.value; paint(); });
     $('#mk-d', panel).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) { f.d = Number(b.dataset.v); paint(); } });
+    $('#mk-off', panel).addEventListener('click', () => { panel.close(); moveTo(f.key, 'off'); });
     $('#mk-go', panel).addEventListener('click', () => {
       const t = $('#mk-t', panel).value, u = unitOf(f.key);
       if (!t) return ($('#mk-err', panel).textContent = '시작 시각을 입력하세요.');
