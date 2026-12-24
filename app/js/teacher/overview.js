@@ -301,5 +301,11 @@ export async function renderOverview(body, { me } = {}) {
   await load();
   // 1분마다 갱신 (화면을 떠나면 멈춤)
   const token = {}; body._view = token;
-  st.timer = setInterval(() => { if (body._view !== token || !$('#ov-grid')) return clearInterval(st.timer); load(); }, 60000);
+  let day = today();
+  st.timer = setInterval(() => {
+    if (body._view !== token || !$('#ov-grid')) return clearInterval(st.timer);
+    if (day !== today()) { day = today(); stuApi.then((a) => a?.reload?.()).then(load); return; }   // 날이 바뀜: 등원 예정 · 퇴원 예정 처리
+    load();
+  }, 60000);
+  stuApi.then(() => { if ($('#ov-grid')) load(); });   // 방금 명단에 올라간 학생까지
 }

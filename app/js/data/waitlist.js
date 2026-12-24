@@ -1,8 +1,11 @@
 // 신청 · 대기자 (SQL 36) + 정원
+//  흐름: 대기 · 연락함(순번) → 등록(등원 예정일 정함) → 그날 자동으로 학생 명단에 올라감(student_id 연결). 포기 = 지난 대기로
+//  대기 기록은 명단에 올라간 뒤에도 지우지 않음
 import { sb } from '../sb.js';
+import { today } from '../date.js';
+import { GRADES, digits, validPhone, loadStudents, createStudent } from './students.js';
 function check(res) { if (res.error) throw res.error; return res.data; }
 
-export const WL_STATUS = ['대기', '연락함', '등록', '포기'];
 const OPEN = ['대기', '연락함'];   // 순번이 있는 상태
 
 export async function loadCapacity() {
@@ -18,9 +21,13 @@ export async function loadWaitlist() {
   const rows = r.data || [];
   const open = rows.filter((x) => OPEN.includes(x.status))
     .sort((a, b) => a.position - b.position || (a.applied_on < b.applied_on ? -1 : a.applied_on > b.applied_on ? 1 : 0) || (a.created_at < b.created_at ? -1 : 1));
-  const done = rows.filter((x) => !OPEN.includes(x.status)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
-  return { open, done };
+  const rest = rows.filter((x) => !OPEN.includes(x.status));
+  const soon = rest.filter(isSoon).sort((a, b) => (a.start_on < b.start_on ? -1 : a.start_on > b.start_on ? 1 : a.position - b.position));
+  const past = rest.filter((x) => !isSoon(x)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1));
+  return { open, soon, past };
 }
+// 등록하기로 하고 등원 예정일을 기다리는 중 (예전에 '등록'으로만 표시한 기록은 날짜가 없어서 여기 안 들어옴 → 자동으로 안 올림)
+export const isSoon = (x) => x.status === '등록' && !x.student_id && !!x.start_on;
 export const isOpen = (x) => OPEN.includes(x.status);
 
 export async function addWait(f, pos) {
@@ -33,4 +40,37 @@ export async function removeWait(id) { check(await sb.from('waitlist').delete().
 // 순번 다시 매기기 (1, 2, 3 …)
 export async function reorder(ids) {
   await Promise.all(ids.map((id, i) => sb.from('waitlist').update({ position: i + 1 }).eq('id', id).then(check)));
+}
+
+/* ---------- 명단에 올리기 ---------- */
+// '윤서준(비재원생)' → { name: '윤서준', math: '비재원' }
+export function splitName(n) {
+  const m = /^(.*?)\s*\(\s*비\s*재원생?\s*\)\s*$/.exec(String(n || '').trim());
+  return m && m[1] ? { name: m[1].trim(), math: '비재원' } : { name: String(n || '').trim(), math: null };
+}
+// 이미 명단에 있는 그 학생 (연결된 학생, 없으면 이름 + 학부모 번호가 같은 학생)
+export const findStudent = (w, students) => students.find((s) => s.id === w.student_id || s.id === w.id)
+  || students.find((s) => s.name.trim() === splitName(w.name).name && digits(s.parent_phone) && digits(s.parent_phone) === digits(w.parent_phone)) || null;
+// 명단에 올리는 데 모자란 것
+export const lacks = (w) => [...(GRADES.includes(w.grade) ? [] : ['학년']), ...(validPhone(w.parent_phone) ? [] : ['학부모 번호'])];
+async function enroll(w, students) {
+  const { name, math } = splitName(w.name);
+  let s = findStudent(w, students);
+  if (s) { if (s.status !== '재원') check(await sb.from('students').update({ status: '재원', return_on: null, leave_on: null }).eq('id', s.id)); }
+  else {
+    s = { id: await createStudent({ id: w.id, name, math, grade: w.grade, school: w.school, parent_phone: w.parent_phone, student_phone: w.student_phone, status: '재원' }) };
+    if ((w.memo || '').trim()) check(await sb.from('student_notes').insert({ id: w.id, student_id: s.id, kind: '메모', body: w.memo.trim(), on_date: today(), author: '대기 메모' }));
+  }
+  await updateWait(w.id, { student_id: s.id });
+  return name;
+}
+// 등원 예정일이 된 학생을 명단에 올림 (선생님 화면 · 키오스크가 불러올 때마다 확인) → 올린 이름들
+let busy = null;
+export function enrollDue() {
+  busy ||= (async () => {
+    const out = [], due = ((await loadWaitlist())?.soon || []).filter((w) => w.start_on <= today() && !lacks(w).length);
+    for (const w of due) { try { out.push(await enroll(w, await loadStudents())); } catch { /* 다음에 다시 */ } }
+    return out;
+  })().finally(() => { busy = null; });
+  return busy;
 }

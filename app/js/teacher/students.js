@@ -11,7 +11,7 @@ import { renderNotes } from './notes-pane.js';
 import { loadNoteSummary } from '../data/notes.js';
 import { mountSchoolPicker } from '../views/school-picker.js';
 import { addCustomSchool, schoolKey } from '../data/school-sync.js';
-import { WL_STATUS, loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder } from '../data/waitlist.js';
+import { loadCapacity, saveCapacity, loadWaitlist, addWait, updateWait, removeWait, reorder, enrollDue, findStudent, lacks, splitName } from '../data/waitlist.js';
 import { today, short } from '../date.js';
 
 const STATUS_PILL = { 재원: 'pill-green', 휴원: 'pill-orange', 퇴원: 'pill-gray' };
@@ -50,6 +50,8 @@ export async function renderStudents(body, { me } = {}) {
   $('#imp').addEventListener('click', openImport);
 
   async function reload() {
+    const up = await enrollDue().catch(() => []);   // 오늘이 등원 예정일인 대기 학생 → 명단에
+    if (up.length) toast(`${up.join(', ')} 학생 명단에 올라갔습니다`);
     try { [state.list, state.wl, state.cap, state.notes] = await Promise.all([loadStudents(), loadWaitlist(), loadCapacity().catch(() => 11), loadNoteSummary().then((x) => x.count).catch(() => new Map())]);
       // 퇴원 예정일이 된 학생은 자동으로 퇴원
       for (const s of state.list.filter((x) => x.leave_on && x.leave_on <= today() && x.status !== '퇴원')) { try { await setStatus(s.id, '퇴원'); s.status = '퇴원'; } catch { /* 다음에 다시 */ } }
@@ -74,7 +76,7 @@ export async function renderStudents(body, { me } = {}) {
   /* ---------- 정원, 대기 요약 ---------- */
   function paintSum() {
     const active = state.list.filter((x) => x.status === '재원').length;
-    const free = state.cap - active, wl = state.wl;
+    const wl = state.wl, soon = wl?.soon.length || 0, free = state.cap - active - soon;   // 등원 예정인 학생 자리는 미리 뺌
     const next = wl?.open[0];
     const wbtn = $('#segStatus [data-v="대기"]');
     wbtn.hidden = !wl; if (wl) wbtn.textContent = `대기 ${wl.open.length}`;
@@ -82,7 +84,7 @@ export async function renderStudents(body, { me } = {}) {
     $('#imp').hidden = state.status === '대기';
     $('#wl-sum').innerHTML = `
       <button type="button" class="wl-c" id="wl-cap" title="정원 바꾸기"><span>정원</span><b>${state.cap}<i>석</i></b></button>
-      <div class="wl-c"><span>재원</span><b>${active}<i>명</i></b></div>
+      <div class="wl-c"><span>재원</span><b>${active}<i>명${soon ? ` + 예정 ${soon}` : ''}</i></b></div>
       <div class="wl-c${free > 0 ? ' ok' : free < 0 ? ' over' : ''}"><span>${free < 0 ? '정원 초과' : '빈자리'}</span><b>${Math.abs(free)}<i>석</i></b></div>
       ${wl ? `<button type="button" class="wl-c" data-go-wait><span>대기</span><b>${wl.open.length}<i>명</i></b></button>
       <button type="button" class="wl-c wl-next${next && free > 0 ? ' call' : ''}" data-go-wait><span>${next && free > 0 ? '연락할 차례' : '다음 대기'}</span><b class="nm">${next ? esc(next.name) : '-'}${next?.grade ? `<i>${esc(next.grade)}</i>` : ''}</b></button>` : ''}`;
@@ -97,34 +99,41 @@ export async function renderStudents(body, { me } = {}) {
   });
 
   /* ---------- 대기자 목록 ---------- */
-  const WL_PILL = { 대기: 'pill-orange', 연락함: 'pill-blue', 등록: 'pill-green', 포기: 'pill-gray' };
+  let pastOpen = false;
+  const CHEV_D = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function drawWait() {
     const q = state.q, qd = digits(q), wl = state.wl;
     const hit = (x) => (state.level === '전체' || (x.grade || '').startsWith(state.level === '중등' ? '중' : '고')) &&
       (!q || x.name.includes(q) || (x.school || '').includes(q) || (qd.length >= 3 && (digits(x.parent_phone).includes(qd) || digits(x.student_phone).includes(qd))));
-    const open = wl.open.filter(hit), done = wl.done.filter(hit);
-    const row = (x, k) => `<tr data-wid="${esc(x.id)}" tabindex="0">
-      <td>${k != null ? `<span class="wl-no"><b>${k + 1}</b>${!q ? `<span class="wl-mv"><button type="button" data-mv="-1" aria-label="위로"${k ? '' : ' disabled'}>▲</button><button type="button" data-mv="1" aria-label="아래로"${k < open.length - 1 ? '' : ' disabled'}>▼</button></span>` : ''}</span>` : '<span class="seat none">-</span>'}</td>
-      <td><b>${esc(x.name)}</b></td>
+    const open = wl.open.filter(hit), soon = wl.soon.filter(hit), past = wl.past.filter(hit);
+    const nameOf = (x) => { const n = splitName(x.name); return `<b>${esc(n.name)}</b>${n.math ? ' <span class="st-non" title="수학학원 비재원생">비</span>' : ''}`; };
+    const line = (x, right) => `<li data-wid="${esc(x.id)}" data-fx="wl:${esc(x.id)}"><button type="button" class="st-out-n" data-open>${nameOf(x)}<span>${esc([x.grade, x.school].filter(Boolean).join(', '))}</span></button>${right}</li>`;
+    const btn = (k, t, cls = 'btn-gray') => `<button type="button" class="btn ${cls} btn-sm" data-w="${k}">${t}</button>`;
+    const row = (x, k) => `<tr data-wid="${esc(x.id)}" tabindex="0" data-fx="wl:${esc(x.id)}">
+      <td><span class="wl-no"><b>${k + 1}</b>${!q ? `<span class="wl-mv"><button type="button" data-mv="-1" aria-label="위로"${k ? '' : ' disabled'}>▲</button><button type="button" data-mv="1" aria-label="아래로"${k < open.length - 1 ? '' : ' disabled'}>▼</button></span>` : ''}</span></td>
+      <td>${nameOf(x)}</td>
       <td>${esc(x.grade || '')}</td>
       <td class="m-hide">${esc(x.school || '')}</td>
       <td class="m-hide">${esc(x.parent_phone || '')}</td>
-      <td class="sub m-hide">${esc(x.student_phone || '')}</td>
-      <td class="sub">${short(x.applied_on)}</td>
-      <td class="wl-start">${x.start_on ? esc(short(x.start_on)) : ''}</td>
-      <td class="sub m-hide wl-memo">${esc(x.memo || '')}</td>
-      <td><span class="pill ${WL_PILL[x.status]}">${esc(x.status)}</span></td>
+      <td class="sub m-hide">${short(x.applied_on)}</td>
+      <td class="wl-start m-hide">${x.start_on ? esc(short(x.start_on)) : ''}</td>
+      <td class="sub m-hide wl-memo" title="${esc(x.memo || '')}">${esc(x.memo || '')}</td>
+      <td class="wl-act"><span><button type="button" class="wl-call${x.status === '연락함' ? ' on' : ''}" data-w="call" data-fx="wc:${esc(x.id)}" data-fx-s="${x.status === '연락함' ? 1 : ''}" data-fx-in="0" aria-pressed="${x.status === '연락함'}">연락함</button>${btn('reg', '등록', 'btn-primary')}${btn('quit', '포기')}</span></td>
     </tr>`;
-    const head = '<thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">학생 번호</th><th>신청일</th><th>등원 시작</th><th class="m-hide">메모</th><th>상태</th></tr></thead>';
-    $('#tbl').innerHTML = (open.length ? `<table class="tbl wl-tbl">${head}<tbody>${open.map((x, k) => row(x, k)).join('')}</tbody></table>`
-      : `<div class="empty">${wl.open.length ? '조건에 맞는 대기자가 없습니다.' : '<b>대기자가 없습니다</b>오른쪽 위 [대기 등록]으로 추가하세요.'}</div>`)
-      + (done.length ? `<details class="wl-done"><summary>등록, 포기 ${done.length}명</summary><table class="tbl wl-tbl">${head}<tbody>${done.map((x) => row(x, null)).join('')}</tbody></table></details>` : '');
-    $$('#tbl tr[data-wid]').forEach((tr) => {
-      const x = [...wl.open, ...wl.done].find((w) => w.id === tr.dataset.wid);
-      tr.addEventListener('click', async (e) => {
+    $('#tbl').innerHTML = (soon.length ? `<div class="st-out wl-soon"><h4>등원 예정 <b>${soon.length}명</b></h4><ul>${soon.map((x) => { const no = lacks(x);
+      return line(x, `<span class="wl-when${no.length ? ' no' : ''}">${no.length ? `${no.join(', ')} 입력 필요` : `${short(x.start_on)} 등원 예정`}</span>${btn('reg', no.length ? '입력' : '날짜 변경')}${btn('back', '대기로')}`); }).join('')}</ul></div>` : '')
+      + (open.length ? `<table class="tbl wl-tbl"><thead><tr><th>순번</th><th>이름</th><th>학년</th><th class="m-hide">학교</th><th class="m-hide">학부모 번호</th><th class="m-hide">신청일</th><th class="m-hide">희망 시작</th><th class="m-hide">메모</th><th></th></tr></thead><tbody>${open.map(row).join('')}</tbody></table>`
+        : `<div class="empty">${wl.open.length ? '조건에 맞는 대기자가 없습니다.' : '<b>대기자가 없습니다</b>오른쪽 위 [대기 등록]으로 추가하세요.'}</div>`)
+      + (past.length ? `<div class="st-out wl-past"><button type="button" class="st-out-h" id="wl-past-h" aria-expanded="${pastOpen}">지난 대기 <b>${past.length}명</b>${CHEV_D}</button>
+        <div class="st-out-b${pastOpen ? '' : ' shut'}"><div class="st-out-in"><ul>${past.map((x) => { const s = x.status === '등록' && findStudent(x, state.list);
+    return line(x, x.status !== '등록' ? `<span class="st-out-d">포기</span>${btn('back', '다시 대기')}` : s ? `<span class="wl-when ok">명단에 있음${s.status === '재원' ? '' : `, ${esc(s.status)}`}</span>`
+      : `<span class="wl-when no">명단에 없음</span>${btn('reg', '등록', 'btn-primary')}${btn('back', '다시 대기')}`); }).join('')}</ul></div></div></div>` : '');
+    $('#wl-past-h')?.addEventListener('click', (e) => { pastOpen = !pastOpen; $('.wl-past .st-out-b').classList.toggle('shut', !pastOpen); e.currentTarget.setAttribute('aria-expanded', String(pastOpen)); });
+    $$('#tbl [data-wid]').forEach((el) => {
+      const x = [...wl.open, ...wl.soon, ...wl.past].find((w) => w.id === el.dataset.wid);
+      el.addEventListener('click', async (e) => {
         const mv = e.target.closest('[data-mv]');
         if (mv) {
-          e.stopPropagation();
           const ids = wl.open.map((w) => w.id), i = ids.indexOf(x.id), j = i + Number(mv.dataset.mv);
           if (j < 0 || j >= ids.length) return;
           [ids[i], ids[j]] = [ids[j], ids[i]];
@@ -133,17 +142,57 @@ export async function renderStudents(body, { me } = {}) {
           try { await reorder(ids); } catch (ex) { toast('순번 저장 실패: ' + ex.message, 'bad'); reload(); }
           return;
         }
-        openWait(x);
+        const w = e.target.closest('[data-w]');
+        if (!w) { if (el.tagName === 'TR' || e.target.closest('[data-open]')) openWait(x); return; }
+        const k = w.dataset.w;
+        if (k === 'reg') return openReg(x);
+        w.disabled = true;
+        try {
+          if (k === 'call') await updateWait(x.id, { status: x.status === '연락함' ? '대기' : '연락함' });
+          if (k === 'quit') { await updateWait(x.id, { status: '포기' }); toast(`${x.name} 지난 대기로 옮겼습니다`); }
+          if (k === 'back') { await updateWait(x.id, { status: '대기', student_id: null }); toast(`${x.name} 다시 대기`); }
+          reload();
+        } catch (ex) { w.disabled = false; toast('저장 실패: ' + ex.message, 'bad'); }
       });
-      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') openWait(x); });
+      if (el.tagName === 'TR') el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) openWait(x); });
+    });
+  }
+
+  // 등록: 등원 예정일만 정하면 끝 (학년 · 학부모 번호가 비어 있으면 그것만 더). 그날 자동으로 명단에 올라감
+  function openReg(w) {
+    const no = lacks(w), f = { grade: w.grade || '' }, same = !findStudent(w, state.list) && state.list.find((s) => s.name.trim() === splitName(w.name).name);
+    const panel = sheet(`<div class="modal modal-s" role="dialog" aria-label="등록">
+      <div class="drawer-head"><h3>${esc(splitName(w.name).name)} <span class="h-sub">등록</span></h3><button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
+      <div class="drawer-body">
+        <div class="field"><label for="r-on">등원 예정일</label><div class="input"><input type="date" id="r-on" value="${esc(w.start_on && w.start_on >= today() ? w.start_on : today())}" min="${today()}"></div></div>
+        ${no.includes('학년') ? `<div class="field"><span class="lbl">학년</span><div class="seg seg-wide" id="r-g">${GRADES.map((g) => `<button type="button" data-v="${g}">${g}</button>`).join('')}</div></div>` : ''}
+        ${no.includes('학부모 번호') ? `<div class="field"><label for="r-pp">학부모 휴대폰</label><div class="input"><input id="r-pp" inputmode="tel" value="${esc(w.parent_phone || '')}"></div></div>` : ''}
+        ${same ? `<p class="desc-s">명단에 이름이 같은 학생이 있습니다 (${esc([same.grade, same.parent_phone].filter(Boolean).join(', '))}). 같은 학생이면 등록하지 마세요.</p>` : ''}
+        <p class="err" id="r-err" role="alert"></p>
+      </div>
+      <div class="drawer-foot"><div class="spacer"></div><button type="button" class="btn btn-gray btn-sm" data-close>취소</button><button type="button" class="btn btn-primary btn-sm" id="r-go">등록</button></div></div>`, 'center');
+    $('#r-g', panel)?.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f.grade = b.dataset.v; $$('#r-g button', panel).forEach((x) => x.classList.toggle('on', x === b)); });
+    $('#r-go', panel).addEventListener('click', async (e) => {
+      const err = $('#r-err', panel), on = $('#r-on', panel).value, pp = $('#r-pp', panel) ? fmtPhone($('#r-pp', panel).value) : w.parent_phone;
+      if (!on) return (err.textContent = '등원 예정일을 입력하세요.');
+      if (on < today()) return (err.textContent = '오늘 이후 날짜를 고르세요.');
+      if (!f.grade) return (err.textContent = '학년을 선택하세요.');
+      if (!validPhone(pp)) return (err.textContent = '학부모 휴대폰 번호를 확인하세요.');
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        await updateWait(w.id, { status: '등록', start_on: on, student_id: null, grade: f.grade, parent_phone: pp });
+        panel.close(); if (on > today()) toast(`${splitName(w.name).name} ${short(on)} 등원 예정`);
+        reload();
+      } catch (ex) { err.textContent = '저장 실패: ' + ex.message; b.disabled = false; }
     });
   }
 
   function openWait(w) {
     const f = w ? { ...w } : { name: '', grade: '', school: '', student_phone: '', parent_phone: '', applied_on: today(), status: '대기', memo: '' };
+    const isOpen = w && state.wl.open.includes(w), isSoonW = w && state.wl.soon.includes(w);
     const panel = sheet(`
       <div class="modal modal-m" role="dialog" aria-label="${w ? esc(w.name) : '대기 등록'}">
-        <div class="drawer-head"><h3>${w ? `${esc(w.name)} <span class="h-sub">${w.status === '대기' || w.status === '연락함' ? `대기 ${state.wl.open.indexOf(w) + 1}순위` : esc(w.status)}</span>` : '대기 등록'}</h3>
+        <div class="drawer-head"><h3>${w ? `${esc(w.name)} <span class="h-sub">${isOpen ? `대기 ${state.wl.open.indexOf(w) + 1}순위` : isSoonW ? `${short(w.start_on)} 등원 예정` : '지난 대기'}</span>` : '대기 등록'}</h3>
           <button type="button" class="icon-btn" data-close aria-label="닫기">${X}</button></div>
         <div class="drawer-body">
           <div class="row2">
@@ -152,62 +201,45 @@ export async function renderStudents(body, { me } = {}) {
           </div>
           <div class="row2">
             <div class="field"><label for="w-date">신청일</label><div class="input"><input type="date" id="w-date" value="${esc(f.applied_on)}"></div></div>
-            <div class="field"><label for="w-start">등원 시작일 <span class="opt">선택</span></label><div class="input"><input type="date" id="w-start" value="${esc(f.start_on || '')}"></div></div>
+            <div class="field"${w && !isOpen ? ' hidden' : ''}><label for="w-start">희망 시작일 <span class="opt">선택</span></label><div class="input"><input type="date" id="w-start" value="${esc(f.start_on || '')}"></div></div>
           </div>
           <div class="field"><label for="w-school">학교</label><div class="input"><input id="w-school" value="${esc(f.school || '')}" autocomplete="off"></div></div>
           <div class="row2">
             <div class="field"><label for="w-pp">학부모 연락처</label><div class="input"><input id="w-pp" inputmode="tel" value="${esc(f.parent_phone || '')}"></div></div>
             <div class="field"><label for="w-sp">학생 연락처 <span class="opt">선택</span></label><div class="input"><input id="w-sp" inputmode="tel" value="${esc(f.student_phone || '')}"></div></div>
           </div>
-          <div class="field"><span class="lbl">상태</span><div class="seg seg-wide" id="w-status">${WL_STATUS.map((x) => `<button type="button" data-v="${x}">${x}</button>`).join('')}</div></div>
           <div class="field"><label for="w-memo">메모 <span class="opt">연락 기록 등</span></label><textarea id="w-memo" class="textarea" rows="3">${esc(f.memo || '')}</textarea></div>
           <p class="err" id="w-err"></p>
         </div>
         <div class="drawer-foot">
           ${w ? '<button type="button" class="btn btn-gray" id="w-del">삭제</button>' : ''}
-          ${w && w.status !== '등록' ? '<button type="button" class="btn btn-gray" id="w-enroll">재원생으로 등록</button>' : ''}
           <div class="spacer"></div>
           <button type="button" class="btn btn-primary" id="w-save">${w ? '저장' : '대기 등록'}</button>
         </div>
       </div>`, 'center');
     mountSchoolPicker($('#w-school', panel));
-    const segW = (id, key) => {
-      const el = $(id, panel);
-      const paint = () => $$('button', el).forEach((b) => b.classList.toggle('on', b.dataset.v === f[key]));
-      el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f[key] = b.dataset.v; paint(); });
-      paint();
-    };
-    segW('#w-grade', 'grade'); segW('#w-status', 'status');
-    const read = () => {
-      f.name = $('#w-name', panel).value.trim(); f.applied_on = $('#w-date', panel).value || today(); f.start_on = $('#w-start', panel).value;
-      f.school = $('#w-school', panel).value.trim(); f.parent_phone = fmtPhone($('#w-pp', panel).value); f.student_phone = fmtPhone($('#w-sp', panel).value);
-      f.memo = $('#w-memo', panel).value.trim();
-    };
+    const gr = $('#w-grade', panel), paintG = () => $$('button', gr).forEach((b) => b.classList.toggle('on', b.dataset.v === f.grade));
+    gr.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; f.grade = b.dataset.v; paintG(); });
+    paintG();
     $('#w-save', panel).addEventListener('click', async (e) => {
-      read();
-      const err = $('#w-err', panel);
-      if (!f.name) return (err.textContent = '이름을 입력하세요.');
-      if (digits(f.parent_phone) && !validPhone(f.parent_phone)) return (err.textContent = '학부모 연락처를 확인하세요.');
-      if (digits(f.student_phone) && !validPhone(f.student_phone)) return (err.textContent = '학생 연락처를 확인하세요.');
+      const err = $('#w-err', panel), v = (id) => $(id, panel).value.trim();
+      const data = { name: v('#w-name'), grade: f.grade || null, school: v('#w-school') || null, parent_phone: fmtPhone(v('#w-pp')) || null, student_phone: fmtPhone(v('#w-sp')) || null,
+        applied_on: v('#w-date') || today(), memo: v('#w-memo') || null };
+      // 희망 시작일은 대기 중일 때만 고침 (등원 예정은 [날짜 변경]으로, 지난 대기는 자동으로 올라가지 않게 그대로 둠)
+      if (!w || isOpen) data.start_on = v('#w-start') || null;
+      if (!data.name) return (err.textContent = '이름을 입력하세요.');
+      if (data.parent_phone && !validPhone(data.parent_phone)) return (err.textContent = '학부모 연락처를 확인하세요.');
+      if (data.student_phone && !validPhone(data.student_phone)) return (err.textContent = '학생 연락처를 확인하세요.');
       const btn = e.currentTarget; btn.disabled = true;
-      const data = { name: f.name, grade: f.grade || null, school: f.school || null, parent_phone: f.parent_phone || null, student_phone: f.student_phone || null, applied_on: f.applied_on, start_on: f.start_on || null, status: f.status, memo: f.memo || null };
       try {
         if (w) await updateWait(w.id, data);
-        else await addWait(data, (state.wl.open.at(-1)?.position || state.wl.open.length) + 1);
-        panel.close(); toast(w ? '저장되었습니다' : `${f.name} 대기 ${state.wl.open.length + 1}순위로 등록`); reload();
+        else await addWait({ ...data, status: '대기' }, (state.wl.open.at(-1)?.position || state.wl.open.length) + 1);
+        panel.close(); toast(w ? '저장되었습니다' : `${data.name} 대기 ${state.wl.open.length + 1}순위로 등록`); reload();
       } catch (ex) { err.textContent = '저장 실패: ' + ex.message; btn.disabled = false; }
     });
     $('#w-del', panel)?.addEventListener('click', async () => {
       if (!confirm(`${w.name} 대기 기록을 삭제할까요? 되돌릴 수 없습니다.`)) return;
       try { await removeWait(w.id); panel.close(); toast('삭제되었습니다'); reload(); } catch (ex) { toast('삭제 실패: ' + ex.message, 'bad'); }
-    });
-    $('#w-enroll', panel)?.addEventListener('click', () => {
-      read(); panel.close();
-      // 대기 정보 그대로 학생 등록 창으로 → 저장되면 대기 상태를 '등록'으로
-      openEditor(null, null, {
-        pre: { name: f.name, grade: f.grade || '', school: f.school || '', parent_phone: f.parent_phone || '', student_phone: f.student_phone || '' },
-        onCreated: async (id) => { try { await updateWait(w.id, { status: '등록', ...(id ? { student_id: id } : {}) }); } catch { /* 표시만 */ } },
-      });
     });
     if (!w) setTimeout(() => $('#w-name', panel).focus(), 50);
   }

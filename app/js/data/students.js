@@ -42,12 +42,12 @@ export async function loadStudents() {
 }
 
 /* ---------- 가족 찾기/만들기 (학부모 번호 = 가족) ---------- */
-async function familyForPhone(phone, labelName) {
+async function familyForPhone(phone, labelName, id = null) {
   const p = fmtPhone(phone);
   const found = check(await sb.from('family_private').select('family_id').eq('parent_phone', p).limit(1));
   if (found.length) return found[0].family_id;
 
-  const fam = check(await sb.from('families').insert({ label: `${labelName} 가족` }).select('id').single());
+  const fam = check(await sb.from('families').insert({ ...(id ? { id } : {}), label: `${labelName} 가족` }).select('id').single());
   const code = digits(p).slice(-4);
   check(await sb.from('family_private').insert({
     family_id: fam.id, parent_phone: p, login_code: code, login_email: familyEmail(code),
@@ -83,9 +83,10 @@ function studentRow(f) {
 }
 
 /* ---------- 등록, 수정, 삭제 ---------- */
+//  f.id 를 주면 그 번호로 만듦 (대기자 자동 등록: 두 기기가 동시에 올려도 한 명만 생김)
 export async function createStudent(f) {
-  const family_id = await familyForPhone(f.parent_phone, f.name.trim());
-  const s = await saveRow((k) => sb.from('students').insert(noCoach({ ...studentRow(f), family_id }, k)).select('id').single());
+  const family_id = await familyForPhone(f.parent_phone, f.name.trim(), f.id);
+  const s = await saveRow((k) => sb.from('students').insert(noCoach({ ...(f.id ? { id: f.id } : {}), ...studentRow(f), family_id }, k)).select('id').single());
   if (digits(f.student_phone)) {
     check(await sb.from('student_private').insert({ student_id: s.id, student_phone: fmtPhone(f.student_phone) }));
   }

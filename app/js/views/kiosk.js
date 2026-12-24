@@ -1,5 +1,6 @@
 // 키오스크 (학원 태블릿): 학생 이름 목록 → 이름 누르기 → [등원하기] — 코드 입력 없음
 //  선생님이 로그인해야 켜짐 · 나가기는 선생님 비밀번호
+import { enrollDue } from '../data/waitlist.js';
 import { mount, $, esc, BRAND, toast, celebrate } from '../ui.js';
 import { sb, teacherEmail } from '../sb.js';
 import { today, isoDow, toMin, toTime, hm } from '../date.js';
@@ -48,6 +49,7 @@ export async function renderKiosk({ me }) {
   const tick = setInterval(() => { const c = $('#k-clock'); if (!c) return clearInterval(tick); c.textContent = clock(); $('#k-date').textContent = dateLabel(); }, 10000);
   let list = [], state = new Map();
   async function load() {
+    await enrollDue().catch(() => {});   // 오늘이 등원 예정일인 대기 학생을 명단에
     const [{ data: st }, { data: att }] = await Promise.all([
       sb.from('students').select('*').neq('status', '퇴원'),
       sb.from('attendance').select('student_id,kind,at').eq('on_date', today()).order('at'),
