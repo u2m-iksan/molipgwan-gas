@@ -1,6 +1,7 @@
 // 상담 화면 왼쪽 "상담 참고사항" 패널
 //  ① 계획 이행도 (최근 마감 계획)  ② 과목별 순공시간 (학생 스톱워치)  ③ 최근 시험 요약 · 성적 · 시험 총평
 // 학생 화면(스톱워치·진행률)과 성적 입력(5-6)을 만들면 데이터가 채워진다.
+import { loadCampGoal, planEnd } from '../data/camp.js';
 import { $, esc, X } from '../ui.js';
 import { sb } from '../sb.js';
 import { today, addDays, short } from '../date.js';
@@ -25,6 +26,7 @@ export async function refPanel(el, stu, { onClose } = {}) {
   el.innerHTML = `
     <div class="ep-head"><h4>상담 참고사항</h4><button type="button" class="icon-btn sm ep-x" aria-label="접기">${X}</button></div>
     <div class="ep-body">
+      <section class="ep-sec" data-s="camp" hidden><h5></h5></section>
       <section class="ep-sec"><h5>학생 목표</h5>${goalHtml(stu)}</section>
       <section class="ep-sec" data-s="rate"><h5>계획 이행도</h5>${empty('불러오는 중')}</section>
       <section class="ep-sec" data-s="time"><h5>과목별 순공시간</h5>${empty('불러오는 중')}</section>
@@ -34,6 +36,8 @@ export async function refPanel(el, stu, { onClose } = {}) {
   $('.ep-x', el).addEventListener('click', () => onClose?.());
   const fill = (s, html) => { const sec = $(`[data-s=${s}]`, el); sec.innerHTML = sec.querySelector('h5').outerHTML + html; };
   const safe = (s, fn) => fn().catch((e) => fill(s, empty('불러오기 실패: ' + esc(e.message))));
+
+  loadCampGoal(stu.id).then((g) => { if (!g) return; const x = $('[data-s=camp]', el); x.innerHTML = `<h5>${esc(g.camp)} 목표</h5><p class="ep-goal">${esc(g.goal)}</p>`; x.hidden = false; }).catch(() => {});
 
   // ① 계획 이행도: 최근 마감 계획 4개 (평균 + 과목별)
   safe('rate', async () => {
@@ -46,7 +50,7 @@ export async function refPanel(el, stu, { onClose } = {}) {
       const avg = its.length ? Math.round(its.reduce((a, i) => a + i.final_rate, 0) / its.length) : null;
       const low = avg != null && avg <= 49 ? 'low' : '';
       return `<li>
-        <div class="ep-row"><span class="ep-date">${md(p.start_date)} ~ ${p.due_date ? md(p.due_date) : ''}</span>
+        <div class="ep-row"><span class="ep-date">${md(p.start_date)} ~ ${p.due_date ? md(planEnd(p)) : ''}</span>
           <b class="${low}">${avg != null ? avg + '%' : '-'}</b></div>
         <span class="ep-bar"><i class="${low}" style="width:${avg ?? 0}%"></i></span>
         ${its.length ? `<p class="ep-subs">${its.map((i) => `${esc(i.subject)} <b class="${i.final_rate <= 49 ? 'low' : ''}">${i.final_rate}</b>`).join(', ')}</p>` : ''}

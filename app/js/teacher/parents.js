@@ -107,7 +107,7 @@ export async function renderParents(body) {
     el.innerHTML = list.map((x) => {
       const [lbl, cls] = STATE[x.state];
       const sub = x.on ? `${x.type ? x.type + ' ' : ''}상담 ${md(x.on)}(${dow(x.on)})${x.slot && !x.c ? ` ${hm(x.slot.start_time)}` : ''}` : '이번 주 상담 없음';
-      return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id && (!st.curKey || st.curKey === x.key) ? ' on' : ''}" data-id="${esc(x.s.id)}" data-key="${esc(x.key)}">
+      return `<li><button type="button" class="pg-item${st.cur?.id === x.s.id && rowOf(x.s.id) === x ? ' on' : ''}" data-id="${esc(x.s.id)}" data-key="${esc(x.key)}">
         <div class="pg-top"><b>${esc(x.s.name)}</b><small>${esc(x.s.grade || '')}</small>
           ${lbl ? `<span class="pill ${cls}">${lbl}</span>` : ''}</div>
         <div class="pg-last"><span>${sub}</span></div>
@@ -133,11 +133,11 @@ export async function renderParents(body) {
     let main;
     if (x.r?.published_at || x.r) {
       const badges = badgesOf(x.r);
-      const rates = (x.r.rates || []).filter((r) => r.rate != null);
+      const mid = x.r.stats?.kind === '점검', rates = ((mid ? x.r.stats.mid : x.r.rates) || []).filter((r) => r.rate != null);
       const avg = rates.length ? Math.round(rates.reduce((a, r) => a + r.rate, 0) / rates.length) : null;
       main = `<dl class="pg-meta">
           <div><dt>상담일</dt><dd>${md(x.on)}(${dow(x.on)}), ${esc(x.c.kind || '')}</dd></div>
-          <div><dt>평균 이행도</dt><dd>${avg != null ? `<b class="${avg >= 90 ? 'g' : avg < 50 ? 'r' : ''}">${avg}%</b>` : '-'}</dd></div>
+          <div><dt>${mid ? '중간' : '평균'} 이행도</dt><dd>${avg != null ? `<b class="${avg >= 90 ? 'g' : avg < 50 ? 'r' : ''}">${avg}%</b>` : '-'}</dd></div>
           ${badges.length ? `<div><dt>배지</dt><dd>${badges.map((b) => `<span class="rp-bd">${esc(b)}</span>`).join('')}</dd></div>` : ''}
         </dl>
         <div class="pg-send" id="pg-send"></div>

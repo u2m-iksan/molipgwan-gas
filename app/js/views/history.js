@@ -1,5 +1,6 @@
 // 지난 계획 기록 (학생 · 학부모 공용): 마감된 계획 최근 8개 — 기간 · 평균 이행도 · 항목별 최종 이행률
 //  최종 이행률 = 상담 때 선생님이 확정한 값, 없으면 마지막 진행률
+import { planEnd } from '../data/camp.js';
 import { $, $$, esc, sheet, X } from '../ui.js';
 import { short } from '../date.js';
 import { sb } from '../sb.js';
@@ -35,7 +36,7 @@ export function openHistory(student) {
     body.innerHTML = list.map((p, k) => `
       <section class="hs-plan${k === 0 ? ' open' : ''}">
         <button type="button" class="hs-h" aria-expanded="${k === 0}">
-          <span class="hs-per">${md(p.start_date)} – ${p.due_date ? md(p.due_date) : ''}</span>
+          <span class="hs-per">${md(p.start_date)} – ${p.due_date ? md(planEnd(p)) : ''}</span>
           ${p.author_role === '학생' ? '<span class="pill pill-gray">직접 세운 계획</span>' : ''}
           <span class="spacer"></span>
           <b class="hs-avg ${tone(p.avg)}">${p.avg != null ? `${p.avg}<i>%</i>` : '-'}</b>

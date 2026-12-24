@@ -2791,3 +2791,76 @@ td.st-math{font-size:13px;font-weight:600;color:#4e5968;white-space:nowrap}
 .wr-badges.solo{margin-top:32px}
 .wr-badges li div{min-width:0}
 .wr-badges small{word-break:keep-all;line-height:1.4}
+
+/* 윈터/썸머스쿨 보고서 (첫 상담, 중간 점검, 주간 플랜) */
+.wr-i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wr-i.g,.wr-wk em.g,.wr-mid .g{color:#0E8A4E}
+.wr-i.r,.wr-wk em.r,.wr-mid .r{color:#D92D3A}
+.wr-i.bx{color:#B0B8C1}
+.wr-i.sd{width:22px;height:22px;stroke-width:1.8;color:#4E5968;margin-bottom:8px}
+.wr-next,.wr-mid{margin-top:12px;padding:18px 20px;border-radius:16px;background:#fff;border:1px solid var(--line)}
+.wr-mid,.wr-name+.wr-next,.wr-name+.wr-badges.camp{margin-top:32px}
+.wr-badges.camp{margin-top:12px}
+.wr-next small,.wr-mid small{display:block;font-size:11.5px;font-weight:600;color:var(--sub)}
+.wr-next b{display:block;margin-top:4px;font-size:18px;font-weight:800;white-space:nowrap}
+.wr-mid p{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:14px;font-weight:700}
+.wr-mid p span{display:flex;align-items:center;gap:8px}
+.wr-mid p b{font-size:18px;font-weight:800}
+.wr-wk li{grid-template-columns:76px minmax(0,1fr) max-content;align-items:center}
+.wr-wk em{display:inline-flex;align-items:center;gap:8px;font-style:normal;font-size:13px;font-weight:700;white-space:nowrap}
+.wr-pb{list-style:none}
+.wr-pb li{display:grid;grid-template-columns:76px minmax(0,1fr) 78px;gap:12px;align-items:center;padding:9px 0}
+.wr-pb.fin li{grid-template-columns:76px minmax(0,1fr) 112px}
+.wr-pb li>b{font-size:14px;font-weight:800}
+.wr-pb li>b small{display:block;font-size:11px;font-weight:600;color:var(--sub)}
+.wr-pb p{font-size:12px;font-weight:500;margin-bottom:6px;word-break:keep-all}
+.wr-pb .wr-ac{display:block;margin:0 0 6px}
+.wr-pb p+.wr-ac{margin-top:-2px}
+.wr-pbar{display:block;position:relative;height:6px;border-radius:3px;background:#EEF0F3;overflow:hidden}
+.wr-pbar i{position:absolute;left:0;top:0;height:100%;border-radius:3px;background:var(--text)}
+.wr-pbar i.r{background:#D92D3A}
+.wr-pbar i.l{background:#C5CBD3}
+.wr-pb li>em{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-style:normal;white-space:nowrap}
+.wr-pb em b{font-size:15px;font-weight:800}
+.wr-pb em.r b,.wr-fin b.r{color:#D92D3A}
+.wr-fin{text-align:right;white-space:nowrap}
+.wr-fin small{font-size:12px;font-weight:600;color:var(--sub);margin-right:8px}
+.wr-fin b{font-size:15px;font-weight:800}
+.wr-lead{margin-top:20px;font-size:13.5px;line-height:1.6;color:#4e5968;word-break:keep-all}
+.wr-part{margin-top:40px;padding-top:28px;border-top:1.5px solid var(--text)}
+.wr-part.first{margin-top:24px;padding-top:0;border:0}
+.wr-part>h3{font-size:18px;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
+.wr-part>h3 small{font-size:12px;font-weight:600;color:var(--sub)}
+.wr-part .wr-sec{margin-top:22px}
+.wr-why{list-style:none;border-bottom:1px solid var(--line)}
+.wr-why li{display:grid;grid-template-columns:76px minmax(0,1fr);gap:12px;padding:16px 0;border-top:1px solid var(--line)}
+.wr-why li>b{font-size:14px;font-weight:800;line-height:1.6}
+.wr-why strong{display:block;font-size:15px;font-weight:800;line-height:1.5}
+.wr-why p{margin-top:4px;font-size:13.5px;line-height:1.7;color:#4e5968;word-break:keep-all}
+
+/* 상담 창: 플랜 코칭 / 점검 코칭 */
+.cs-ok{flex:none;height:32px;color:#0E8A4E;font-weight:700}
+.cs-ok.bad{color:var(--red);border-color:#F0A3AA;background:#FDF0F1}
+.cs-ok[hidden]{display:none!important}
+.cs-midr{flex:none;font-size:12.5px;font-weight:700;color:var(--sub);white-space:nowrap;font-feature-settings:"tnum"}
+.cs-mk{display:flex;flex-direction:row!important;align-items:center;gap:8px}
+.cs-item.cs-mk>.input{margin-top:0}
+.cs-mkr{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.cs-mkr h5{font-size:14px;font-weight:700;margin-bottom:8px}
+.cs-mkr .cs-mk{padding:6px 0;flex-wrap:wrap}
+.cs-mkr .cs-title{flex:1 1 140px;white-space:normal}
+.cs-seg{display:flex;gap:6px;flex:none;margin-left:auto}
+.cs-seg .chip-t{height:32px}
+.cs-seg .chip-t.on.bad{background:var(--red);border-color:var(--red);color:#fff}
+.cs-auto{font-size:13px;font-weight:600;color:var(--sub)}
+/* 학생 화면: 보완 학습 */
+.sa-mk{margin:16px 0;padding-top:14px;border-top:1px solid var(--line)}
+.sa-mk-h{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.sa-mk-h span{font-size:12.5px;font-weight:600;color:var(--sub)}
+.sa-mk ul{list-style:none}
+.sa-mk li{display:flex;gap:12px;padding:8px 0 0;font-size:14px;line-height:1.5}
+.sa-mk li b{flex:none;font-weight:700}
+/* 상담 창: 긴 계획 이름은 줄바꿈 (잘리지 않게), 폰에서 진도 · 피드백 칸이 카드 밖으로 나가지 않게 */
+.cs-item-top .cs-title{white-space:normal;overflow:visible;text-overflow:clip;word-break:keep-all;line-height:1.4}
+.ac-fb{min-width:0}.ac-fb>.input{min-width:0;width:auto}.ac-fb>.input input{min-width:0}
+@media (max-width:720px){.cs-item .ac-fb{display:flex;flex-direction:column}.cs-item .ac-fb>.input{flex:none;width:100%}}

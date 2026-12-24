@@ -16,7 +16,7 @@ export async function loadLecBox(box, stu, scheduled) {
   if (box.list) return box;
   box.list = await loadLectures(stu.id); box.mode = {}; box.all = new Set(); box.stu = stu; box.on = scheduled;
   // 지난 상담에서 넣은 계획은 '지난 계획'으로 내려 둠 (들었는지 확인하고, 이번 계획은 새로 고름)
-  for (const l of box.list) { const s = lecState(l); l._s = s.plan_on && s.plan_on < scheduled ? { ...s, last: s.plan, plan: [] } : s; }
+  for (const l of box.list) { const s = lecState(l); l._s = box.mid ? { ...s, last: s.plan_on && s.plan_on > scheduled ? s.last : s.plan, plan: [] } : s.plan_on && s.plan_on < scheduled ? { ...s, last: s.plan, plan: [] } : s; }
   return box;
 }
 export const lecOf = (box, item) => (box.list || []).find((l) => l.id === item._lec || (item.title || '').startsWith(lecItemPrefix(l))) || null;
@@ -72,7 +72,7 @@ export const lecPrevRate = (l) => { const s = l._s; return s.last.length ? Math.
 /* ---------- 이벤트 (상담 화면 전체에 한 번) ----------
    h.add(l): 인강 칩을 누름 · h.plan(l, old): 이번 계획이 바뀜 · h.prev(l): 지난 계획의 들음 표시가 바뀜 · h.redraw(): 모양만 바뀜 */
 export function wireLec(body, box, h) {
-  const persist = (l) => saveLessons(l.id, { ...l._s, plan_on: box.on }).catch((e) => toast('저장 실패: ' + e.message, 'bad'));
+  const persist = (l) => saveLessons(l.id, box.mid ? { ...lecState(l), done: l._s.done } : { ...l._s, plan_on: box.on }).catch((e) => toast('저장 실패: ' + e.message, 'bad'));
   const tog = (arr, n) => (arr.includes(n) ? arr.filter((x) => x !== n) : [...arr, n]);
   const find = (el) => box.list.find((l) => l.id === el.closest('[data-lec]')?.dataset.lec);
   const apply = (row) => {

@@ -13,5 +13,6 @@ export async function renderConsultPage(body) {
   if (error) return fail('불러오기 실패: ' + error.message);
   if (!stu) return fail('학생을 찾을 수 없습니다.');
   window.scrollTo(0, 0);
-  renderConsult(body, stu, on);
+  const el = document.createElement('div'); body.replaceChildren(el);
+  renderConsult(el, stu, on);
 }

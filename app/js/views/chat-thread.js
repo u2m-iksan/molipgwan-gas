@@ -7,7 +7,7 @@
 import { $, $$, esc, toast, sheet, X } from '../ui.js';
 import { PREVIEW } from '../app-role.js';
 import { short } from '../date.js';
-import { mountReport, BADGES, BADGE_ORDER, badgesOf } from './report-card.js';
+import { mountReport, BADGES, BADGE_ORDER, badgesOf, reportTitle } from './report-card.js';
 import { openReportViewer } from './report-viewer.js';
 import { loadThread, sendMessage, markRead, markReportRead, isOpsQuestion, KEEP_DAYS, editMessage, deleteMessage, unpublishReport } from '../data/chat.js';
 
@@ -50,7 +50,7 @@ export function mountThread(el, { student, me, meName = '', kakao = '', onActivi
           <div class="ct-col">${mine ? '' : '<span class="ct-from">몰입관</span>'}
             <div class="ct-b-wrap">${mine ? `<span class="ct-meta">${r.read_at ? '<em class="rd">읽음</em>' : '<em class="ur">1</em>'}<time>${timeOf(it.at)}</time></span>` : ''}
               <button type="button" class="ct-rep" data-r="${i}">
-                <p>${esc(student.name)} 학생 ${r.stats?.is_new ? '신규생 상담 보고서' : '주간 보고서'}${got.length ? `<span class="msg-badges">${got.map((k) => `<i>${BADGES[k].icon}</i>`).join('')}</span>` : ''}</p>
+                <p>${esc(student.name)} 학생 ${r.stats?.kind ? reportTitle(r) : r.stats?.is_new ? '신규생 상담 보고서' : '주간 보고서'}${got.length ? `<span class="msg-badges">${got.map((k) => `<i>${BADGES[k].icon}</i>`).join('')}</span>` : ''}</p>
                 <div class="msg-thumb"><div class="msg-thumb-in"></div></div>
                 <span class="ct-rep-go">보고서 보기 ›</span>
               </button>

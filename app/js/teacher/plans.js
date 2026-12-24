@@ -2,6 +2,7 @@
 //  코칭 요일별로 묶음 · 카드 = 학생 1명 · 항목별 진행률(학원 숙제는 n/m회) · 평균
 //  빨간 테두리(맨 앞): 계획 없음 / 기간 지남 / 진행률 최근 2일 미입력 (전체 현황과 같은 기준)
 //  같은 등급 안에서는 학년 순(중1 → 고3) → 이름 가나다순
+import { planEnd } from '../data/camp.js';
 import { $, $$, esc } from '../ui.js';
 import { loadExtra } from '../data/extra.js';
 import { today, short, DOW, hm, mondayOf, addDays, slotOver } from '../date.js';
@@ -111,7 +112,7 @@ export async function renderPlans(body) {
     const head = `<div class="pl-h">
         <div class="pl-hl">
           <b class="pl-name">${esc(s.name)}</b><span class="pl-g">${esc(s.grade || '')}</span>
-          ${plan ? `<span class="pl-per">${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}</span>${plan.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}` : ''}
+          ${plan ? `<span class="pl-per">${md(plan.start_date)} – ${plan.due_date ? md(planEnd(plan)) : ''}</span>${plan.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}` : ''}
           ${r.coach ? `<span class="pl-coach">코칭 ${DOW[r.coach.weekday]} ${hm(r.coach.start_time)}</span>` : ''}
           ${r.state === 'over' ? '<span class="pill pill-red">기간 지남</span>' : ''}
           ${r.miss ? `<span class="pill pill-red">진행률 ${r.miss}일 미입력</span>` : ''}

@@ -36,7 +36,8 @@ export async function loadOpenPlans() {
 
 /* ---------- 상담 화면 데이터 ---------- */
 // 반환: { coaching, report, prevPlan, prevItems, newPlan, newItems, progress: Map(itemId → [{on_date,pct}]), subjects }
-export async function loadConsult(studentId, scheduled) {
+//  openFrom: 이 날짜부터 시작한 열린 계획은 '새 계획'으로 봄 (윈터/썸머스쿨 플랜 코칭은 그 주 월요일)
+export async function loadConsult(studentId, scheduled, openFrom = scheduled) {
   const [coaching, plans, subjects] = await Promise.all([
     sb.from('coachings').select('*').eq('student_id', studentId).eq('scheduled_on', scheduled).maybeSingle().then(check),
     sb.from('plans').select('*').eq('student_id', studentId).order('start_date', { ascending: false }).limit(6).then(check),
@@ -54,7 +55,7 @@ export async function loadConsult(studentId, scheduled) {
     newPlan = find(coaching.new_plan_id);
   } else {
     const open = plans.find((p) => p.status !== '마감');
-    if (open && open.start_date >= scheduled) {
+    if (open && open.start_date >= openFrom) {
       newPlan = open;                                    // 학생이 미리 세운 자율 계획
       prevPlan = plans.find((p) => p !== open && p.start_date < open.start_date) || null;
     } else {
@@ -118,7 +119,7 @@ export async function saveConsult(s, me) {
   //  · 다음 상담이 이미 있으면: 새로 만드는 계획도 마감 상태로 기록
   //  · 이전 저장이 중간에 실패해 남은 계획(어느 상담에도 안 묶임)은 다시 씀
   let newPlanId = s.newPlan?.id || null;
-  const due = addDays(s.scheduled, 7);
+  const due = s.camp?.due || addDays(s.scheduled, 7);
   if (!s.absent || newPlanId) {
     if (newPlanId) {
       const cur = check(await sb.from('plans').select('status').eq('id', newPlanId).maybeSingle());
@@ -182,17 +183,17 @@ export async function saveConsult(s, me) {
 
   // 4) 보고 (숫자·계획은 저장 시점으로 고정)
   // 학원 숙제 항목: 해간 횟수 · 학원 진도 · 피드백도 함께 (학부모 보고에 표시)
-  const rates = s.prevItems.map((i) => ({
-    subject: i.subject, detail: i.subject_detail || '', title: i.title, rate: i.final_rate ?? null,
+  const rates = (s.camp?.stats.first ? [] : s.prevItems).map((i) => ({
+    subject: i.subject, detail: i.subject_detail || '', title: i.title, rate: i.final_rate ?? null, ...(i._mid != null ? { mid: i._mid } : {}),
     ...(i.academy ? { academy: { done: i.acStat?.done ?? null, total: i.acStat?.total ?? null, progress: i.academy_progress?.trim() || '', note: i.final_note?.trim() || '' } } : {}),
   }));
-  const next_plan = s.newItems.map((i) => ({ subject: i.subject, detail: i.subject_detail || '', title: i.title.trim(), ...(i.academy ? { academy: true } : {}) }));
+  const next_plan = s.newItems.map((i) => ({ subject: i.subject, detail: i.subject_detail || '', title: i.title.trim(), ...(i.academy ? { academy: true } : {}), ...((i.why || '').trim() ? { why: i.why.trim() } : {}) }));
   check(await sb.from('reports').upsert({
     coaching_id: coaching.id, student_id: sid,
     period_start: s.prevPlan?.start_date || null, period_end: s.absent ? s.scheduled : s.heldOn,
     is_absent: s.absent, rates, next_plan, check_items: s.checkItems, author: me,
     // 이행도 생략(다음 계획 중심 보고) · 껐으면 원래 보고로 되돌림
-    ...(s.isNew ? { stats: { is_new: true, profile: s.profile || {} } } : s.planOnly ? { stats: { plan_only: true }, badges: [], badge: '없음' } : s.wasPlanOnly ? { stats: null } : {}),
+    ...(s.camp ? { stats: { ...s.camp.keep, ...s.camp.stats, ...(s.isNew ? { is_new: true, profile: s.profile || {} } : {}) }, ...(s.camp.stats.first || s.planOnly ? { badges: [], badge: '없음' } : {}) } : s.isNew ? { stats: { is_new: true, profile: s.profile || {} } } : s.planOnly ? { stats: { plan_only: true }, badges: [], badge: '없음' } : s.wasPlanOnly ? { stats: null } : {}),
   }, { onConflict: 'coaching_id' }));
   // 코인: 모든 과목 이행도 90% 이상
   try { await syncConsultBean(sid, coaching.id, { rates, absent: s.absent, on: s.heldOn, by: me }); } catch { /* 코인은 실패해도 상담 저장은 그대로 */ }
@@ -239,7 +240,7 @@ export async function computeReportStats(report) {
   const start = report.period_start || addDays(end, -7);
   const [sessions, reports] = await Promise.all([
     sb.from('study_sessions').select('study_date,net_seconds').eq('student_id', report.student_id).gte('study_date', start).then(check),
-    sb.from('reports').select('id,period_end,rates').eq('student_id', report.student_id).then(check),
+    sb.from('reports').select('id,period_end,rates,stats').eq('student_id', report.student_id).then(check),
   ]);
   const inRange = sessions.filter((x) => x.study_date < end && (x.net_seconds || 0) > 0);
   const studied = new Set(inRange.map((x) => x.study_date));
@@ -248,7 +249,7 @@ export async function computeReportStats(report) {
     if (new Date(d + 'T00:00:00Z').getUTCDay() === 0) continue;   // 일요일 제외
     needed++; if (studied.has(d)) hit++;
   }
-  const prev = reports.filter((x) => x.id !== report.id && x.period_end && x.period_end < end)
+  const prev = reports.filter((x) => x.id !== report.id && x.period_end && x.period_end < end && x.stats?.kind !== '점검')
     .sort((a, b) => (a.period_end < b.period_end ? 1 : -1))[0];
   return {
     avg: avgOf(report.rates), prev_avg: prev ? avgOf(prev.rates) : null,
@@ -262,12 +263,16 @@ export async function saveReport(coachingId, patch) {
 
 /* ---------- GPT ---------- */
 export function reportSubjects(report) {
+  const S = report.stats?.is_new ? null : report.stats;
+  if (S?.kind === '점검') return [...new Set((S.mid || []).map((r) => r.subject))];
+  if (S?.kind === '플랜') return S.first ? [...new Set((report.next_plan || []).map((r) => r.subject))] : [];
   const src = report.rates?.length && !report.stats?.plan_only ? report.rates : report.next_plan || [];
   return [...new Set(src.map((r) => r.subject))];
 }
 
 export function buildPrompt({ student, scheduled, report, prevItems, summary, checkItems, extra = [] }) {
   if (report.stats?.is_new) return buildNewPrompt({ student, scheduled, report, summary });
+  if (report.stats?.kind) return buildCampPrompt({ student, scheduled, report, summary, extra });
   const subs = reportSubjects(report);
   const lines = [];
   lines.push('아래는 학원 학습 코칭 상담 기록입니다. 학부모에게 보낼 문장으로 정돈해 주세요.');
@@ -308,6 +313,31 @@ export function buildPrompt({ student, scheduled, report, prevItems, summary, ch
   lines.push(`선생님 총평 원문: ${summary || '(없음)'}`);
   if (checkItems.length) lines.push(`다음 점검사항: ${checkItems.join(' / ')}`);
   return lines.join('\n');
+}
+
+// 윈터/썸머스쿨: 첫 상담(목표 + 과목별 학습 설계) / 플랜(지난주 최종 + 이번 주 계획) / 점검(중간 점검)
+function buildCampPrompt({ student, scheduled, report, summary, extra }) {
+  const S = report.stats, chk = S.kind === '점검', subs = reportSubjects(report), L = [];
+  const nm = (i) => `${i.subject}${i.detail ? `(${i.detail})` : ''}`, ti = (i) => (i.academy ? (i.title === '학원 숙제' ? '학원 숙제' : `학원 숙제, ${i.title}`) : i.title);
+  L.push(`아래는 학원 ${S.camp} ${S.first ? '첫 상담' : chk ? '중간 점검' : '주간 플랜 상담'} 기록입니다. 학부모에게 보낼 문장으로 정돈해 주세요.`, '', '[규칙]');
+  L.push('- 아래 출력 형식 그대로만 답합니다. 머리말·맺음말·꾸밈 기호를 넣지 않습니다.');
+  if (S.first) L.push('- 과목마다 이번 주 분량을 왜 그렇게 정했는지 2~3문장으로 씁니다. 선생님 메모의 숫자와 근거를 그대로 살립니다.', '- 총평은 3문장 이내로, 첫 주에 무엇을 우선하는지 씁니다.');
+  else if (chk) L.push('- 과목별 피드백은 과목마다 2문장 이내, 총평은 3문장 이내로 씁니다.', `- 계획은 토요일까지이며 지금은 중간 결과입니다. 끝난 것처럼 쓰지 말고, 보완이 필요한 과목은 토요일까지 무엇을 할지 씁니다.`);
+  else L.push('- 총평만 4문장 이내로 씁니다. 중간 점검 뒤 달라진 점, 보완 학습 결과, 이번 주 방향을 잇습니다.');
+  L.push('- 학부모께 드리는 정중한 존댓말(~습니다)로 씁니다. 이모지·과장 표현을 쓰지 않습니다.', '- 기록에 없는 내용을 지어내지 않습니다.', '', '[출력 형식]');
+  for (const s of subs) L.push(`[${s}] ${S.first ? '설명' : '피드백'}`);
+  L.push('[총평] 총평', '', '[상담 기록]', `학생: ${student.name} (${student.grade})`, `상담일: ${short(scheduled)}${report.is_absent ? ', 상담 결석' : ''}`);
+  if (S.goal) L.push(`${S.camp} 목표: ${S.goal}`);
+  if (chk) { L.push('이번 주 계획의 중간 이행도:'); for (const i of S.mid || []) L.push(`- ${nm(i)} | ${ti(i)} | ${i.rate ?? '-'}%, ${i.ok === false ? '보완 필요' : '양호'}${i.note ? ` | ${i.note}` : ''}`); if (S.makeup?.length) { L.push('토요일까지 할 보완 학습:'); for (const m of S.makeup) L.push(`- ${m.subject} | ${m.text}`); } }
+  else {
+    const rs = (report.rates || []).filter((x) => x.rate != null);
+    if (rs.length) { L.push('지난주 이행도 (중간 점검 → 최종):'); for (const i of rs) L.push(`- ${nm(i)} | ${ti(i)} | ${i.mid != null ? `${i.mid}% → ` : ''}${i.rate}%`); }
+    if (S.makeup?.length) { L.push('보완 학습 결과:'); for (const m of S.makeup) L.push(`- ${m.subject} | ${m.text} | ${m.done ? '완료' : '이번 주로 이어서'}`); }
+    if (report.next_plan?.length) { L.push(`이번 주 계획 (${short(S.until)}까지):`); for (const i of report.next_plan) L.push(`- ${nm(i)} | ${ti(i)}${i.why ? ` | 정한 이유: ${i.why}` : ''}`); }
+  }
+  if (extra?.length && !S.first) { L.push('계획 말고 학생이 스스로 더 한 공부:'); for (const x of extra) L.push(`- ${x.subject} | ${x.note}`); }
+  L.push(`선생님 총평 원문: ${summary || '(없음)'}`);
+  return L.join('\n');
 }
 
 // 신규생 상담: 총평 하나만 (과목별 앞으로의 공부 방향 중심)
@@ -364,6 +394,7 @@ export function noticeText(student, report) {
   if (report.stats?.is_new) {
     return `[몰입관] ${student.name} 학생 신규 상담 결과가 등록되었습니다. 앞으로의 성장을 몰입관이 함께하겠습니다.\n다음 주부터는 매주 상담 후 주간 학습 보고서를 보내드립니다. 앱에서 확인해 주세요.\n${APP_URL}`;
   }
+  if (report.stats?.kind && !report.stats.is_new) return `[몰입관] ${student.name} 학생${d ? ` ${d}` : ''} ${report.stats.first ? `${report.stats.camp} 첫 상담` : report.stats.kind === '점검' ? '중간 점검' : '주간 플랜'} 보고서가 등록되었습니다. 앱에서 확인해 주세요.\n${APP_URL}`;
   return `[몰입관] ${student.name} 학생${d ? ` ${d}` : ''} 상담 결과가 등록되었습니다. 앱에서 확인해 주세요.\n${APP_URL}`;
 }
 

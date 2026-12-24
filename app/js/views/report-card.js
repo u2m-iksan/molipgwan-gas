@@ -55,6 +55,8 @@ const acLine = (x) => {
 };
 export function reportCard(r, student) {
   if (r.stats?.is_new) return newReportCard(r, student);
+  if (r.stats?.kind === '점검') return midReportCard(r, student);
+  if (r.stats?.kind === '플랜') return campPlanCard(r, student);
   if (r.stats?.plan_only) return planReportCard(r, student);
   const rates = (r.rates || []).filter((x) => x.rate != null);
   const avg = rates.length ? Math.round(rates.reduce((a, x) => a + x.rate, 0) / rates.length) : null;
@@ -120,6 +122,60 @@ function planReportCard(r, student) {
       ${r.summary ? `<section class="wr-sec"><h4>총평</h4><p class="wr-sum">${esc(r.summary)}</p></section>` : ''}
     </main>
   </article>`;
+}
+
+/* ---------- 윈터/썸머스쿨 보고서: 첫 상담 / 중간 점검 / 주간 플랜(지난주 최종 + 이번 주) ---------- */
+export const reportTitle = (r) => { const S = r?.stats; return S?.is_new ? '신규생 상담 보고서' : S?.kind === '점검' ? '중간 점검 보고서' : S?.kind === '플랜' ? (S.first ? `${S.camp} 첫 상담 보고서` : '주간 플랜 보고서') : '주간 학습 보고서'; };
+const wi = (p, c = '') => `<svg class="wr-i ${c}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const disc = '<circle cx="12" cy="12" r="9.2" fill="currentColor" stroke="none"/>';
+const IC = { ok: wi(`${disc}<path d="M7.8 12.3l2.9 2.9 5.6-5.9" stroke="#fff"/>`, 'g'), go: wi(`${disc}<path d="M7.8 12h8M12.6 8.6L16 12l-3.4 3.4" stroke="#fff"/>`, 'r'), up: wi(`${disc}<path d="M12 7.2v5.6M12 16.4v.1" stroke="#fff" stroke-width="2.3"/>`, 'r'),
+  box: wi('<rect x="4" y="4" width="16" height="16" rx="5"/>', 'bx'), clock: wi('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 'sd'), list: wi('<rect x="5" y="4.5" width="14" height="16" rx="3"/><path d="M9 3.5h6v3H9zM8.8 11.5h6.4M8.8 15.5h4.4"/>', 'sd') };
+const acTitle = (x) => (x.academy && x.title !== '학원 숙제' ? `학원 숙제, ${x.title}` : x.title);
+const pbTitle = (x) => (x.academy && x.title === '학원 숙제' ? acLine(x) : `<p>${esc(x.title)}</p>${acLine(x)}`);   // 학원 숙제는 횟수 줄에 이미 써 있음
+const sec = (h, small, body) => `<section class="wr-sec"><h4>${h}${small ? `<small>${small}</small>` : ''}</h4>${body}</section>`;
+const nextBox = (n) => (n ? `<div class="wr-next">${IC.clock}<small>${n.label}</small><b>${short(n.on)} ${n.time}</b></div>` : '');
+const campShell = (r, student, sub, side, main) => `<article class="wr"><aside class="wr-side"><span class="wr-logo">U2M</span>
+    <h3 class="wr-name">${esc(student.name)}<span>${student.grade ? `${esc(student.grade)}, ` : ''}${sub}</span></h3>${side}</aside>
+  <main class="wr-main"><div class="wr-mh"><h2>${reportTitle(r)}</h2><span>상담일 ${dot(r.period_end)}</span></div>${main}</main></article>`;
+const planList = (plan) => `<ul class="wr-fb wr-plan">${plan.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><span>${esc(acTitle(x))}</span></li>`).join('')}</ul>`;
+const talk = (h, r) => (r.summary ? sec(h, '', `<p class="wr-sum">${esc(r.summary)}</p>`) : '');
+
+function midReportCard(r, student) {
+  const S = r.stats, mid = S.mid || [], bad = mid.filter((x) => x.ok === false).length, fb = (r.subject_feedback || []).filter((x) => x.text), until = S.until ? short(S.until) : '';
+  const day = r.period_end ? short(r.period_end).match(/\((.)\)/)?.[1] : '';
+  const side = `${mid.length ? `<div class="wr-mid"><small>중간 점검 결과</small><p class="g"><span>${IC.ok}양호</span><b>${mid.filter((x) => x.ok).length}</b></p><p class="r"><span>${IC.up}보완 필요</span><b>${bad}</b></p></div>` : ''}
+    ${badgesOf(r).includes('주말등원') ? `<ul class="wr-badges camp"><li class="must"><span class="wr-b-ic">${WEEKEND.icon}</span><div><b style="color:${WEEKEND.color}">${WEEKEND.title}</b><small>${WEEKEND.sub}</small></div></li></ul>` : ''}${nextBox(S.next)}`;
+  return campShell(r, student, `${md(r.period_start)} – ${S.until ? md(S.until) : ''}`, side,
+    `${r.is_absent ? '<p class="wr-absent">이번 중간 점검에 결석하였습니다. 학생이 입력한 진행률을 기준으로 안내드립니다.</p>' : `<p class="wr-lead">이번 주 계획은 ${until}까지이며, 아래는 ${day}요일까지 진행한 중간 결과입니다.</p>`}
+    ${mid.length ? sec('중간 이행도', '', `<ul class="wr-pb mid">${mid.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><div>${pbTitle(x)}<span class="wr-pbar"><i class="${x.ok === false ? 'r' : ''}" style="width:${x.rate ?? 0}%"></i></span></div><em class="${x.ok === false ? 'r' : ''}"><b>${x.rate != null ? `${x.rate}%` : '-'}</b>${x.ok === false ? IC.up : x.ok ? IC.ok : ''}</em></li>`).join('')}</ul>`) : ''}
+    ${fb.length ? sec('과목별 피드백', '', `<ul class="wr-fb">${fb.map((x) => `<li><b>${esc(x.subject)}</b><span>${esc(x.text)}</span></li>`).join('')}</ul>`) : ''}
+    ${S.makeup?.length ? sec('보완 학습 계획', `${until}까지`, `<ul class="wr-fb wr-wk">${S.makeup.map((m) => `<li><b>${esc(m.subject)}</b><span>${esc(m.text)}</span>${IC.box}</li>`).join('')}</ul>`) : ''}
+    ${talk('선생님 의견', r)}`);
+}
+
+function campPlanCard(r, student) {
+  const S = r.stats, plan = r.next_plan || [], rates = (r.rates || []).filter((x) => x.rate != null), until = S.until ? short(S.until) : '';
+  const avg = rates.length ? Math.round(rates.reduce((a, x) => a + x.rate, 0) / rates.length) : null, last = !S.first && (rates.length || S.makeup?.length);
+  const earned = S.first ? [] : BADGE_ORDER.filter((k) => k !== '주말등원' && badgesOf(r).includes(k) && BADGES[k]), stats = { ...S, avg };
+  const side = `${avg != null && !S.first ? `<div class="wr-avg">${ring(avg)}<div class="wr-avg-tx"><small>최종 이행도</small><b>${avg}<i>%</i></b></div></div>`
+    : plan.length ? `<div class="wr-pn">${IC.list}<small>이번 주 계획</small><b>${plan.length}<i>개</i></b><span>${esc([...new Set(plan.map((x) => x.subject))].join(', '))}</span></div>` : ''}
+    ${earned.length ? `<p class="wr-side-h">지난주 배지</p><ul class="wr-badges">${earned.map((k) => { const b = BADGES[k]; return `<li><span class="wr-b-ic">${b.icon}</span><div><b style="color:${b.color}">${b.title}</b><small>${b.sub(stats)}</small></div></li>`; }).join('')}</ul>` : ''}${nextBox(S.next)}`;
+  const absent = r.is_absent ? '<p class="wr-absent">이번 플랜 코칭에 결석하였습니다. 다음 상담에서 계획을 함께 세우겠습니다.</p>' : '';
+  if (S.first) {
+    // 과목별 학습 설계: 분량 + 그렇게 정한 까닭 (정돈한 글이 없으면 선생님 메모 그대로)
+    const subs = [...new Set(plan.map((x) => x.subject))], say = (s) => (r.subject_feedback || []).find((x) => x.subject === s)?.text || plan.filter((x) => x.subject === s && x.why).map((x) => x.why).join(' ');
+    return campShell(r, student, `${md(r.period_end)} – ${S.until ? md(S.until) : ''}`, side, `${absent}
+      ${S.goal ? sec(`${S.camp} 목표`, '', `<p class="wr-goal">${esc(S.goal)}</p>`) : ''}
+      ${plan.length ? sec('과목별 학습 설계', `${until}까지`, `<ul class="wr-why">${subs.map((s) => `<li><b>${esc(s)}</b><div>${plan.filter((x) => x.subject === s).map((x) => `<strong>${x.detail ? `${esc(x.detail)} ` : ''}${esc(acTitle(x))}</strong>`).join('')}${say(s) ? `<p>${esc(say(s))}</p>` : ''}</div></li>`).join('')}</ul>`) : ''}
+      ${talk('선생님 한마디', r)}`);
+  }
+  const mids = rates.some((x) => x.mid != null);
+  return campShell(r, student, `${md(r.period_end)} 상담`, side, `${absent}
+    ${last ? `<div class="wr-part first"><h3>지난주 최종 점검${S.from ? `<small>${md(S.from)} – ${md(S.to)}</small>` : ''}</h3>
+      ${rates.length ? sec('최종 이행도', '', `<ul class="wr-pb${mids ? ' fin' : ' mid'}">${rates.map((x) => `<li><b>${esc(x.subject)}${x.detail ? `<small>${esc(x.detail)}</small>` : ''}</b><div>${pbTitle(x)}<span class="wr-pbar"><i class="${x.rate < 50 ? 'r' : ''}" style="width:${x.rate}%"></i>${x.mid != null ? `<i class="l" style="width:${Math.min(x.mid, x.rate)}%"></i>` : ''}</span></div><div class="wr-fin">${x.mid != null ? `<small>${x.mid}% →</small>` : ''}<b class="${x.rate < 50 ? 'r' : ''}">${x.rate}%</b></div></li>`).join('')}</ul>`) : ''}
+      ${S.makeup?.length ? sec('보완 학습 결과', '', `<ul class="wr-fb wr-wk">${S.makeup.map((m) => `<li><b>${esc(m.subject)}</b><span>${esc(m.text)}</span><em class="${m.done ? 'g' : 'r'}">${m.done ? `완료${IC.ok}` : `이번 주로 이어서${IC.go}`}</em></li>`).join('')}</ul>`) : ''}</div>` : ''}
+    ${plan.length ? (last ? `<div class="wr-part"><h3>이번 주 계획<small>${until}까지</small></h3><section class="wr-sec">${planList(plan)}</section></div>` : sec('이번 주 계획', `${until}까지`, planList(plan))) : ''}
+    ${talk('선생님 한마디', r)}`);
 }
 
 /* ---------- 신규생 상담 보고서 ---------- */

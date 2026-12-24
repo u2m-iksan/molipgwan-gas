@@ -14,6 +14,7 @@ import {
   loadConsult, loadCarryCandidates, saveConsult, saveConsultTx, saveReport, computeReportStats,
   buildPrompt, parseGpt, reportSubjects, noticeText,
 } from '../data/coaching.js';
+import { loadCamp, saveMid, midOk, planEnd, satOf } from '../data/camp.js';
 import { mountReport, autoBadges, badgesOf, BADGE_ORDER } from '../views/report-card.js';
 import { openReportViewer } from '../views/report-viewer.js';
 import { mountSend } from './send-report.js';
@@ -41,7 +42,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <a href="#/coaching" class="cp-back" aria-label="코칭으로"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>
         <div class="cp-title">
           <h2>${esc(stu.name)}</h2>
-          <p>${esc(stu.grade)}, ${short(scheduled)} 상담</p>
+          <p id="cp-sub">${esc(stu.grade)}, ${short(scheduled)} 상담</p>
         </div>
         <div class="cp-tools">
           <button type="button" class="btn btn-gray btn-sm cp-ref${sideOpen ? ' on' : ''}" id="cp-toggle" aria-pressed="${sideOpen}">${PANEL_IC}참고사항</button>
@@ -79,6 +80,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     heldOn: today(), absent: false, isNew: false, isLeaving: false, skipPrev: false,
     prevItems: [], newItems: [], removedIds: [], removedPrevIds: [], summary: '', checkItems: [],
     carry: null, report: null, coachingId: null, lec: {},
+    camp: null, first: false, goal: '', makeup: [],   // 윈터/썸머스쿨: 플랜 코칭 / 점검 코칭
     profile: { goal: stu.goal || '', strong: [...(stu.strong_subjects || [])], weak: [...(stu.weak_subjects || [])], habits: stu.habits?.length ? [...stu.habits] : [''] },
   };
 
@@ -107,7 +109,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   /* ---------- 작성 중 내용 임시저장 (이 기기) — 다른 화면으로 가거나 창을 닫아도 유실 안 됨 ---------- */
   const DKEY = `molip-draft:${stu.id}:${scheduled}`;
-  const DFIELDS = ['heldOn', 'absent', 'isNew', 'isLeaving', 'skipPrev', 'summary', 'checkItems', 'profile', 'prevItems', 'newItems', 'removedIds', 'removedPrevIds'];
+  const DFIELDS = ['heldOn', 'absent', 'isNew', 'isLeaving', 'skipPrev', 'summary', 'checkItems', 'profile', 'prevItems', 'newItems', 'removedIds', 'removedPrevIds', 'first', 'goal', 'makeup'];
   let dTimer = 0, dReady = false;
   const readDraft = () => { try { return JSON.parse(localStorage.getItem(DKEY) || 'null'); } catch { return null; } };
   const clearDraft = () => { clearTimeout(dTimer); try { localStorage.removeItem(DKEY); } catch { /* 무시 */ } };
@@ -118,7 +120,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     clearTimeout(dTimer);
     dTimer = setTimeout(() => {
       try {
-        const snap = { ts: Date.now() }; DFIELDS.forEach((k) => { snap[k] = st[k]; });
+        const snap = { ts: Date.now(), kind: st.camp?.kind || '' }; DFIELDS.forEach((k) => { snap[k] = st[k]; });
         localStorage.setItem(DKEY, JSON.stringify(snap));
         ss.saved('임시저장됨');
       } catch { ss.failed('임시저장 실패'); }
@@ -164,11 +166,13 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   /* ---------- 불러오기 ---------- */
   (async () => {
     try {
-      const [d, ses, sched0, vac] = await Promise.all([loadConsult(stu.id, scheduled), sb.auth.getSession(), loadStudentSchedules(stu.id).catch(() => []), loadVacations()]);
+      st.camp = await loadCamp(stu, scheduled);
+      const [d, ses, sched0, vac] = await Promise.all([loadConsult(stu.id, scheduled, openFrom()), sb.auth.getSession(), loadStudentSchedules(stu.id).catch(() => []), loadVacations()]);
       st.d = d; st.me = ses?.data?.session?.user?.email || null;
       st.extra = await loadExtra(stu.id, d.prevPlan?.start_date || addDays(scheduled, -7), scheduled);
       const sched = withTerm(sched0, stu.school, vac);
       st.sched = sched; st.acHas = (i) => hasAcademy(i, sched);
+      if (st.camp) $('#cp-sub', root).textContent = `${stu.grade}, ${short(scheduled)} ${st.camp.kind} 코칭`;
       const c = d.coaching;
       if (c) {
         Object.assign(st, {
@@ -179,16 +183,15 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       st.report = d.report;
       // 이행도 생략: 저장된 상담이면 그 값 그대로, 처음 여는 상담이면 지난 계획이 두 주 가까이 묵었을 때(지난주 결석 · 시험 주간 뒤) 자동으로 켬
       st.skipPrev = c ? !!d.report?.stats?.plan_only : !!(d.prevPlan && d.prevPlan.start_date <= addDays(scheduled, -12));
-      const last = (id) => { const h = d.progress.get(id); return h?.length ? h[h.length - 1].pct : null; };
-      const acRate = (i) => (i.academy && d.prevPlan ? academyStat(i, d.prevPlan, sched, d.progress.get(i.id), d.prevPlan.due_date ? d.prevPlan.due_date : today()).rate : null);
-      st.prevItems = d.prevItems.map((i) => ({ ...i, final_rate: i.final_rate ?? (i.academy ? acRate(i) : last(i.id)) }));
-      st.newItems = d.newItems.map((i) => ({ ...i }));
-      if (!d.newPlan) seedAcademy();
+      hydrate(true);
+      if (st.first) st.skipPrev = false;
+      if (!d.newPlan && !isMid()) seedAcademy();
       const dr = readDraft();
-      if (dr && (!c || !c.created_at || dr.ts > Date.parse(c.created_at))) {
+      if (dr && (dr.kind || '') === (st.camp?.kind || '') && (!c || !c.created_at || dr.ts > Date.parse(c.created_at))) {
         DFIELDS.forEach((k) => { if (dr[k] !== undefined) st[k] = dr[k]; });
         toast('작성 중이던 내용을 이어서 불러왔습니다');
       } else if (dr) clearDraft();
+      st.lec.mid = isMid();
       await loadLecBox(st.lec, stu, scheduled).catch(() => { st.lec.list = st.lec.list || []; st.lec.mode = {}; st.lec.all = new Set(); st.lec.stu = stu; st.lec.on = scheduled; });
       wireLec($('#p-c', panel), st.lec, lecHandlers);
       drawConsult();
@@ -198,6 +201,27 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
       $('#p-c .cp-body', panel).innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`;
     }
   })();
+
+  const isMid = () => st.camp?.kind === '점검';
+  const openFrom = () => (st.camp?.kind === '플랜' ? st.camp.mon : scheduled);
+  // 불러온 계획 → 화면 상태. 점검은 저장해 둔 중간 이행도, 플랜은 중간 이행도(옆에 표시)와 보완 학습을 붙임
+  function hydrate(fresh) {
+    const d = st.d, S = d.report?.stats?.kind ? d.report.stats : null, mid = isMid();
+    const last = (id) => { const h = d.progress.get(id); return h?.length ? h[h.length - 1].pct : null; };
+    const acRate = (i) => (i.academy && d.prevPlan ? academyStat(i, d.prevPlan, st.sched, d.progress.get(i.id), !mid && d.prevPlan.due_date ? d.prevPlan.due_date : today()).rate : null);
+    const rep = st.camp && !mid && d.prevPlan ? st.camp.midRep(d.prevPlan.id) : null, midOf = new Map(((mid ? S : rep?.stats)?.mid || []).map((x) => [x.id, x]));
+    st.prevItems = d.prevItems.map((i) => {
+      const m = midOf.get(i.id), auto = fresh ? (i.academy ? acRate(i) : last(i.id)) : null;
+      if (mid) return m ? { ...i, final_rate: m.rate, final_note: m.note, ...(m.set ? { _ok: m.ok } : {}) } : { ...i, final_rate: auto };
+      return { ...i, final_rate: i.final_rate ?? auto, ...(m?.rate != null ? { _mid: m.rate } : {}) };
+    });
+    const why = (i) => (d.report?.next_plan || []).find((x) => x.subject === i.subject && x.title === (i.title || '').trim())?.why || '';
+    st.newItems = d.newItems.map((i) => ({ ...i, why: why(i) }));
+    if (!st.camp) return;
+    st.makeup = (S && !d.report.is_absent ? S.makeup : rep?.stats.makeup || []).map((x) => ({ ...x }));
+    st.first = !mid && (S ? !!S.first : st.camp.firstDefault && !st.isNew && !st.absent);
+    st.goal = S?.goal || '';
+  }
 
   // 다음 계획 기본: 다니는 학원 과목마다 칸 하나 (과목 · 세부 과목 · 학원 숙제 켜짐)
   function seedAcademy() {
@@ -242,7 +266,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   function prevMeta() {
     const p = st.d.prevPlan; if (!p) return '';
-    return `<span class="cs-meta">${p.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}${short(p.start_date)} ~ ${p.due_date ? short(p.due_date) : ''}</span>`;
+    return `<span class="cs-meta">${p.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}${short(p.start_date)} ~ ${p.due_date ? short(planEnd(p)) : ''}</span>`;
   }
 
   // 학원 숙제: 학원 간 날마다 ✓/✗ + n/m회
@@ -256,7 +280,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   }
 
   function prevHtml() {
-    const { prevPlan } = st.d;
+    const { prevPlan } = st.d, mid = isMid();
+    if (mid && !prevPlan) return '<div class="cs-empty">진행 중인 계획이 없습니다.</div>';
     // 지난 계획이 없으면(이전 시스템에서 옮겨 오는 학생 등) 직접 입력 → 저장 시 마감된 계획으로 기록
     if (!prevPlan && !st.prevItems.length) return `<div class="cs-empty">지난 계획이 없습니다.
       <button type="button" class="btn btn-gray btn-sm cs-manual" id="prev-add">지난 계획 직접 입력</button></div>`;
@@ -269,7 +294,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
               : `<div class="input sm cs-subsel"><select data-f="subject">${subOpts(i.subject)}</select></div>
                  ${i.id ? `<div class="input sm cs-detail"><input data-f="subject_detail" value="${esc(i.subject_detail || '')}" placeholder="세부 과목"></div>` : ''}
                  <div class="input sm grow"><input data-f="title" value="${esc(i.title)}" placeholder="${prevPlan ? '추가 항목' : '지난 계획 분량'}"></div>`}
+            ${i._mid != null ? `<span class="cs-midr">중간 ${i._mid}%</span>` : ''}
             <div class="input sm rate"><input data-f="final_rate" inputmode="numeric" maxlength="3" value="${i.final_rate ?? ''}" placeholder="-"><em>%</em></div>
+            ${mid ? okChip(i, k) : ''}
             ${i.id && !i._editing ? `<button type="button" class="icon-btn sm" data-edit-prev="${k}" aria-label="지난 계획 수정" title="지난 계획 수정">${PEN_S}</button>` : ''}
             ${!i.id || i._editing ? `<button type="button" class="icon-btn sm" data-del-prev="${k}" aria-label="삭제">${X}</button>` : ''}
           </div>
@@ -282,8 +309,27 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         </div>`;
       }).join('') || '<div class="cs-empty">항목이 없습니다.</div>'}</div>
       <button type="button" class="link-s cs-add" id="prev-add">+ 항목 추가</button>
+      ${mid ? '' : mkResultHtml()}
       ${st.extra?.length ? `<div class="pl-ex cs-ex"><span class="pl-ex-h">학생이 적은 계획 말고 한 공부</span>${st.extra.map((x) => `<p><b>${esc(x.subject)}</b><span>${esc(x.note)}</span><small>${short(x.on_date).replace(/\(.\)/, '')}</small></p>`).join('')}</div>` : ''}`;
   }
+
+  // 점검 코칭: 양호 / 보완 필요 (이행도로 자동, 눌러서 바꿈)
+  const okChip = (i, k) => { const v = midOk(i); return `<button type="button" class="chip-t cs-ok${v === false ? ' bad' : ''}" data-ok="${k}"${v == null ? ' hidden' : ''}>${v === false ? '보완 필요' : '양호'}</button>`; };
+  // 점검 코칭: 토요일까지 할 보완 학습
+  function mkPlanHtml() {
+    const subs = [...new Set(st.prevItems.map((i) => i.subject))];
+    return `<div class="cs-quick">${subs.map((s) => `<button type="button" class="chip-t" data-mk-add="${esc(s)}">+ ${esc(s)}</button>`).join('')}</div>
+      <div class="cs-list" id="mk-list">${st.makeup.map((m, k) => `<div class="cs-item cs-mk" data-m="${k}"><span class="cs-sub">${esc(m.subject)}</span>
+        <div class="input sm grow"><input data-mk value="${esc(m.text)}" placeholder="보완할 분량, 방법" aria-label="${esc(m.subject)} 보완 학습"></div>
+        <button type="button" class="icon-btn sm" data-mk-del="${k}" aria-label="삭제">${X}</button></div>`).join('') || '<div class="cs-empty">보완할 과목을 눌러 추가하세요.</div>'}</div>`;
+  }
+  // 플랜 코칭: 지난 점검 때 정한 보완 학습을 했는지. 안 한 것은 이번 주 계획으로 자동으로 넘어감
+  function mkResultHtml() {
+    if (!st.camp || !st.makeup.length || st.absent) return '';
+    return `<div class="cs-mkr"><h5>보완 학습 결과</h5>${st.makeup.map((m, k) => `<div class="cs-mk" data-m="${k}"><span class="cs-sub">${esc(m.subject)}</span><span class="cs-title">${esc(m.text)}</span>
+      <div class="cs-seg" role="group" aria-label="${esc(m.subject)} 보완 학습 결과"><button type="button" class="chip-t${m.done === true ? ' on' : ''}" data-mk-r="${k}:1">완료</button><button type="button" class="chip-t${m.done === false ? ' on bad' : ''}" data-mk-r="${k}:0">이번 주로 이어서</button></div></div>`).join('')}</div>`;
+  }
+  const whyHtml = (i) => (st.first ? `<div class="input sm cs-why"><input data-f="why" value="${esc(i.why || '')}" placeholder="이 분량으로 정한 까닭 (보고서에 들어감)"></div>` : '');
 
   function nextHtml() {
     if (st.absent && !st.d.newPlan) return `<div class="cs-empty">결석 처리 시 지난 계획이 다음 상담까지 이어집니다.</div>`;
@@ -293,7 +339,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         <button type="button" class="chip-t" data-quick="-1">+ 과목</button>
         ${lecChips(st.lec, st.newItems.map((i) => lecOf(st.lec, i)).filter(Boolean))}</div>
       <div id="carry"></div>
-      <div class="cs-list" id="next-list">${st.newItems.map((i, k) => (fold(i), lecOf(st.lec, i) ? lecItem(st.lec, lecOf(st.lec, i), k) : `
+      <div class="cs-list" id="next-list">${st.newItems.map((i, k) => (fold(i), lecOf(st.lec, i) ? lecItem(st.lec, lecOf(st.lec, i), k).replace(/<\/div>\s*$/, () => `${whyHtml(i)}</div>`) : `
         <div class="cs-item" data-k="${k}">
           <div class="cs-item-top">
             <div class="input sm cs-subsel"><select data-f="subject">${subOpts(i.subject)}</select></div>
@@ -303,6 +349,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
             <button type="button" class="icon-btn sm" data-del-next="${k}" aria-label="삭제">${X}</button>
           </div>
           <div class="input sm"><input data-f="title" value="${esc(i.title)}" placeholder="${i.academy ? '숙제 범위, 메모 (선택)' : '분량, 메모 (예: 쎈 B단계 p.40–72, 오답 정리)'}"></div>
+          ${whyHtml(i)}
         </div>`)).join('') || '<div class="cs-empty">위에서 과목을 눌러 추가하세요.</div>'}</div>`;
   }
 
@@ -310,7 +357,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   function fold(i) { if ((i.detail || '').trim()) { i.title = [i.title, i.detail].map((x) => (x || '').trim()).filter(Boolean).join(', '); } i.detail = ''; }
 
   function drawConsult() {
-    const body = $('#p-c', panel);
+    const body = $('#p-c', panel), mid = isMid(), camp = st.camp, one = st.isNew || st.first;
     body.innerHTML = `
       <div class="cp-body">
         <section class="cs-info">
@@ -319,28 +366,32 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
           <span class="cs-div"></span>
           <div class="cs-info-g"><span class="lbl">구분</span>
             <div class="chips" id="cs-flags">
-              <button type="button" class="chip-t${st.isNew ? ' on' : ''}" data-fx="fl:isNew" data-fx-s="${st.isNew ? 1 : 0}" data-fx-in="0" data-flag="isNew">신규생</button>
+              ${camp && !mid ? `<button type="button" class="chip-t${st.first ? ' on' : ''}" data-fx="fl:first" data-fx-s="${st.first ? 1 : 0}" data-fx-in="0" data-flag="first">${camp.camp.replace('스쿨', '')} 첫 등원</button>` : ''}
+              ${mid ? '' : `<button type="button" class="chip-t${st.isNew ? ' on' : ''}" data-fx="fl:isNew" data-fx-s="${st.isNew ? 1 : 0}" data-fx-in="0" data-flag="isNew">신규생</button>`}
               <button type="button" class="chip-t${st.absent ? ' on' : ''}" data-fx="fl:absent" data-fx-s="${st.absent ? 1 : 0}" data-fx-in="0" data-flag="absent">결석</button>
               <button type="button" class="chip-t${st.isLeaving ? ' on' : ''}" data-fx="fl:leave" data-fx-s="${st.isLeaving ? 1 : 0}" data-fx-in="0" data-flag="isLeaving">퇴원</button>
-              ${st.isNew ? '' : `<button type="button" class="chip-t${st.skipPrev ? ' on' : ''}" data-fx="fl:skip" data-fx-s="${st.skipPrev ? 1 : 0}" data-fx-in="0" data-flag="skipPrev" title="지난 계획은 점검하지 않고 다음 계획만 세웁니다 (지난주 결석, 시험 직후)">이행도 생략</button>`}
+              ${one || mid ? '' : `<button type="button" class="chip-t${st.skipPrev ? ' on' : ''}" data-fx="fl:skip" data-fx-s="${st.skipPrev ? 1 : 0}" data-fx-in="0" data-flag="skipPrev" title="지난 계획은 점검하지 않고 다음 계획만 세웁니다 (지난주 결석, 시험 직후)">이행도 생략</button>`}
             </div></div>
+          ${camp?.auto && !st.coachingId ? '<span class="cs-auto">이번 주 플랜 코칭 기록이 없어 계획부터 세웁니다</span>' : ''}
           <span class="cs-kind" id="cs-kind"></span>
         </section>
+        ${st.first ? `<section class="cs-card"><div class="cs-card-h"><h4>${camp.camp} 목표</h4></div>
+          <textarea class="textarea" id="cs-goal" rows="2" aria-label="${camp.camp} 목표" placeholder="예: 중3 1학기 수학을 쎈 C단계까지 끝내고, 매일 6시간 앉아 있는 습관 만들기">${esc(st.goal)}</textarea></section>` : ''}
         ${st.isNew ? newProfileHtml() : ''}
-        <div class="cs-cols${st.isNew ? ' one' : ''}">
-          ${st.isNew ? '' : `<section class="cs-card">
-            <div class="cs-card-h"><h4>지난 계획 이행도</h4>${prevMeta()}</div>
+        <div class="cs-cols${one ? ' one' : ''}">
+          ${one ? '' : `<section class="cs-card">
+            <div class="cs-card-h"><h4>${mid ? '중간 이행도' : camp ? '지난주 최종 이행도' : '지난 계획 이행도'}</h4>${prevMeta()}</div>
             ${st.skipPrev ? '<div class="cs-empty" data-fx="cs-skip">이번 상담은 지난 계획 이행도를 점검하지 않습니다.</div>' : prevHtml()}
           </section>`}
-          <section class="cs-card">
-            <div class="cs-card-h"><h4>다음 계획</h4>${st.d.newPlan?.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}
+          ${mid ? `<section class="cs-card"><div class="cs-card-h"><h4>보완 학습 계획</h4><span class="cs-meta">${short(camp.until)}까지</span></div>${st.absent ? '<div class="cs-empty">결석이면 보완 학습 계획을 넣지 않습니다.</div>' : mkPlanHtml()}</section>` : `<section class="cs-card">
+            <div class="cs-card-h"><h4>${camp ? '이번 주 계획' : '다음 계획'}</h4>${camp ? `<span class="cs-meta">${short(camp.until)}까지</span>` : ''}${st.d.newPlan?.author_role === '학생' ? '<span class="pill pill-gray">학생 작성</span>' : ''}
               ${!(st.absent && !st.d.newPlan) && (st.d.prevPlan || st.carry) ? '<button type="button" class="link-s cs-carry" id="carry-btn">지난 계획에서 가져오기</button>' : ''}</div>
             ${nextHtml()}
-          </section>
+          </section>`}
         </div>
         <section class="cs-card">
-          <div class="cs-card-h"><h4>총평</h4></div>
-          <textarea class="textarea" id="cs-sum" rows="4" aria-label="총평" placeholder="상담 내용, 학생 상태, 지도 방향">${esc(st.summary)}</textarea>
+          <div class="cs-card-h"><h4>${mid ? '선생님 의견' : camp ? '선생님 한마디' : '총평'}</h4></div>
+          <textarea class="textarea" id="cs-sum" rows="4" aria-label="${mid ? '선생님 의견' : camp ? '선생님 한마디' : '총평'}" placeholder="상담 내용, 학생 상태, 지도 방향">${esc(st.summary)}</textarea>
         </section>
       </div>
       <div class="cp-foot"><div class="cs-steps-slot">${stepsHtml()}</div><span class="save-st" id="cs-draft"></span><p class="err" id="cs-err" role="alert"></p><div class="spacer"></div>
@@ -383,7 +434,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     $('#cs-flags', body).addEventListener('click', (e) => {
       const b = e.target.closest('[data-flag]'); if (!b) return;
       const on = !st[b.dataset.flag];   // 구분은 하나만: 하나를 켜면 나머지는 꺼짐
-      ['isNew', 'absent', 'isLeaving', 'skipPrev'].forEach((k) => { st[k] = false; });
+      ['first', 'isNew', 'absent', 'isLeaving', 'skipPrev'].forEach((k) => { st[k] = false; });
       st[b.dataset.flag] = on;
       keepScroll(drawConsult);
     });
@@ -407,6 +458,7 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
           const v = e.target.value.replace(/\D/g, '').slice(0, 3);
           e.target.value = v;
           it.final_rate = v === '' ? null : Math.min(100, Number(v));
+          if (isMid()) { const row = e.target.closest('[data-k]'); delete it._ok; row.querySelector('[data-ok]').outerHTML = okChip(it, row.dataset.k); }
         } else it[f] = e.target.value;
         // 과목을 바꾸면 학원 과목인지 다시 판정 (직접 바꾼 적 없을 때)
         if ((f === 'subject' || f === 'subject_detail') && listSel === '#next-list') acSync(it, e.target.closest('[data-k]'));
@@ -420,6 +472,20 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
     const onClick = async (e) => {
       const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.ok != null) { const it = st.prevItems[Number(t.dataset.ok)]; it._ok = !midOk(it); t.outerHTML = okChip(it, t.dataset.ok); return queueDraft(); }
+      if (t.dataset.mkAdd != null) {
+        st.makeup.push({ subject: t.dataset.mkAdd, text: '' }); keepScroll(drawConsult);
+        const row = $$('#mk-list .cs-mk', panel).pop(); popIn(row); row?.querySelector('input')?.focus({ preventScroll: true }); return;
+      }
+      if (t.dataset.mkDel != null) { const k = Number(t.dataset.mkDel); fadeOut(t.closest('.cs-mk')).then(() => { st.makeup.splice(k, 1); keepScroll(drawConsult); queueDraft(); }); return; }
+      if (t.dataset.mkR != null) {
+        // 이어서 → 이번 주 계획에 한 줄 넣기, 완료 → 그렇게 넣은 줄 빼기
+        const [k, v] = t.dataset.mkR.split(':').map(Number), m = st.makeup[k], at = st.newItems.findIndex((i) => i.source === '이월' && i.subject === m.subject && i.title === m.text);
+        m.done = !!v;
+        if (!v && at < 0) st.newItems.push({ subject: m.subject, subject_detail: m.detail || null, title: m.text, detail: '', source: '이월', academy: false, acManual: true });
+        if (v && at >= 0) { const [it] = st.newItems.splice(at, 1); if (it.id) st.removedIds.push(it.id); }
+        return keepScroll(drawConsult);
+      }
       if (t.dataset.pf) {
         const key = t.dataset.pf, v = t.dataset.v;
         st.profile[key] = st.profile[key][0] === v ? [] : [v];   // 과목 1개만
@@ -480,6 +546,8 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     $('.cp-body', body).addEventListener('click', onClick);
     $('.cp-foot', body).addEventListener('click', onClick);
     $('#cs-sum', body).addEventListener('input', (e) => { st.summary = e.target.value; });
+    $('#cs-goal', body)?.addEventListener('input', (e) => { st.goal = e.target.value; });
+    $('#mk-list', body)?.addEventListener('input', (e) => { if (e.target.dataset.mk != null) st.makeup[Number(e.target.closest('[data-m]').dataset.m)].text = e.target.value; });
     $('#np', body)?.addEventListener('input', (e) => {
       if (e.target.id === 'np-goal') st.profile.goal = e.target.value;
       if (e.target.dataset.habit != null) st.profile.habits[Number(e.target.dataset.habit)] = e.target.value;
@@ -520,6 +588,10 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
 
   async function save(btn) {
     const err = $('#cs-err', panel); err.textContent = '';
+    if (isMid()) return saveMidCheck(btn);
+    const bad = (m) => { toast(m, 'bad'); err.textContent = m; };
+    const mkOn = st.camp && !st.first && !st.isNew && !st.absent && !st.skipPrev ? st.makeup : [];
+    if (mkOn.some((m) => m.done == null)) return bad('보완 학습 결과를 골라 주세요.');
     // 이행도 생략: 지난 계획 항목은 그대로 두고 이행률만 비움
     const prevItems = st.prevItems.filter((i) => i.id || i.title.trim()).map((i) => (st.skipPrev ? { ...i, final_rate: null } : i));
     const newItems = st.newItems.map((i) => (i.academy && !i.title.trim() ? { ...i, title: '학원 숙제' } : i)).filter((i) => i.title.trim()).map((i) => ({ ...i, academy: !!i.academy && !!st.acHas?.(i) }));
@@ -527,6 +599,9 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     if (!st.absent && !newItems.length && !st.isLeaving) { toast('다음 계획을 하나 이상 입력하세요', 'bad'); return (err.textContent = '다음 계획을 하나 이상 입력하세요.'); }
 
     btn.disabled = true; btn.textContent = '저장 중';
+    const old = st.report?.stats || {}, pp = st.d.prevPlan, keep = Object.fromEntries(['avg', 'prev_avg', 'study_seconds', 'days_needed', 'days_studied', 'badged'].filter((k) => old.kind && !old.first && k in old).map((k) => [k, old[k]]));
+    const camp = st.camp && { due: st.camp.due, keep, stats: { kind: '플랜', camp: st.camp.camp, first: st.first, goal: st.first ? st.goal.trim() : '', makeup: mkOn, until: st.camp.until, next: st.camp.next,
+      ...(st.skipPrev ? { plan_only: true } : {}), ...(pp && !st.first ? { from: pp.start_date, to: satOf(pp.start_date) } : {}) } };
     try {
       // 학원 숙제 횟수 (보고에 고정)
       if (st.d.prevPlan) for (const i of prevItems) if (i.academy) i.acStat = academyStat(i, st.d.prevPlan, st.sched || [], st.d.progress.get(i.id), st.d.prevPlan.due_date || today());
@@ -569,27 +644,42 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
         if (error) throw error;
         Object.assign(stu, profile);
       }
-      coachingId = await saveConsult({ profile,
+      coachingId = await saveConsult({ profile, camp,
         student: stu, scheduled, heldOn: st.heldOn, absent: st.absent, isNew: st.isNew, isLeaving: st.isLeaving,
         summary: st.summary.trim(), checkItems: st.checkItems, planOnly: !st.isNew && st.skipPrev, wasPlanOnly: !!st.report?.stats?.plan_only,
         prevPlan: st.isNew ? null : st.d.prevPlan, prevItems: st.isNew ? [] : prevItems.filter((i) => i.id), newPlan: st.d.newPlan,
         newItems, removedIds: st.removedIds, removedPrevIds: st.isNew ? [] : st.removedPrevIds, subjects: st.d.subjects,
       }, st.me);
       }
-      st.d = await loadConsult(stu.id, scheduled);
+      await afterSave(coachingId);
+    } catch (e) { saveFail(btn, e); }
+  }
+  const saveFail = (btn, e) => {
+    $('#cs-err', panel).textContent = '저장 실패: ' + e.message; toast('저장 실패: ' + e.message, 'bad'); console.error(e);
+    btn.disabled = false; btn.textContent = st.coachingId ? '저장, 다음' : '상담 저장, 다음';
+  };
+  async function afterSave(coachingId) {
+      st.d = await loadConsult(stu.id, scheduled, openFrom());
       st.coachingId = coachingId; st.report = st.d.report; st.removedIds = []; st.removedPrevIds = []; st.rDrawn = false;
       // 저장된 그대로 다시 불러옴 (새로 넣은 지난 계획 항목도 id를 받아 다시 저장해도 중복 안 됨)
-      st.prevItems = st.d.prevItems.map((i) => ({ ...i }));
-      st.newItems = st.d.newItems.map((i) => ({ ...i }));
+      hydrate(false);
       clearDraft();
       onSaved?.();
       drawConsult();
       await celebrate('', '', 950);   // 체크만 → 사라지면 다음 단계
       showTab('r');
-    } catch (e) {
-      err.textContent = '저장 실패: ' + e.message; toast('저장 실패: ' + e.message, 'bad'); console.error(e);
-      btn.disabled = false; btn.textContent = st.coachingId ? '저장, 다음' : '상담 저장, 다음';
-    }
+  }
+  // 점검 코칭: 계획은 마감하지 않고 중간 이행도 · 보완 학습 계획만
+  async function saveMidCheck(btn) {
+    const items = st.prevItems.filter((i) => i.id || i.title.trim()), plan = st.d.prevPlan;
+    if (!plan || !items.length) { toast('점검할 계획이 없습니다', 'bad'); return ($('#cs-err', panel).textContent = '점검할 계획이 없습니다.'); }
+    btn.disabled = true; btn.textContent = '저장 중';
+    try {
+      for (const i of items) if (i.academy) i.acStat = academyStat(i, plan, st.sched || [], st.d.progress.get(i.id), today());
+      const id = await saveMid({ student: stu, scheduled, heldOn: st.heldOn, absent: st.absent, isLeaving: st.isLeaving, summary: st.summary.trim(), plan, items, removedIds: st.removedPrevIds, report: st.report, camp: st.camp,
+        makeup: st.absent ? [] : st.makeup.filter((m) => m.text.trim()).map((m) => ({ subject: m.subject, text: m.text.trim() })) }, st.me);
+      await afterSave(id);
+    } catch (e) { saveFail(btn, e); }
   }
 
   /* ---------- ③ 전송 (선택) ---------- */
@@ -614,30 +704,34 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
   /* ---------- ② 보고 ---------- */
   function drawReport() {
     const r = st.report;
-    const isNew = !!r.stats?.is_new;
+    const isNew = !!r.stats?.is_new, kind = isNew ? '' : r.stats?.kind || '', first = !!kind && !!r.stats.first, chk = kind === '점검';
+    const keys = first ? [] : chk ? ['주말등원'] : kind ? BADGE_ORDER.filter((k) => k !== '주말등원') : BADGE_ORDER;
+    const judge = !r.stats || (!!r.stats.kind && !r.stats.badged && !chk && !first), sumLabel = chk ? '선생님 의견' : kind ? '선생님 한마디' : '총평';
+    const autoOf = () => (r.stats ? autoBadges(r.rates, r.stats).filter((k) => keys.includes(k)) : []);
     const subs = isNew ? [] : reportSubjects(r);   // 신규생은 총평만
     const fbOf = (s) => (r.subject_feedback || []).find((x) => x.subject === s)?.text || '';
-    const extra = isNew ? [] : (r.subject_feedback || []).filter((x) => !subs.includes(x.subject));
+    const extra = isNew || kind ? [] : (r.subject_feedback || []).filter((x) => !subs.includes(x.subject));
     const pane = $('#p-r', panel);
     // 배지: 처음 열 때 자동 판정(이행도·순공시간·기록 일수) → 선생님이 끄고 켤 수 있음
-    let badges = r.stats ? [...badgesOf(r)] : [];
+    let badges = r.stats ? badgesOf(r).filter((k) => keys.includes(k)) : [];
+    if (chk && !r.stats.badged) { badges = (r.stats.mid || []).some((x) => x.ok === false) ? ['주말등원'] : []; r.stats.badged = true; }
     pane.innerHTML = `
       <div class="cp-body">
         <div class="rp-cols">
           <div class="rp-edit">
-            <div class="rp-step"><span class="num">가</span><div class="grow"><b>프롬프트 복사</b><p class="sub-s">${isNew ? 'GPT에 붙여넣으면 신규생 총평이 정돈됩니다.' : 'GPT에 붙여넣으면 과목별 피드백과 총평이 정돈됩니다.'}</p></div>
+            <div class="rp-step"><span class="num">가</span><div class="grow"><b>프롬프트 복사</b><p class="sub-s">${isNew ? 'GPT에 붙여넣으면 신규생 총평이 정돈됩니다.' : first ? 'GPT에 붙여넣으면 과목별 설명과 선생님 한마디가 정돈됩니다.' : kind ? `GPT에 붙여넣으면 ${chk ? '과목별 피드백과 선생님 의견이' : '선생님 한마디가'} 정돈됩니다.` : 'GPT에 붙여넣으면 과목별 피드백과 총평이 정돈됩니다.'}</p></div>
               <button type="button" class="btn btn-gray btn-sm" id="rp-copy">복사</button></div>
             <div class="rp-step col"><div class="rp-step-h"><span class="num">나</span><b>GPT 결과 붙여넣기</b></div>
               <textarea class="textarea mono" id="rp-paste" rows="4" placeholder="[국어] …&#10;[총평] …"></textarea>
               <p class="hint" id="rp-parsed"></p></div>
             <div class="rp-step col"><div class="rp-step-h"><span class="num">다</span><b>확인, 수정</b></div>
               ${[...subs, ...extra.map((x) => x.subject)].map((s) => `
-                <div class="field"><label>${esc(s)}<span class="opt">2문장 이내</span></label>
+                <div class="field"><label>${esc(s)}<span class="opt">${first ? '분량을 정한 까닭, 2~3문장' : '2문장 이내'}</span></label>
                   <textarea class="textarea" rows="2" data-fb="${esc(s)}">${esc(fbOf(s))}</textarea></div>`).join('')}
-              <div class="field"><label for="rp-sum">총평<span class="opt">${isNew ? '과목별 공부 방향, 분량 자유' : '3문장 이내'}</span></label>
+              <div class="field"><label for="rp-sum">${sumLabel}<span class="opt">${isNew ? '과목별 공부 방향, 분량 자유' : '3문장 이내'}</span></label>
                 <textarea class="textarea" id="rp-sum" rows="3">${esc(r.summary || '')}</textarea></div>
-              <div class="field"><span class="lbl">배지<span class="opt">자동 판정, 눌러서 끄고 켜기</span></span>
-                <div class="chips" id="rp-badge">${BADGE_ORDER.map((k) => `<button type="button" class="chip-t" data-v="${k}">${k === '주말등원' ? '토요일 등원' : k}</button>`).join('')}</div>
+              <div class="field"${keys.length ? '' : ' hidden'}><span class="lbl">${chk ? '토요일 등원' : '배지'}<span class="opt">자동 판정, 눌러서 끄고 켜기</span></span>
+                <div class="chips" id="rp-badge">${keys.map((k) => `<button type="button" class="chip-t" data-v="${k}">${k === '주말등원' ? '토요일 등원' : k}</button>`).join('')}</div>
                 <p class="hint" id="rp-badge-hint"></p></div>
             </div>
           </div>
@@ -660,16 +754,16 @@ export function renderConsult(root, stu, scheduled, { onSaved } = {}) {
     const paintState = () => paintSteps();
     const paintBadges = () => {
       $$('#rp-badge button', pane).forEach((x) => x.classList.toggle('on', badges.includes(x.dataset.v)));
-      const auto = r.stats ? autoBadges(r.rates, r.stats) : [];
-      const h = r.stats;
+      if (chk || first) return;
+      const auto = autoOf(), h = judge && !r.stats?.badged && r.stats?.days_needed == null ? null : r.stats;
       $('#rp-badge-hint', pane).textContent = h
         ? `자동: ${auto.join(', ') || '없음'}  (순공 ${Math.floor((h.study_seconds || 0) / 3600)}시간 ${Math.round(((h.study_seconds || 0) % 3600) / 60)}분, 기록 ${h.days_studied}/${h.days_needed}일${h.prev_avg != null ? `, 지난번 평균 ${h.prev_avg}%` : ''})`
         : '판정 중';
     };
     preview(); paintState(); paintBadges();
-    if (!r.stats) {
+    if (judge) {
       computeReportStats(r).then((stats) => {
-        r.stats = stats; badges = autoBadges(r.rates, stats);
+        r.stats = { ...(r.stats || {}), ...stats, ...(r.stats?.kind ? { badged: true } : {}) }; badges = autoOf();
         paintBadges(); preview();
       }).catch((e) => { $('#rp-badge-hint', pane).textContent = '자동 판정 실패: ' + e.message; });
     }

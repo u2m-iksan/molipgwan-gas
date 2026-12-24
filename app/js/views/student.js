@@ -1,5 +1,6 @@
 // 학생 앱 (태블릿 가로 우선): 위 = 등원 체크 · 이름 / 왼쪽 = 시간표 / 오른쪽 = 이번주 계획 + 오늘 진행률 / 오른쪽 아래 = 스톱워치
 // 폰: 오늘 공부시간(누르면 스톱워치) + [시간표 | 이번주 계획] 옆으로 넘기기, 세로 스크롤 없음
+import { loadMakeup, planEnd } from '../data/camp.js';
 import { mount, $, $$, esc, toast, sheet, BRAND, X } from '../ui.js';
 import { PREVIEW } from '../app-role.js';
 import { DOW, today, mondayOf, short, isoDow, toMin, toTime, hm, addDays } from '../date.js';
@@ -202,6 +203,7 @@ ${SUM}
     try { Object.assign(st, await loadOpenPlan(student.id)); }
     catch (e) { $('#plan').innerHTML = `<div class="empty">불러오기 실패: ${esc(e.message)}</div>`; return; }
     st.extra = await loadExtra(student.id, exFrom());
+    st.makeup = await loadMakeup(student.id, st.plan?.id).catch(() => []);
     st.lecs = st.items.some((i) => (i.title || '').startsWith('인강 ')) ? await loadLectures(student.id).catch(() => []) : [];
     await loadTime();
     drawPlan();
@@ -300,7 +302,7 @@ ${SUM}
       return;
     }
     const p = st.plan;
-    el.innerHTML = `<div class="sa-h"><h3>이번주 계획</h3><span>${md(p.start_date)} – ${p.due_date ? md(p.due_date) : ''}</span><button type="button" class="link-s" data-hist>지난 기록</button></div>${spBtn}${nag ? `<div class="sa-nag-in">${nag}</div>` : ''}
+    el.innerHTML = `<div class="sa-h"><h3>이번주 계획</h3><span>${md(p.start_date)} – ${p.due_date ? md(planEnd(p)) : ''}</span><button type="button" class="link-s" data-hist>지난 기록</button></div>${spBtn}${nag ? `<div class="sa-nag-in">${nag}</div>` : ''}
       <ul class="sa-items">${st.items.map((i) => {
         if (i.academy) {
           // 학원 숙제: 학원 가는 날마다 해갔는지 체크
@@ -344,7 +346,7 @@ ${SUM}
           </div>
           <div class="sa-bar2"><i style="width:${Math.min(100, pc)}%"></i></div>
         </li>`;
-      }).join('') || '<div class="sa-empty">계획 항목이 없습니다.</div>'}</ul>${PREVIEW.on ? '' : '<div class="sa-pc"><span>계획이 바뀌었나요?</span><button type="button" class="btn btn-gray btn-sm" data-pc>계획 바꾸기</button></div>'}${exHtml()}`;
+      }).join('') || '<div class="sa-empty">계획 항목이 없습니다.</div>'}</ul>${st.makeup?.length ? `<div class="sa-mk"><div class="sa-mk-h"><b>보완 학습 계획</b><span>${md(planEnd(p))}(토)까지</span></div><ul>${st.makeup.map((m) => `<li><b>${esc(m.subject)}</b><span>${esc(m.text)}</span></li>`).join('')}</ul></div>` : ''}${PREVIEW.on ? '' : '<div class="sa-pc"><span>계획이 바뀌었나요?</span><button type="button" class="btn btn-gray btn-sm" data-pc>계획 바꾸기</button></div>'}${exHtml()}`;
     $('[data-pc]', el)?.addEventListener('click', () => openPlanChange(student, { plan: p, items: st.items, onSaved: async () => { await loadPlan(); drawPlan(); } }));
     $('#sp-open')?.addEventListener('click', () => openSelfPlan(student, { plan: st.plan, items: st.items, sched: st.sched, need, onSaved: loadPlan }));
     paintSum();

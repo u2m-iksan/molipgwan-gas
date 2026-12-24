@@ -1,6 +1,8 @@
 // 학부모 화면
 //  메인: 자녀별 지금 상태(등원 체크 = 몰입 중) + 최근 보고서(공개되면 바로 뜸) + 문의는 카카오톡 채널 + 이번 주 계획 · 시간표
 //  (시트 버전: 채팅 없음)
+import { planEnd } from '../data/camp.js';
+import { reportTitle } from './report-card.js';
 import { mount, $, $$, esc, BRAND } from '../ui.js';
 import { sb } from '../sb.js';
 import { short, today, mondayOf, DOW, hm, isoDow } from '../date.js';
@@ -121,7 +123,7 @@ export async function renderParentHome({ students, onLogout }) {
       if (!plan || !items.length) { box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3></div><p class="pa-none">진행 중인 계획이 없습니다.</p>`; return; }
       // 계획 목록만 (학생이 적은 진행률은 보이지 않음)
       void progress; void rows;
-      box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span>${md(plan.start_date)} – ${plan.due_date ? md(plan.due_date) : ''}</span></div>
+      box.innerHTML = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}이번 주 계획</h3><span>${md(plan.start_date)} – ${plan.due_date ? md(planEnd(plan)) : ''}</span></div>
         <ul class="pa-its pa-its-l">${items.map((i) => `<li>
           <span class="pa-sub">${esc(i.subject)}${i.subject_detail ? `<small>${esc(i.subject_detail)}</small>` : ''}</span>
           <div class="pa-it-t"><p>${esc(i.title)}${i.academy && i.title.trim() !== '학원 숙제' ? '<em>학원 숙제</em>' : ''}</p>${i.detail ? `<small class="pa-det">${esc(i.detail)}</small>` : ''}</div></li>`).join('')}</ul>`;
@@ -132,15 +134,15 @@ export async function renderParentHome({ students, onLogout }) {
   function drawReport() {
     const box = $('#pa-report'); if (!box) return;
     const list = st.reps.get(kid().id) || [], r = list[0];
-    const head = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}상담 보고서</h3>${r ? `<span>${md(r.period_end || r.published_at?.slice(0, 10))} 상담${r.read_at ? '' : ', <b class="pa-new">새 보고서</b>'}</span>` : ''}</div>`;
+    const head = `<div class="pa-tt-h"><h3>${students.length > 1 ? `${esc(kid().name)} ` : ''}${r?.stats?.kind ? reportTitle(r) : '상담 보고서'}</h3>${r ? `<span>${md(r.period_end || r.published_at?.slice(0, 10))} 상담${r.read_at ? '' : ', <b class="pa-new">새 보고서</b>'}</span>` : ''}</div>`;
     if (!r) { box.innerHTML = `${head}<p class="pa-none">아직 공개된 보고서가 없습니다.</p>`; return; }
     box.innerHTML = `${head}<button type="button" class="pa-paper" id="pa-paper" aria-label="보고서 크게 보기"></button>
       <div class="pa-rep-f"><button type="button" class="btn btn-primary" id="pa-open">크게 보기</button>
-        ${list.length > 1 ? `<select id="pa-old" aria-label="지난 보고서">${list.map((x, i) => `<option value="${i}">${md(x.period_end)} 상담</option>`).join('')}</select>` : ''}</div>`;
+        ${list.length > 1 ? `<select id="pa-old" aria-label="지난 보고서">${list.map((x, i) => `<option value="${i}">${md(x.period_end)} ${x.stats?.kind ? (x.stats.kind === '점검' ? '중간 점검' : '플랜') : '상담'}</option>`).join('')}</select>` : ''}</div>`;
     const sumOf = (x) => {
-      const rs = (x.rates || []).filter((v) => v.rate != null), avg = rs.length ? Math.round(rs.reduce((a2, v) => a2 + v.rate, 0) / rs.length) : null;
-      return `<div class="pa-sum">${x.is_absent ? '<b>이번 상담은 결석했습니다</b>' : avg != null ? `<span>평균 이행도</span><b class="${avg >= 90 ? 'g' : ''}">${avg}%</b>` : ''}
-        ${(x.rates || []).length ? `<ul>${x.rates.map((v) => `<li><span>${esc(v.subject)}</span><em>${esc(v.title || '')}</em><b>${v.rate != null ? v.rate + '%' : '-'}</b></li>`).join('')}</ul>` : ''}
+      const mid = x.stats?.kind === '점검', src = (mid ? x.stats.mid : x.rates) || [], rs = src.filter((v) => v.rate != null), avg = rs.length ? Math.round(rs.reduce((a2, v) => a2 + v.rate, 0) / rs.length) : null;
+      return `<div class="pa-sum">${x.is_absent ? '<b>이번 상담은 결석했습니다</b>' : avg != null && !mid ? `<span>${x.stats?.kind ? '최종' : '평균'} 이행도</span><b class="${avg >= 90 ? 'g' : ''}">${avg}%</b>` : ''}
+        ${src.length ? `<ul>${src.map((v) => `<li><span>${esc(v.subject)}</span><em>${esc(v.title || '')}</em><b>${v.rate != null ? v.rate + '%' : '-'}</b></li>`).join('')}</ul>` : ''}
         ${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>`;
     };
     const show = (x) => { $('#pa-paper', box).innerHTML = sumOf(x); if (!x.read_at) { sb.rpc('mark_report_read', { rid: x.id }).catch(() => {}); x.read_at = new Date().toISOString(); } };
